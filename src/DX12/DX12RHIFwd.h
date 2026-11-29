@@ -1,6 +1,6 @@
 #pragma once
 
-#include <cstddef>
+#include <Vex/Types.h>
 
 namespace vex::dx12
 {
@@ -31,7 +31,7 @@ namespace vex
 {
 
 // DX12 always has a root constants limit of 256 bytes.
-inline constexpr std::size_t MaxTheoreticalLocalConstantsByteSize = 256;
+inline constexpr u64 GMaxTheoreticalLocalConstantsByteSize = 256;
 
 using RHIAllocator = dx12::DX12Allocator;
 using RHICommandList = dx12::DX12CommandList;

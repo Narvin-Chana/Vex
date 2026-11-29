@@ -276,17 +276,14 @@ void ValidateDrawResourceBindings(const DrawResourceBinding& binding, bool hasPi
 
 } // namespace BindingUtil
 
-Span<const byte> ConstantBinding::GetData() const
+Span<const byte> ConstantBinding::GetDataChecked() const
 {
-    if (u32 maxLocalConstantsByteSize = GPhysicalDevice->GetMaxLocalConstantsByteSize();
-        data.size_bytes() > maxLocalConstantsByteSize)
-    {
-        VEX_LOG(Fatal,
-                "Cannot pass in more bytes as local constants versus what your platform allows. You passed in {} "
-                "bytes, your graphics API allows for {} bytes.",
-                data.size_bytes(),
-                maxLocalConstantsByteSize);
-    }
+    const u32 maxLocalConstantsByteSize = GPhysicalDevice->GetMaxLocalConstantsByteSize();
+    VEX_CHECK(data.size_bytes() <= maxLocalConstantsByteSize,
+              "Cannot pass in more bytes as local constants versus what your platform allows. You passed in {} "
+              "bytes, your graphics API allows for {} bytes.",
+              data.size_bytes(),
+              maxLocalConstantsByteSize);
     return data;
 }
 

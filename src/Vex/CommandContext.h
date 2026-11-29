@@ -277,7 +277,7 @@ private:
 
     void SetIndexBuffer(const IndexBufferBinding& indexBuffer) const;
 
-    void SetDescriptorPool();
+    void SetDescriptorPool() const;
     void SetResourceLayout(CommandListBindPoint bindPoint);
     void SetConstants(CommandListBindPoint bindPoint, const ConstantBinding& constants) const;
 

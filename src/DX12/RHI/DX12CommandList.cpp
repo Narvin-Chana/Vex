@@ -156,8 +156,8 @@ void DX12CommandList::SetScissor(i32 x, i32 y, u32 width, u32 height)
     D3D12_RECT rect[] = { {
         .left = x,
         .top = y,
-        .right = static_cast<LONG>(width),
-        .bottom = static_cast<LONG>(height),
+        .right = static_cast<LONG>(x + width),
+        .bottom = static_cast<LONG>(y + height),
     } };
     commandList->RSSetScissorRects(1, rect);
 }

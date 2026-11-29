@@ -207,6 +207,7 @@ private:
 
     void RecreatePresentTextures();
 
+#define VEX_TRACK_COMMAND_CONTEXT_COUNTS !VEX_SHIPPING
     std::atomic_uint32_t openCommandContextCount;
 
     // Index of the current frame, possible values depends on buffering:

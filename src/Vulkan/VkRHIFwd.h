@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Vex/Types.h>
+
 namespace vex::vk
 {
 
@@ -29,9 +31,11 @@ class VkDeferredRelease;
 namespace vex
 {
 
-// Vulkan limit is a max of 128, but could be potentially less depending on the device.
-// TODO(https://trello.com/c/pJjvtq7N): Implement VK_EXT_descriptor_heap to increase push constants size and align Vulkan better with DX12.
-inline constexpr std::size_t MaxTheoreticalLocalConstantsByteSize = 128;
+// Vulkan limit is a minimum of 128, but could be potentially more depending on the device.
+// No matter the size, we cannot go higher than 256, as this is the max that DX12 allows for.
+// TODO(https://trello.com/c/pJjvtq7N): Implement VK_EXT_descriptor_heap to increase push constants size and align
+// Vulkan better with DX12.
+inline constexpr u64 GMaxTheoreticalLocalConstantsByteSize = 256;
 
 using RHIAllocator = vk::VkAllocator;
 using RHICommandList = vk::VkCommandList;

@@ -1115,6 +1115,7 @@ void CommandContext::ExecuteInDrawContext(const DrawResourceBinding& drawBinding
     // Reset cached states as the callback could have changed the pipeline.
     cmdList->InvalidatePipelineState();
     cachedInputAssembly = {};
+    cachedLayoutVersions = {};
     SetDescriptorPool();
 }
 
@@ -1508,15 +1509,13 @@ void CommandContext::SetIndexBuffer(const IndexBufferBinding& indexBuffer) const
     cmdList->SetIndexBuffer(view);
 }
 
-void CommandContext::SetDescriptorPool()
+void CommandContext::SetDescriptorPool() const
 {
     if (cmdList->GetQueue() == QueueTypes::Copy)
     {
         return;
     }
     cmdList->SetDescriptorPool(*graphics->descriptorPool, *graphics->psCache->resourceLayout);
-    // Reset the cached layout, since we changed descriptor pool.
-    cachedLayoutVersions = {};
 }
 
 void CommandContext::SetResourceLayout(CommandListBindPoint bindPoint)
@@ -1532,7 +1531,7 @@ void CommandContext::SetResourceLayout(CommandListBindPoint bindPoint)
 
 void CommandContext::SetConstants(CommandListBindPoint bindPoint, const ConstantBinding& constants) const
 {
-    const Span<const byte> data = constants.GetData();
+    const Span<const byte> data = constants.GetDataChecked();
     if (data.size_bytes() % sizeof(u32) == 0)
     {
         cmdList->SetConstants(bindPoint, data);
@@ -1540,11 +1539,10 @@ void CommandContext::SetConstants(CommandListBindPoint bindPoint, const Constant
     }
 
     // Graphics APIs set local constants in 4 byte units, so we pad the data with zeros up to the next multiple of 4.
-    std::array<byte, MaxTheoreticalLocalConstantsByteSize> paddedData{};
+    const u64 alignedSize = ByteUtil::AlignUp<u64>(data.size_bytes(), sizeof(u32));
+    std::array<byte, GMaxTheoreticalLocalConstantsByteSize> paddedData{};
     std::memcpy(paddedData.data(), data.data(), data.size_bytes());
-    cmdList->SetConstants(
-        bindPoint,
-        Span<const byte>{ paddedData.data(), ByteUtil::AlignUp<u64>(data.size_bytes(), sizeof(u32)) });
+    cmdList->SetConstants(bindPoint, std::span(paddedData.data(), alignedSize));
 }
 
 } // namespace vex
