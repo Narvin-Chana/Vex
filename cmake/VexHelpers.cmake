@@ -11,6 +11,8 @@ function(vex_setup_runtime TARGET)
         message(FATAL_ERROR "vex_setup_runtime: ${TARGET} is not an executable")
     endif()
 
+    message(STATUS "Setting up Vex runtime dependencies for ${TARGET}...")
+
     set(OUTPUT_DIR "$<TARGET_FILE_DIR:${TARGET}>")
 
     # Shared libraries the executable links to, directly or through Vex (always empty outside of Windows).

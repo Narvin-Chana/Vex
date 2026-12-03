@@ -2,11 +2,12 @@
 include(FetchContent)
 
 set(PIX_VERSION 1.0.240308001)
+set(PIX_MAX_VERSION 2)
 FetchContent_Declare(winpixevent
     URL "https://www.nuget.org/api/v2/package/WinPixEventRuntime/${PIX_VERSION}"
     URL_HASH SHA256=726acc93d6968e2146261a1e415521747d50ad69894c2b42b5d0d4c29fd66ec4
     DOWNLOAD_NAME WinPixEventRuntime.zip
-    FIND_PACKAGE_ARGS ${PIX_VERSION} CONFIG GLOBAL
+    FIND_PACKAGE_ARGS ${PIX_VERSION}...<${PIX_MAX_VERSION} CONFIG GLOBAL
 )
 
 set(D3D12_AGILITY_SDK_MIN_VERSION 1.618.4)
@@ -16,6 +17,11 @@ FetchContent_Declare(d3d12_agility_sdk
     DOWNLOAD_NAME Microsoft.Direct3D.D3D12.zip
 )
 FetchContent_MakeAvailable(winpixevent d3d12_agility_sdk)
+# Package version files may ignore the upper bound of the range.
+if(winpixevent_VERSION AND winpixevent_VERSION VERSION_GREATER_EQUAL ${PIX_MAX_VERSION})
+    message(FATAL_ERROR "Found winpixevent ${winpixevent_VERSION} in ${winpixevent_DIR}, Vex requires a version below ${PIX_MAX_VERSION}. "
+        "Set CMAKE_DISABLE_FIND_PACKAGE_winpixevent=ON to use the version Vex pins instead.")
+endif()
 
 if(NOT TARGET Microsoft::WinPixEventRuntime)
     add_library(Microsoft::WinPixEventRuntime SHARED IMPORTED GLOBAL)
