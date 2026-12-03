@@ -7,6 +7,7 @@ if(NOT VEX_ENABLE_SHADER_COMPILER OR NOT VEX_ENABLE_DXC)
 endif()
 
 set(DXC_VERSION 1.9.2602)
+set(DXC_MAX_VERSION 2)
 set(DXC_RELEASE_URL "https://github.com/microsoft/DirectXShaderCompiler/releases/download/v${DXC_VERSION}")
 if(WIN32)
     set(DXC_URL "${DXC_RELEASE_URL}/dxc_2026_02_20.zip")
@@ -21,9 +22,14 @@ endif()
 FetchContent_Declare(dxc
     URL "${DXC_URL}"
     URL_HASH SHA256=${DXC_SHA256}
-    FIND_PACKAGE_ARGS ${DXC_VERSION} NAMES directx-dxc CONFIG GLOBAL
+    FIND_PACKAGE_ARGS ${DXC_VERSION}...<${DXC_MAX_VERSION} NAMES directx-dxc CONFIG GLOBAL
 )
 FetchContent_MakeAvailable(dxc)
+# Package version files may ignore the upper bound of the range.
+if(dxc_VERSION AND dxc_VERSION VERSION_GREATER_EQUAL ${DXC_MAX_VERSION})
+    message(FATAL_ERROR "Found dxc ${dxc_VERSION} in ${dxc_DIR}, Vex requires a version below ${DXC_MAX_VERSION}. "
+        "Set CMAKE_DISABLE_FIND_PACKAGE_dxc=ON to use the version Vex pins instead.")
+endif()
 
 if(NOT TARGET Microsoft::DirectXShaderCompiler)
     add_library(Microsoft::DirectXShaderCompiler SHARED IMPORTED GLOBAL)

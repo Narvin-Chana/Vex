@@ -23,14 +23,29 @@ if(VEX_ENABLE_VULKAN)
         find_dependency(unofficial-spirv-reflect)
     endif()
 endif()
-include("${CMAKE_CURRENT_LIST_DIR}/VexDXC.cmake")
-include("${CMAKE_CURRENT_LIST_DIR}/VexSlang.cmake")
+if(VEX_ENABLE_SHADER_COMPILER AND VEX_ENABLE_DXC)
+    include("${CMAKE_CURRENT_LIST_DIR}/VexDXC.cmake")
+endif()
+if(VEX_ENABLE_SHADER_COMPILER AND VEX_ENABLE_SLANG)
+    include("${CMAKE_CURRENT_LIST_DIR}/VexSlang.cmake")
+endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/VexTargets.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/VexHelpers.cmake")
 
 check_required_components(Vex)
 
+# To use Vex in another project using CMake's FetchContent:
+# FetchContent_Declare(
+#   Vex
+#   ...
+# )
+# FetchContent_MakeAvailable(Vex)
+# ...
+# # Later on once your target executable has been created:
+# target_link_libraries(YourTarget PRIVATE Vex::Vex)
+# vex_setup_runtime(YourTarget)
+#
 # To use an installed Vex in another project:
 # find_package(Vex REQUIRED)
 # ...

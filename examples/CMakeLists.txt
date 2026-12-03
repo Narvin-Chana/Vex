@@ -20,6 +20,9 @@ if (LINUX)
     set(GLFW_BUILD_X11 ON)
 endif()
 FetchContent_MakeAvailable(glfw)
+if (LINUX)
+    target_compile_definitions(glfw INTERFACE GLFW_EXPOSE_NATIVE_WAYLAND)
+endif()
 
 # STB Image
 message(STATUS "Fetching stb...")
@@ -62,10 +65,6 @@ target_include_directories(imguiLib PUBLIC
 
 # Link ImGui with its dependencies
 target_link_libraries(imguiLib PUBLIC glfw Vex)
-if (LINUX)
-    # glfw may be an installed (imported) package, so the examples request the native Wayland API themselves.
-    target_compile_definitions(imguiLib INTERFACE GLFW_EXPOSE_NATIVE_WAYLAND)
-endif()
 
 message(STATUS "Fetching RenderDoc...")
 FetchContent_Declare(

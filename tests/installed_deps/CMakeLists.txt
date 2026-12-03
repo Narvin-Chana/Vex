@@ -19,17 +19,6 @@ endif()
 set(VEX_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../.." CACHE PATH "Vex checkout to embed with add_subdirectory.")
 set(VEX_TEST_PACKAGES_DIR "" CACHE PATH "Prefix with Vex's dependencies installed as packages (staged when empty).")
 
-# Same backend selection as Vex (AUTO: DX12 on Windows, Vulkan elsewhere), to know which dependencies are needed.
-set(VEX_GRAPHICS_BACKEND "AUTO" CACHE STRING "Graphics backend to use (AUTO, DX12, VULKAN)")
-set(backend "${VEX_GRAPHICS_BACKEND}")
-if(backend STREQUAL "AUTO")
-    if(WIN32)
-        set(backend "DX12")
-    else()
-        set(backend "VULKAN")
-    endif()
-endif()
-
 set(packages_dir "${VEX_TEST_PACKAGES_DIR}")
 if(NOT packages_dir)
     set(packages_dir "${CMAKE_CURRENT_BINARY_DIR}/packages")
@@ -38,7 +27,7 @@ if(NOT packages_dir)
         set(staging_dir "${CMAKE_CURRENT_BINARY_DIR}/packages-build")
         execute_process(
             COMMAND "${CMAKE_COMMAND}" -S "${CMAKE_CURRENT_SOURCE_DIR}/packages" -B "${staging_dir}"
-                -G "${CMAKE_GENERATOR}" -DCMAKE_BUILD_TYPE=Release -DVEX_GRAPHICS_BACKEND=${backend}
+                -G "${CMAKE_GENERATOR}" -DCMAKE_BUILD_TYPE=Release
                 -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER} -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
             COMMAND_ERROR_IS_FATAL ANY
         )
@@ -49,25 +38,24 @@ if(NOT packages_dir)
 endif()
 list(APPEND CMAKE_PREFIX_PATH "${packages_dir}")
 
-# FetchContent names of the dependencies which must come from packages.
-set(required_packages dxc slang)
-if(backend STREQUAL "DX12")
-    list(APPEND required_packages winpixevent)
-    set(FETCHCONTENT_SOURCE_DIR_D3D12_AGILITY_SDK "${packages_dir}/src/d3d12_agility_sdk")
-else()
-    list(APPEND required_packages spirv_reflect)
-endif()
+# FetchContent names of the dependencies which must come from packages. Requiring a package the selected backend
+# doesn't declare has no effect.
+set(required_packages dxc slang winpixevent spirv_reflect)
 foreach(package IN LISTS required_packages)
     set(CMAKE_REQUIRE_FIND_PACKAGE_${package} ON)
 endforeach()
 set(FETCHCONTENT_SOURCE_DIR_MAGIC_ENUM "${packages_dir}/src/magic_enum")
+set(FETCHCONTENT_SOURCE_DIR_D3D12_AGILITY_SDK "${packages_dir}/src/d3d12_agility_sdk")
 
+set(VEX_ENABLE_DXC ON)
 set(VEX_ENABLE_SLANG ON)
 add_subdirectory("${VEX_SOURCE_DIR}" vex)
 
-set(fetched_dependencies ${required_packages} magic_enum)
-if(backend STREQUAL "DX12")
-    list(APPEND fetched_dependencies d3d12_agility_sdk)
+set(fetched_dependencies dxc slang magic_enum)
+if(VEX_ENABLE_DX12)
+    list(APPEND fetched_dependencies winpixevent d3d12_agility_sdk)
+else()
+    list(APPEND fetched_dependencies spirv_reflect)
 endif()
 foreach(dependency IN LISTS fetched_dependencies)
     FetchContent_GetProperties(${dependency})
@@ -81,7 +69,9 @@ foreach(dependency IN LISTS fetched_dependencies)
     endif()
 endforeach()
 foreach(package IN LISTS required_packages)
-    message(STATUS "VexInstalledDepsTest: ${package} from ${${package}_DIR}")
+    if(${package}_DIR)
+        message(STATUS "VexInstalledDepsTest: ${package} from ${${package}_DIR}")
+    endif()
 endforeach()
 
 add_executable(vex_installed_deps_test "main.cpp")

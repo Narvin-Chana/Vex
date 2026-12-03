@@ -391,7 +391,9 @@ install(DIRECTORY src/ DESTINATION include FILES_MATCHING PATTERN "*.h" PATTERN 
 
 # Files used by vex_setup_runtime, VexConfig.cmake points VEX_ROOT_DIR at this directory.
 install(DIRECTORY shaders DESTINATION share/Vex)
-install(FILES src/DX12/DX12AgilitySDK.cpp DESTINATION share/Vex/src/DX12)
+if(VEX_ENABLE_DX12)
+    install(FILES src/DX12/DX12AgilitySDK.cpp DESTINATION share/Vex/src/DX12)
+endif()
 
 # Add the examples projects.
 if(VEX_BUILD_EXAMPLES)
@@ -433,12 +435,18 @@ configure_package_config_file(
 )
 
 # The dependency scripts are run again by VexConfig.cmake, to find or download the same dependencies.
-install(FILES
+set(VEX_CONFIG_FILES
     "${CMAKE_CURRENT_BINARY_DIR}/VexConfig.cmake"
     "${CMAKE_CURRENT_BINARY_DIR}/VexConfigVersion.cmake"
     cmake/VexHelpers.cmake
-    cmake/VexDX12.cmake
-    cmake/VexDXC.cmake
-    cmake/VexSlang.cmake
-    DESTINATION lib/cmake/Vex
 )
+if(VEX_ENABLE_DX12)
+    list(APPEND VEX_CONFIG_FILES cmake/VexDX12.cmake)
+endif()
+if(VEX_ENABLE_SHADER_COMPILER AND VEX_ENABLE_DXC)
+    list(APPEND VEX_CONFIG_FILES cmake/VexDXC.cmake)
+endif()
+if(VEX_ENABLE_SHADER_COMPILER AND VEX_ENABLE_SLANG)
+    list(APPEND VEX_CONFIG_FILES cmake/VexSlang.cmake)
+endif()
+install(FILES ${VEX_CONFIG_FILES} DESTINATION lib/cmake/Vex)

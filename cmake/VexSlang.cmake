@@ -7,6 +7,7 @@ if(NOT VEX_ENABLE_SHADER_COMPILER OR NOT VEX_ENABLE_SLANG)
 endif()
 
 set(SLANG_VERSION 2026.18)
+set(SLANG_MAX_VERSION 2027)
 set(SLANG_RELEASE_URL "https://github.com/shader-slang/slang/releases/download/v${SLANG_VERSION}/slang-${SLANG_VERSION}")
 if(WIN32)
     set(SLANG_URL "${SLANG_RELEASE_URL}-windows-x86_64.zip")
@@ -21,9 +22,14 @@ endif()
 FetchContent_Declare(slang
     URL "${SLANG_URL}"
     URL_HASH SHA256=${SLANG_SHA256}
-    FIND_PACKAGE_ARGS ${SLANG_VERSION} CONFIG GLOBAL
+    FIND_PACKAGE_ARGS ${SLANG_VERSION}...<${SLANG_MAX_VERSION} CONFIG GLOBAL
 )
 FetchContent_MakeAvailable(slang)
+# Package version files may ignore the upper bound of the range.
+if(slang_VERSION AND slang_VERSION VERSION_GREATER_EQUAL ${SLANG_MAX_VERSION})
+    message(FATAL_ERROR "Found slang ${slang_VERSION} in ${slang_DIR}, Vex requires a version below ${SLANG_MAX_VERSION}. "
+        "Set CMAKE_DISABLE_FIND_PACKAGE_slang=ON to use the version Vex pins instead.")
+endif()
 
 # find_package() first looks in CMAKE_FIND_PACKAGE_REDIRECTS_DIR: point it at the downloaded release's own package.
 if(NOT TARGET slang::slang)

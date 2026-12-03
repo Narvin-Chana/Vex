@@ -89,7 +89,8 @@ Vex can also be installed (`cmake --install`) and consumed with `find_package(Ve
 
 Vex's dependencies are declared with CMake's
 [FetchContent](https://cmake.org/cmake/help/latest/module/FetchContent.html). An installed package is used when
-`find_package` finds one that is at least the version Vex pins, otherwise the pinned version is downloaded:
+`find_package` finds one that is at least the version Vex pins and has the same major version (any newer version for
+the Vulkan SDK and SPIRV-Reflect), otherwise the pinned version is downloaded:
 
 | Dependency         | Version        | Notes                                   |
 |--------------------|----------------|-----------------------------------------|

@@ -10,9 +10,6 @@ project(VexTestPackages LANGUAGES C CXX)
 if(NOT WIN32 AND NOT LINUX)
     message(FATAL_ERROR "Only the Windows and Linux packages are staged.")
 endif()
-if(NOT VEX_GRAPHICS_BACKEND MATCHES "^(DX12|VULKAN)$")
-    message(FATAL_ERROR "VEX_GRAPHICS_BACKEND must be DX12 or VULKAN.")
-endif()
 
 include(FetchContent)
 include(CMakePackageConfigHelpers)
@@ -83,17 +80,17 @@ FetchContent_Declare(pkg_magic_enum
 FetchContent_MakeAvailable(pkg_magic_enum)
 install(DIRECTORY "${pkg_magic_enum_SOURCE_DIR}/" DESTINATION src/magic_enum PATTERN ".git" EXCLUDE)
 
-if(VEX_GRAPHICS_BACKEND STREQUAL "DX12")
-    FetchContent_Declare(pkg_pix
-        URL "https://www.nuget.org/api/v2/package/WinPixEventRuntime/1.0.240308001"
-        URL_HASH SHA256=726acc93d6968e2146261a1e415521747d50ad69894c2b42b5d0d4c29fd66ec4
-        DOWNLOAD_NAME WinPixEventRuntime.zip
-    )
-    FetchContent_MakeAvailable(pkg_pix)
-    install(DIRECTORY "${pkg_pix_SOURCE_DIR}/Include/" DESTINATION include)
-    install(FILES "${pkg_pix_SOURCE_DIR}/bin/x64/WinPixEventRuntime.dll" DESTINATION bin)
-    install(FILES "${pkg_pix_SOURCE_DIR}/bin/x64/WinPixEventRuntime.lib" DESTINATION lib)
-    install_package(winpixevent 1.0.240308001 "
+# winpixevent
+FetchContent_Declare(pkg_pix
+    URL "https://www.nuget.org/api/v2/package/WinPixEventRuntime/1.0.240308001"
+    URL_HASH SHA256=726acc93d6968e2146261a1e415521747d50ad69894c2b42b5d0d4c29fd66ec4
+    DOWNLOAD_NAME WinPixEventRuntime.zip
+)
+FetchContent_MakeAvailable(pkg_pix)
+install(DIRECTORY "${pkg_pix_SOURCE_DIR}/Include/" DESTINATION include)
+install(FILES "${pkg_pix_SOURCE_DIR}/bin/x64/WinPixEventRuntime.dll" DESTINATION bin)
+install(FILES "${pkg_pix_SOURCE_DIR}/bin/x64/WinPixEventRuntime.lib" DESTINATION lib)
+install_package(winpixevent 1.0.240308001 "
 if(NOT TARGET Microsoft::WinPixEventRuntime)
     add_library(Microsoft::WinPixEventRuntime SHARED IMPORTED)
     set_target_properties(Microsoft::WinPixEventRuntime PROPERTIES
@@ -103,34 +100,33 @@ if(NOT TARGET Microsoft::WinPixEventRuntime)
 endif()
 ")
 
-    # The Agility SDK has no CMake package, Vex takes it from FETCHCONTENT_SOURCE_DIR_D3D12_AGILITY_SDK.
-    FetchContent_Declare(pkg_agility
-        URL "https://www.nuget.org/api/v2/package/Microsoft.Direct3D.D3D12/1.618.4"
-        URL_HASH SHA256=e2049bccbc506a49e3f495c07ee1f97b05a1b833cf8b3db1cf93da56baf2ec53
-        DOWNLOAD_NAME Microsoft.Direct3D.D3D12.zip
-    )
-    FetchContent_MakeAvailable(pkg_agility)
-    install(DIRECTORY "${pkg_agility_SOURCE_DIR}/" DESTINATION src/d3d12_agility_sdk)
-else()
-    # Upstream SPIRV-Reflect is a single source file, built here as a static library like vcpkg does.
-    FetchContent_Declare(pkg_spirv_reflect
-        URL "https://github.com/KhronosGroup/SPIRV-Reflect/archive/refs/tags/vulkan-sdk-1.4.321.0.tar.gz"
-        URL_HASH SHA256=254ed36128e7abe8fb12ef804319d0790e059093c116e9fe55d4003880515f85
-        SOURCE_SUBDIR "<invalid path>" # Upstream's CMakeLists also builds its tools.
-    )
-    FetchContent_MakeAvailable(pkg_spirv_reflect)
-    add_library(spirv-reflect STATIC "${pkg_spirv_reflect_SOURCE_DIR}/spirv_reflect.c")
-    set_target_properties(spirv-reflect PROPERTIES POSITION_INDEPENDENT_CODE ON)
-    target_include_directories(spirv-reflect PUBLIC
-        "$<BUILD_INTERFACE:${pkg_spirv_reflect_SOURCE_DIR}>"
-        "$<INSTALL_INTERFACE:include>"
-    )
-    install(TARGETS spirv-reflect EXPORT spirv-reflect ARCHIVE DESTINATION lib)
-    install(EXPORT spirv-reflect NAMESPACE unofficial:: FILE unofficial-spirv-reflect-targets.cmake
-        DESTINATION lib/cmake/unofficial-spirv-reflect)
-    # spirv_reflect.h includes "./include/spirv/unified1/spirv.h", relative to itself.
-    install(FILES "${pkg_spirv_reflect_SOURCE_DIR}/spirv_reflect.h" DESTINATION include)
-    install(DIRECTORY "${pkg_spirv_reflect_SOURCE_DIR}/include" DESTINATION include)
-    install_package(unofficial-spirv-reflect 1.4.321.0
-        "include(\"\${CMAKE_CURRENT_LIST_DIR}/unofficial-spirv-reflect-targets.cmake\")\n")
-endif()
+# The Agility SDK has no CMake package, Vex takes it from FETCHCONTENT_SOURCE_DIR_D3D12_AGILITY_SDK.
+FetchContent_Declare(pkg_agility
+    URL "https://www.nuget.org/api/v2/package/Microsoft.Direct3D.D3D12/1.618.4"
+    URL_HASH SHA256=e2049bccbc506a49e3f495c07ee1f97b05a1b833cf8b3db1cf93da56baf2ec53
+    DOWNLOAD_NAME Microsoft.Direct3D.D3D12.zip
+)
+FetchContent_MakeAvailable(pkg_agility)
+install(DIRECTORY "${pkg_agility_SOURCE_DIR}/" DESTINATION src/d3d12_agility_sdk)
+
+# Upstream SPIRV-Reflect is a single source file, built here as a static library like vcpkg does.
+FetchContent_Declare(pkg_spirv_reflect
+    URL "https://github.com/KhronosGroup/SPIRV-Reflect/archive/refs/tags/vulkan-sdk-1.4.321.0.tar.gz"
+    URL_HASH SHA256=254ed36128e7abe8fb12ef804319d0790e059093c116e9fe55d4003880515f85
+    SOURCE_SUBDIR "<invalid path>" # Upstream's CMakeLists also builds its tools.
+)
+FetchContent_MakeAvailable(pkg_spirv_reflect)
+add_library(spirv-reflect STATIC "${pkg_spirv_reflect_SOURCE_DIR}/spirv_reflect.c")
+set_target_properties(spirv-reflect PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_include_directories(spirv-reflect PUBLIC
+    "$<BUILD_INTERFACE:${pkg_spirv_reflect_SOURCE_DIR}>"
+    "$<INSTALL_INTERFACE:include>"
+)
+install(TARGETS spirv-reflect EXPORT spirv-reflect ARCHIVE DESTINATION lib)
+install(EXPORT spirv-reflect NAMESPACE unofficial:: FILE unofficial-spirv-reflect-targets.cmake
+    DESTINATION lib/cmake/unofficial-spirv-reflect)
+# spirv_reflect.h includes "./include/spirv/unified1/spirv.h", relative to itself.
+install(FILES "${pkg_spirv_reflect_SOURCE_DIR}/spirv_reflect.h" DESTINATION include)
+install(DIRECTORY "${pkg_spirv_reflect_SOURCE_DIR}/include" DESTINATION include)
+install_package(unofficial-spirv-reflect 1.4.321.0
+    "include(\"\${CMAKE_CURRENT_LIST_DIR}/unofficial-spirv-reflect-targets.cmake\")\n")
