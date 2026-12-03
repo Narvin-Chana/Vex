@@ -1,10 +1,4 @@
 # VexDX12.cmake - DX12 backend configuration
-#
-# Dependencies, see the "Dependencies" section of the README for the CMake variables controlling them:
-#  - WinPixEventRuntime, provides Microsoft::WinPixEventRuntime (the target name of vcpkg's winpixevent port). An
-#    installed winpixevent package (at least PIX_VERSION) is used when found, otherwise the NuGet package is downloaded.
-#  - The D3D12 Agility SDK, provides D3D12AgilitySDK. It is taken from the Microsoft.Direct3D.D3D12 NuGet package,
-#    either downloaded or pointed to by FETCHCONTENT_SOURCE_DIR_D3D12_AGILITY_SDK.
 include(FetchContent)
 
 set(PIX_VERSION 1.0.240308001)
@@ -23,7 +17,6 @@ FetchContent_Declare(d3d12_agility_sdk
 )
 FetchContent_MakeAvailable(winpixevent d3d12_agility_sdk)
 
-# Not found as a package: the NuGet package was downloaded instead.
 if(NOT TARGET Microsoft::WinPixEventRuntime)
     add_library(Microsoft::WinPixEventRuntime SHARED IMPORTED GLOBAL)
     set_target_properties(Microsoft::WinPixEventRuntime PROPERTIES
@@ -119,7 +112,6 @@ function(setup_dx12_backend TARGET)
     )
     target_sources(${TARGET} PRIVATE ${VEX_DX12_SOURCES})
 
-    # The Agility SDK's headers are included by Vex's DX12 headers.
     target_link_libraries(${TARGET} PUBLIC D3D12AgilitySDK d3d12 dxgi dxguid PRIVATE Microsoft::WinPixEventRuntime)
 
     get_property(AGILITY_SDK_VERSION GLOBAL PROPERTY VEX_D3D12_AGILITY_SDK_VERSION)

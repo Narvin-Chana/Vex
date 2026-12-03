@@ -30,9 +30,6 @@ if(backend STREQUAL "AUTO")
     endif()
 endif()
 
-# =========================================
-# INSTALLED PACKAGES
-# =========================================
 set(packages_dir "${VEX_TEST_PACKAGES_DIR}")
 if(NOT packages_dir)
     set(packages_dir "${CMAKE_CURRENT_BINARY_DIR}/packages")
@@ -52,8 +49,7 @@ if(NOT packages_dir)
 endif()
 list(APPEND CMAKE_PREFIX_PATH "${packages_dir}")
 
-# FetchContent names of the dependencies found as packages (directx-dxc, slang, winpixevent and
-# unofficial-spirv-reflect packages).
+# FetchContent names of the dependencies which must come from packages.
 set(required_packages dxc slang)
 if(backend STREQUAL "DX12")
     list(APPEND required_packages winpixevent)
@@ -66,13 +62,9 @@ foreach(package IN LISTS required_packages)
 endforeach()
 set(FETCHCONTENT_SOURCE_DIR_MAGIC_ENUM "${packages_dir}/src/magic_enum")
 
-# =========================================
-# VEX
-# =========================================
 set(VEX_ENABLE_SLANG ON)
 add_subdirectory("${VEX_SOURCE_DIR}" vex)
 
-# None of the dependencies may have been downloaded.
 set(fetched_dependencies ${required_packages} magic_enum)
 if(backend STREQUAL "DX12")
     list(APPEND fetched_dependencies d3d12_agility_sdk)
@@ -92,9 +84,6 @@ foreach(package IN LISTS required_packages)
     message(STATUS "VexInstalledDepsTest: ${package} from ${${package}_DIR}")
 endforeach()
 
-# =========================================
-# TEST EXECUTABLE
-# =========================================
 add_executable(vex_installed_deps_test "main.cpp")
 target_link_libraries(vex_installed_deps_test PRIVATE Vex::Vex)
 target_compile_definitions(vex_installed_deps_test PRIVATE SHADER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/shaders")

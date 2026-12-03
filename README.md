@@ -91,25 +91,15 @@ Vex's dependencies are declared with CMake's
 [FetchContent](https://cmake.org/cmake/help/latest/module/FetchContent.html). An installed package is used when
 `find_package` finds one that is at least the version Vex pins, otherwise the pinned version is downloaded:
 
-| Dependency          | Package (eg: from vcpkg)              | FetchContent name   | Notes                                          |
-|---------------------|---------------------------------------|---------------------|------------------------------------------------|
-| DXC                 | `directx-dxc` 1.9.2602+               | `dxc`               |                                                |
-| Slang               | `slang` 2026.18+                      | `slang`             |                                                |
-| WinPixEventRuntime  | `winpixevent` 1.0.240308001+          | `winpixevent`       | DX12 only.                                     |
-| SPIRV-Reflect       | `unofficial-spirv-reflect` 1.4.321.0+ | `spirv_reflect`     | Vulkan only, compiled into Vex when downloaded. |
-| D3D12 Agility SDK   | -                                     | `d3d12_agility_sdk` | DX12 only, always the `Microsoft.Direct3D.D3D12` NuGet package (1.618.4+). |
-| magic_enum          | -                                     | `magic_enum`        | Always built from source, installed with Vex.  |
-| Vulkan SDK          | `Vulkan` 1.4.321+                     | -                   | Vulkan only, must be installed.                |
-
-Packages which do not report their version are not used. A project using an installed Vex finds or downloads the same
-dependencies when calling `find_package(Vex)`. All of this is controlled by the standard CMake variables:
-
-- `FETCHCONTENT_TRY_FIND_PACKAGE_MODE=NEVER`: never look for installed packages, always use the pinned versions.
-- `CMAKE_REQUIRE_FIND_PACKAGE_<name>=ON`, with the FetchContent name (eg: `CMAKE_REQUIRE_FIND_PACKAGE_dxc`): fail
-  instead of downloading when the package is not found.
-- `FETCHCONTENT_SOURCE_DIR_<NAME>` (eg: `FETCHCONTENT_SOURCE_DIR_D3D12_AGILITY_SDK`): use a local copy (an extracted
-  release, NuGet package or checkout) instead of downloading it.
-- `FETCHCONTENT_FULLY_DISCONNECTED=ON`: never download or update anything, once the dependencies have been populated.
+| Dependency         | Version        | Notes                                   |
+|--------------------|----------------|-----------------------------------------|
+| DXC                | 1.9.2602+      | Requires `VEX_ENABLE_DXC`.              |
+| Slang              | 2026.18+       | Requires `VEX_ENABLE_SLANG`.            |
+| WinPixEventRuntime | 1.0.240308001+ | DX12 backend only.                      |
+| D3D12 Agility SDK  | 1.618.4+       | DX12 backend only.                      |
+| SPIRV-Reflect      | 1.4.321.0+     | Vulkan backend only.                    |
+| Vulkan SDK         | 1.4.321+       | Vulkan backend only, must be installed. |
+| magic_enum         | -              | Always built from source.               |
 
 Vex provides several configuration options that can be set when configuring the project with CMake:
 

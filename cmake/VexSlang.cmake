@@ -1,7 +1,3 @@
-# Slang shader compiler, provides slang::slang.
-#
-# An installed slang package (at least SLANG_VERSION) is used when found, otherwise the pinned release is downloaded.
-# See the "Dependencies" section of the README for the CMake variables controlling this.
 include(FetchContent)
 
 if(NOT VEX_ENABLE_SHADER_COMPILER OR NOT VEX_ENABLE_SLANG)
@@ -29,9 +25,7 @@ FetchContent_Declare(slang
 )
 FetchContent_MakeAvailable(slang)
 
-# Not found as a package: the release was downloaded instead, and it ships its own CMake package. Every find_package()
-# call first looks in CMAKE_FIND_PACKAGE_REDIRECTS_DIR, where FetchContent lets projects provide config files for the
-# content they populate: make find_package(slang) load the downloaded package.
+# find_package() first looks in CMAKE_FIND_PACKAGE_REDIRECTS_DIR: point it at the downloaded release's own package.
 if(NOT TARGET slang::slang)
     if(WIN32)
         set(SLANG_CONFIG_DIR "${slang_SOURCE_DIR}/cmake")
@@ -57,7 +51,6 @@ if(WIN32)
 endif()
 
 function(build_with_slang target)
-    # Public: Slang's headers are part of Vex's ShaderCompiler headers.
     target_link_libraries(${target} PUBLIC slang::slang)
     target_sources(${target} PRIVATE
         "src/ShaderCompiler/Compiler/Slang/SlangCompiler.h"
