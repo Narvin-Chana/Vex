@@ -1,10 +1,4 @@
 # VexVulkan.cmake - Vulkan backend configuration
-#
-# Dependencies, see the "Dependencies" section of the README for the CMake variables controlling them:
-#  - The Vulkan SDK (Vulkan::Vulkan), which must be installed.
-#  - SPIRV-Reflect, provides unofficial::spirv-reflect (the target name of vcpkg's spirv-reflect port). An installed
-#    unofficial-spirv-reflect package (at least SPIRV_REFLECT_VERSION) is used when found, otherwise the pinned
-#    release is downloaded and its single source file is compiled into Vex.
 include(FetchContent)
 
 # 1.4.321 is the minimum version required due to the use of VK_KHR_unified_image_layouts which was added in that version.

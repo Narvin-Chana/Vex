@@ -28,9 +28,7 @@ function(install_package package version content)
         DESTINATION "lib/cmake/${package}")
 endfunction()
 
-# =========================================
-# DXC (directx-dxc, Microsoft::DirectXShaderCompiler)
-# =========================================
+# directx-dxc
 set(dxc_release "https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.9.2602")
 if(WIN32)
     FetchContent_Declare(pkg_dxc
@@ -60,9 +58,7 @@ if(NOT TARGET Microsoft::DirectXShaderCompiler)
 endif()
 ")
 
-# =========================================
-# Slang (slang, slang::slang): its release is already a CMake package, installed as is.
-# =========================================
+# slang: the release is already a CMake package, installed as is.
 set(slang_release "https://github.com/shader-slang/slang/releases/download/v2026.18/slang-2026.18")
 if(WIN32)
     FetchContent_Declare(pkg_slang
@@ -78,9 +74,7 @@ endif()
 FetchContent_MakeAvailable(pkg_slang)
 install(DIRECTORY "${pkg_slang_SOURCE_DIR}/" DESTINATION . USE_SOURCE_PERMISSIONS)
 
-# =========================================
-# magic_enum: Vex always builds it from source (FETCHCONTENT_SOURCE_DIR_MAGIC_ENUM).
-# =========================================
+# magic_enum: Vex builds it from source (FETCHCONTENT_SOURCE_DIR_MAGIC_ENUM).
 FetchContent_Declare(pkg_magic_enum
     GIT_REPOSITORY https://github.com/Neargye/magic_enum.git
     GIT_TAG b233b96e49d371bad00300f59b5ba581100b8745
@@ -90,9 +84,6 @@ FetchContent_MakeAvailable(pkg_magic_enum)
 install(DIRECTORY "${pkg_magic_enum_SOURCE_DIR}/" DESTINATION src/magic_enum PATTERN ".git" EXCLUDE)
 
 if(VEX_GRAPHICS_BACKEND STREQUAL "DX12")
-    # =========================================
-    # WinPixEventRuntime (winpixevent, Microsoft::WinPixEventRuntime)
-    # =========================================
     FetchContent_Declare(pkg_pix
         URL "https://www.nuget.org/api/v2/package/WinPixEventRuntime/1.0.240308001"
         URL_HASH SHA256=726acc93d6968e2146261a1e415521747d50ad69894c2b42b5d0d4c29fd66ec4
@@ -112,9 +103,7 @@ if(NOT TARGET Microsoft::WinPixEventRuntime)
 endif()
 ")
 
-    # =========================================
-    # D3D12 Agility SDK: has no CMake package, Vex takes it from FETCHCONTENT_SOURCE_DIR_D3D12_AGILITY_SDK.
-    # =========================================
+    # The Agility SDK has no CMake package, Vex takes it from FETCHCONTENT_SOURCE_DIR_D3D12_AGILITY_SDK.
     FetchContent_Declare(pkg_agility
         URL "https://www.nuget.org/api/v2/package/Microsoft.Direct3D.D3D12/1.618.4"
         URL_HASH SHA256=e2049bccbc506a49e3f495c07ee1f97b05a1b833cf8b3db1cf93da56baf2ec53
@@ -123,10 +112,7 @@ endif()
     FetchContent_MakeAvailable(pkg_agility)
     install(DIRECTORY "${pkg_agility_SOURCE_DIR}/" DESTINATION src/d3d12_agility_sdk)
 else()
-    # =========================================
-    # SPIRV-Reflect (unofficial-spirv-reflect, unofficial::spirv-reflect): upstream is a single source file, built here
-    # as a static library like vcpkg does.
-    # =========================================
+    # Upstream SPIRV-Reflect is a single source file, built here as a static library like vcpkg does.
     FetchContent_Declare(pkg_spirv_reflect
         URL "https://github.com/KhronosGroup/SPIRV-Reflect/archive/refs/tags/vulkan-sdk-1.4.321.0.tar.gz"
         URL_HASH SHA256=254ed36128e7abe8fb12ef804319d0790e059093c116e9fe55d4003880515f85

@@ -118,9 +118,8 @@ message(STATUS "Selected graphics backend: ${VEX_SELECTED_BACKEND}")
 # =========================================
 # DEPENDENCIES FETCHING
 # =========================================
-# Dependencies are declared with FetchContent, which looks for an installed package first when FIND_PACKAGE_ARGS is
-# given (see the "Dependencies" section of the README). The graphics backend and shader compiler dependencies are
-# declared in their respective cmake/Vex*.cmake files.
+# FetchContent looks for an installed package first when FIND_PACKAGE_ARGS is given (see the README's "Dependencies").
+# The backend and shader compiler dependencies are declared in cmake/Vex*.cmake.
 include(FetchContent)
 
 # magic_enum is always built from source (its C++20 module is compiled into Vex) and installed alongside Vex.

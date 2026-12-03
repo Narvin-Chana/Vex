@@ -1,7 +1,3 @@
-# DirectX Shader Compiler, provides Microsoft::DirectXShaderCompiler (the target name of vcpkg's directx-dxc port).
-#
-# An installed directx-dxc package (at least DXC_VERSION) is used when found, otherwise the pinned release is
-# downloaded. See the "Dependencies" section of the README for the CMake variables controlling this.
 include(FetchContent)
 
 if(NOT VEX_ENABLE_SHADER_COMPILER OR NOT VEX_ENABLE_DXC)
@@ -29,7 +25,6 @@ FetchContent_Declare(dxc
 )
 FetchContent_MakeAvailable(dxc)
 
-# Not found as a package: the release archive was downloaded instead.
 if(NOT TARGET Microsoft::DirectXShaderCompiler)
     add_library(Microsoft::DirectXShaderCompiler SHARED IMPORTED GLOBAL)
     if(WIN32)
@@ -47,7 +42,6 @@ if(NOT TARGET Microsoft::DirectXShaderCompiler)
 endif()
 
 function(build_with_dxc target)
-    # Public: DXC's headers are part of Vex's ShaderCompiler headers.
     target_link_libraries(${target} PUBLIC Microsoft::DirectXShaderCompiler)
     target_sources(${target} PRIVATE
         "src/ShaderCompiler/Compiler/DXC/DXCCompiler.h"
