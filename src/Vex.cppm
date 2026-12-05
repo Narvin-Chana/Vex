@@ -59,6 +59,7 @@ using vex::DrawIndexedResourceBinding;
 using vex::DrawResourceBinding;
 using vex::DynamicState;
 using vex::FilterMode;
+using vex::FormatUtil;
 using vex::FrameBuffering;
 using vex::FreeList;
 using vex::GInvalidASHandle;
@@ -118,6 +119,9 @@ using vex::TextureViewType;
 using vex::TLASBuildDesc;
 using vex::TLASInstanceDesc;
 using vex::TraceRaysDesc;
+using vex::UniqueAccelerationStructure;
+using vex::UniqueBuffer;
+using vex::UniqueTexture;
 using vex::Winding;
 
 // Have to export vex::operators in order for users to get syntaxic sugar to implicitly convert a BitEnum type to Flags.
