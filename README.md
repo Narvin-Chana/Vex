@@ -41,7 +41,7 @@ subject to risk.
 - Clang 20.1.8
 - GCC 14
 
-**CMake**: 3.28+
+**CMake**: 4.2.2+
 
 **Git** (for using CMake's FetchContent)
 
@@ -76,11 +76,31 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(Vex)
 
 # Later on once your target executable has been created:
-target_link_libraries(YourTarget PRIVATE Vex)
+target_link_libraries(YourTarget PRIVATE Vex::Vex)
 vex_setup_runtime(YourTarget)
 ```
 
 `vex_setup_runtime` must be called to correctly setup the runtime dependencies of Vex.
+
+Vex can also be installed (`cmake --install`) and consumed with `find_package(Vex REQUIRED)`, which provides the same
+`Vex::Vex` target and `vex_setup_runtime` function.
+
+### Dependencies
+
+Vex's dependencies are declared with CMake's
+[FetchContent](https://cmake.org/cmake/help/latest/module/FetchContent.html). An installed package is used when
+`find_package` finds one that is at least the version Vex pins and has the same major version (any newer version for
+the Vulkan SDK and SPIRV-Reflect), otherwise the pinned version is downloaded:
+
+| Dependency         | Version        | Notes                                   |
+|--------------------|----------------|-----------------------------------------|
+| DXC                | 1.9.2602+      | Requires `VEX_ENABLE_DXC`.              |
+| Slang              | 2026.18+       | Requires `VEX_ENABLE_SLANG`.            |
+| WinPixEventRuntime | 1.0.240308001+ | DX12 backend only.                      |
+| D3D12 Agility SDK  | 1.618.4+       | DX12 backend only.                      |
+| SPIRV-Reflect      | 1.4.321.0+     | Vulkan backend only.                    |
+| Vulkan SDK         | 1.4.321+       | Vulkan backend only, must be installed. |
+| magic_enum         | -              | Always built from source.               |
 
 Vex provides several configuration options that can be set when configuring the project with CMake:
 

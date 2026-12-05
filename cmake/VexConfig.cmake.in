@@ -2,18 +2,32 @@
 
 include(CMakeFindDependencyMacro)
 
-# Propagate the backend configuration
-set(VEX_ENABLE_DX12 @VEX_ENABLE_DX12)
-set(VEX_ENABLE_VULKAN @VEX_ENABLE_VULKAN)
-set(VEX_ENABLE_SLANG @VEX_ENABLE_SLANG)
+set(VEX_ENABLE_DX12 @VEX_ENABLE_DX12@)
+set(VEX_ENABLE_VULKAN @VEX_ENABLE_VULKAN@)
+set(VEX_ENABLE_SHADER_COMPILER @VEX_ENABLE_SHADER_COMPILER@)
+set(VEX_ENABLE_DXC @VEX_ENABLE_DXC@)
+set(VEX_ENABLE_SLANG @VEX_ENABLE_SLANG@)
 set(VEX_USE_EMBEDDED_SHADERS @VEX_USE_EMBEDDED_SHADERS@)
 
-# Store vex's root dir for shader/runtime file access
-set(VEX_ROOT_DIR "@PACKAGE_CMAKE_INSTALL_PREFIX@/include")
+# Shaders and sources deployed by vex_setup_runtime.
+set(VEX_ROOT_DIR "${PACKAGE_PREFIX_DIR}/share/Vex")
 
-find_dependency(magic_enum REQUIRED)
-if (VEX_ENABLE_VULKAN)
-	find_dependency(Vulkan REQUIRED)
+# magic_enum is installed alongside Vex, the others are resolved by re-running Vex's dependency scripts.
+find_dependency(magic_enum)
+if(VEX_ENABLE_DX12)
+    include("${CMAKE_CURRENT_LIST_DIR}/VexDX12.cmake")
+endif()
+if(VEX_ENABLE_VULKAN)
+    find_dependency(Vulkan @VULKAN_MIN_VERSION@)
+    if(@VEX_SPIRV_REFLECT_FROM_PACKAGE@)
+        find_dependency(unofficial-spirv-reflect)
+    endif()
+endif()
+if(VEX_ENABLE_SHADER_COMPILER AND VEX_ENABLE_DXC)
+    include("${CMAKE_CURRENT_LIST_DIR}/VexDXC.cmake")
+endif()
+if(VEX_ENABLE_SHADER_COMPILER AND VEX_ENABLE_SLANG)
+    include("${CMAKE_CURRENT_LIST_DIR}/VexSlang.cmake")
 endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/VexTargets.cmake")
@@ -27,6 +41,13 @@ check_required_components(Vex)
 #   ...
 # )
 # FetchContent_MakeAvailable(Vex)
+# ...
+# # Later on once your target executable has been created:
+# target_link_libraries(YourTarget PRIVATE Vex::Vex)
+# vex_setup_runtime(YourTarget)
+#
+# To use an installed Vex in another project:
+# find_package(Vex REQUIRED)
 # ...
 # # Later on once your target executable has been created:
 # target_link_libraries(YourTarget PRIVATE Vex::Vex)
