@@ -5,6 +5,7 @@ project(VexPackageTest LANGUAGES CXX C)
 find_package(Vex REQUIRED)
 
 add_executable(vex_package_test "main.cpp")
+set_target_properties(vex_package_test PROPERTIES CXX_SCAN_FOR_MODULES OFF)
 target_link_libraries(vex_package_test PRIVATE Vex::Vex)
 target_compile_definitions(vex_package_test PRIVATE SHADER_PATH="${CMAKE_CURRENT_SOURCE_DIR}/Dummy.hlsl")
 vex_setup_runtime(vex_package_test)
