@@ -44,7 +44,7 @@ VkPhysicalDevice::VkPhysicalDevice(const ::vk::PhysicalDevice& dev)
 
     // Get acceleration structure properties
     ::vk::PhysicalDeviceProperties2 accelerationStructureProperties2;
-    accelerationStructureProperties2.setPNext(&accelerationStructureProperties);
+    accelerationStructureProperties2.pNext = &accelerationStructureProperties;
     physicalDevice.getProperties2(&accelerationStructureProperties2);
 }
 
