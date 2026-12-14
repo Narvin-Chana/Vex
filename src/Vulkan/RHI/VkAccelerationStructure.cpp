@@ -1,7 +1,6 @@
 #include "VkAccelerationStructure.h"
 
 #include <Vex/PhysicalDevice.h>
-#include <Vex/Utility/ByteUtils.h>
 
 #include <Vulkan/VkErrorHandler.h>
 #include <Vulkan/VkGPUContext.h>
@@ -243,13 +242,6 @@ void VkAccelerationStructure::BuildAccelerationStructure(::vk::AccelerationStruc
         .pGeometries = geometries.data(), // The geometry to build the acceleration structure from
     };
 
-    // TODO(https://trello.com/c/ZUZPpce4): Move this to VkPhysicalDevice class
-    ::vk::StructureChain<::vk::PhysicalDeviceProperties2, ::vk::PhysicalDeviceAccelerationStructurePropertiesKHR>
-        propertiesChain = ctx->physDevice.getProperties2<::vk::PhysicalDeviceProperties2,
-                                                         ::vk::PhysicalDeviceAccelerationStructurePropertiesKHR>();
-    auto minASscratchAlignment = propertiesChain.get<::vk::PhysicalDeviceAccelerationStructurePropertiesKHR>()
-                                     .minAccelerationStructureScratchOffsetAlignment;
-
     ::vk::AccelerationStructureBuildSizesInfoKHR asBuildSize =
         ctx->device.getAccelerationStructureBuildSizesKHR(::vk::AccelerationStructureBuildTypeKHR::eDevice,
                                                           asBuildInfo,
@@ -257,7 +249,7 @@ void VkAccelerationStructure::BuildAccelerationStructure(::vk::AccelerationStruc
 
     prebuildInfo = {
         .asByteSize = asBuildSize.accelerationStructureSize,
-        .scratchByteSize = ByteUtil::AlignUp(static_cast<u32>(asBuildSize.buildScratchSize), minASscratchAlignment),
+        .scratchByteSize = asBuildSize.buildScratchSize,
         .updateScratchByteSize = asBuildSize.updateScratchSize,
     };
 

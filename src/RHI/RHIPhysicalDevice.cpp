@@ -11,7 +11,7 @@ namespace vex
 void RHIPhysicalDeviceBase::DumpPhysicalDeviceInfo()
 {
     VEX_LOG(Info,
-            "Dumping feature checker support for physical device:\n\tDevice name: {}\n\tVideo memory (MB): {}\n"
+            "Dumping feature support for physical device:\n\tDevice name: {}\n\tVideo memory (MB): {}\n"
             "\tMax feature level: {}\n"
             "\tResource binding tier: {}\n"
             "\tShader model: {}\n"
