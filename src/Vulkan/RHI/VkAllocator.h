@@ -33,8 +33,8 @@ public:
     VkAllocator(NonNullPtr<VkGPUContext> ctx);
     ~VkAllocator();
 
-    std::pair<::vk::DeviceMemory, Allocation> AllocateResource(ResourceMemoryLocality type,
-                                                               const ::vk::MemoryRequirements& memoryRequs);
+    std::pair<::vk::DeviceMemory, Allocation> AllocateResource(ResourceMemoryLocality memLocality,
+                                                               const ::vk::MemoryRequirements& memReq);
     void FreeResource(const Allocation& alloc);
 
     ::vk::DeviceMemory GetMemoryFromAllocation(const Allocation& allocation);

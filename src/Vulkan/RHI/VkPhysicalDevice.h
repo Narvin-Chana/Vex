@@ -40,6 +40,7 @@ public:
     bool SupportsMinimalRequirements() const override;
 
     u32 GetVulkanInstanceVersion() const;
+    u64 GetMinASScratchAlignment() const;
 
 private:
     ::vk::PhysicalDeviceProperties deviceProperties;
@@ -49,6 +50,7 @@ private:
     ::vk::PhysicalDeviceMeshShaderFeaturesEXT meshShaderFeatures;
     ::vk::PhysicalDeviceRayTracingPipelineFeaturesKHR rayTracingFeatures;
     ::vk::PhysicalDeviceDescriptorIndexingFeatures descriptorIndexingFeatures;
+    ::vk::PhysicalDeviceAccelerationStructurePropertiesKHR accelerationStructureProperties;
 };
 
 } // namespace vex::vk
