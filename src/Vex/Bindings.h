@@ -28,13 +28,13 @@ struct ConstantBinding
         : data{ static_cast<const byte*>(data), size }
     {
         VEX_ASSERT(
-            size <= MaxTheoreticalLocalConstantsByteSize,
+            size <= GMaxTheoreticalLocalConstantsByteSize,
             "Size cannot surpass the max theoretical limit for local constants as defined by your graphics api.");
     }
 
     // Construct from vex::Span.
     template <typename T, std::size_t N>
-        requires(sizeof(T) <= MaxTheoreticalLocalConstantsByteSize)
+        requires(sizeof(T) <= GMaxTheoreticalLocalConstantsByteSize)
     explicit ConstantBinding(Span<T, N> data)
         : data(std::as_bytes(data))
     {
@@ -42,7 +42,7 @@ struct ConstantBinding
 
     // Construct from std::span.
     template <typename T, std::size_t N>
-        requires(sizeof(T) <= MaxTheoreticalLocalConstantsByteSize)
+        requires(sizeof(T) <= GMaxTheoreticalLocalConstantsByteSize)
     explicit ConstantBinding(std::span<T, N> data)
         : data(std::as_bytes(data))
     {
@@ -52,7 +52,7 @@ struct ConstantBinding
     // This constructor's concepts are here to avoid taking in a container, and thus polluting constant data with the
     // container's data (eg: a vector's size/capacity).
     template <typename T>
-        requires(sizeof(T) <= MaxTheoreticalLocalConstantsByteSize and not IsContainer<T> and
+        requires(sizeof(T) <= GMaxTheoreticalLocalConstantsByteSize and not IsContainer<T> and
                  std::is_trivially_copyable_v<T>)
     explicit ConstantBinding(const T& data)
         : ConstantBinding(static_cast<const void*>(&data), sizeof(T))
@@ -63,6 +63,8 @@ struct ConstantBinding
     {
         return !data.empty();
     }
+
+    Span<const byte> GetDataChecked() const;
 
     Span<const byte> data;
 };
