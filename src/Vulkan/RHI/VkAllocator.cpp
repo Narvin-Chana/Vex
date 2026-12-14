@@ -85,13 +85,13 @@ VkAllocator::~VkAllocator()
 }
 
 std::pair<::vk::DeviceMemory, Allocation> VkAllocator::AllocateResource(ResourceMemoryLocality memLocality,
-                                                                        const ::vk::MemoryRequirements& memoryRequs)
+                                                                        const ::vk::MemoryRequirements& memReq)
 {
     ::vk::MemoryPropertyFlags memPropFlags = AllocatorUtils::GetMemoryPropsFromLocality(memLocality);
     u32 memoryTypeIndex =
-        AllocatorUtils::GetBestSuitedMemoryTypeIndex(ctx->physDevice, memoryRequs.memoryTypeBits, memPropFlags);
+        AllocatorUtils::GetBestSuitedMemoryTypeIndex(ctx->physDevice, memReq.memoryTypeBits, memPropFlags);
 
-    Allocation alloc = Allocate(memoryRequs.size, memoryRequs.alignment, memoryTypeIndex);
+    Allocation alloc = Allocate(memReq.size, memReq.alignment, memoryTypeIndex);
     ::vk::DeviceMemory memory = memoryPagesByType[memoryTypeIndex].at(alloc.pageHandle).first;
     return { memory, alloc };
 }

@@ -13,13 +13,14 @@ VkPhysicalDevice::VkPhysicalDevice(const ::vk::PhysicalDevice& dev)
 {
     info.deviceName = dev.getProperties().deviceName.data();
     info.videoMemoryMB = GetDeviceVRAMSize(dev);
-    info.deviceType = GetDeviceType();
 
     deviceProperties = physicalDevice.getProperties();
     deviceFeatures = physicalDevice.getFeatures();
+    info.deviceType = GetDeviceType();
 
     // Get vk 1.2 features
     ::vk::PhysicalDeviceFeatures2 features2_vk12;
+    features2_vk12.setPNext(&vulkan12Features);
     physicalDevice.getFeatures2(&features2_vk12);
 
     // Get vk 1.3 features
@@ -41,6 +42,11 @@ VkPhysicalDevice::VkPhysicalDevice(const ::vk::PhysicalDevice& dev)
     ::vk::PhysicalDeviceFeatures2 descriptorIndexingFeatures2;
     descriptorIndexingFeatures2.setPNext(&descriptorIndexingFeatures);
     physicalDevice.getFeatures2(&descriptorIndexingFeatures2);
+
+    // Get acceleration structure properties
+    ::vk::PhysicalDeviceProperties2 accelerationStructureProperties2;
+    accelerationStructureProperties2.pNext = &accelerationStructureProperties;
+    physicalDevice.getProperties2(&accelerationStructureProperties2);
 }
 
 double VkPhysicalDevice::GetDeviceVRAMSize(const ::vk::PhysicalDevice& physicalDevice)
@@ -261,6 +267,11 @@ bool VkPhysicalDevice::SupportsMinimalRequirements() const
 u32 VkPhysicalDevice::GetVulkanInstanceVersion() const
 {
     return deviceProperties.apiVersion;
+}
+
+u64 VkPhysicalDevice::GetMinASScratchAlignment() const
+{
+    return accelerationStructureProperties.minAccelerationStructureScratchOffsetAlignment;
 }
 
 bool VkPhysicalDevice::FormatSupportsLinearFiltering(TextureFormat format, bool isSRGB) const
