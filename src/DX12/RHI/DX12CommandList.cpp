@@ -672,37 +672,41 @@ void DX12CommandList::Copy(RHITexture& src, RHITexture& dst, Span<const TextureC
     ID3D12Resource* srcTexture = src.GetRawTexture();
     ID3D12Resource* dstTexture = dst.GetRawTexture();
 
-    for (const TextureCopyDesc& copyDesc : textureCopyDescs)
+    for (const auto& [srcRegion, dstRegion] : textureCopyDescs)
     {
-        D3D12_TEXTURE_COPY_LOCATION srcLoc = {};
-        srcLoc.pResource = srcTexture;
-        srcLoc.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
-        srcLoc.SubresourceIndex =
-            copyDesc.srcRegion.subresource.startSlice * src.GetDesc().mips + copyDesc.srcRegion.subresource.startMip;
+        for (u16 mip = 0; mip < srcRegion.subresource.GetMipCount(src.GetDesc()); ++mip)
+        {
+            const u16 srcMip = srcRegion.subresource.startMip + mip;
+            const u16 dstMip = dstRegion.subresource.startMip + mip;
 
-        D3D12_TEXTURE_COPY_LOCATION dstLoc = {};
-        dstLoc.pResource = dstTexture;
-        dstLoc.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
-        dstLoc.SubresourceIndex =
-            copyDesc.dstRegion.subresource.startSlice * dst.GetDesc().mips + copyDesc.dstRegion.subresource.startMip;
+            D3D12_BOX srcBox = {};
+            srcBox.left = srcRegion.offset.x;
+            srcBox.top = srcRegion.offset.y;
+            srcBox.front = srcRegion.offset.z;
+            srcBox.right = srcRegion.offset.x + srcRegion.extent.GetWidth(src.GetDesc(), srcMip);
+            srcBox.bottom = srcRegion.offset.y + srcRegion.extent.GetHeight(src.GetDesc(), srcMip);
+            srcBox.back = srcRegion.offset.z + srcRegion.extent.GetDepth(src.GetDesc(), srcMip);
 
-        D3D12_BOX srcBox = {};
-        srcBox.left = copyDesc.srcRegion.offset.x;
-        srcBox.top = copyDesc.srcRegion.offset.y;
-        srcBox.front = copyDesc.srcRegion.offset.z;
-        srcBox.right = copyDesc.srcRegion.offset.x +
-                       copyDesc.srcRegion.extent.GetWidth(src.GetDesc(), copyDesc.srcRegion.subresource.startMip);
-        srcBox.bottom = copyDesc.srcRegion.offset.y +
-                        copyDesc.srcRegion.extent.GetHeight(src.GetDesc(), copyDesc.srcRegion.subresource.startMip);
-        srcBox.back = copyDesc.srcRegion.offset.z +
-                      copyDesc.srcRegion.extent.GetDepth(src.GetDesc(), copyDesc.srcRegion.subresource.startMip);
+            for (u32 slice = 0; slice < srcRegion.subresource.GetSliceCount(src.GetDesc()); ++slice)
+            {
+                D3D12_TEXTURE_COPY_LOCATION srcLoc = {};
+                srcLoc.pResource = srcTexture;
+                srcLoc.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+                srcLoc.SubresourceIndex = (srcRegion.subresource.startSlice + slice) * src.GetDesc().mips + srcMip;
 
-        commandList->CopyTextureRegion(&dstLoc,
-                                       copyDesc.dstRegion.offset.x,
-                                       copyDesc.dstRegion.offset.y,
-                                       copyDesc.dstRegion.offset.z,
-                                       &srcLoc,
-                                       &srcBox);
+                D3D12_TEXTURE_COPY_LOCATION dstLoc = {};
+                dstLoc.pResource = dstTexture;
+                dstLoc.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+                dstLoc.SubresourceIndex = (dstRegion.subresource.startSlice + slice) * dst.GetDesc().mips + dstMip;
+
+                commandList->CopyTextureRegion(&dstLoc,
+                                               dstRegion.offset.x,
+                                               dstRegion.offset.y,
+                                               dstRegion.offset.z,
+                                               &srcLoc,
+                                               &srcBox);
+            }
+        }
     }
 }
 

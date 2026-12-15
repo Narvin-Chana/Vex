@@ -274,7 +274,14 @@ std::vector<SyncToken> DX12RHI::Submit(Span<const NonNullPtr<RHICommandList>> co
                                              .value = dependencyValues[signalingQueue] });
             }
         }
-        queues[i]->ExecuteCommandLists(rawCmdLists.size(), rawCmdLists.data());
+        // Execute one by one, each context considers its textures unused when it starts, which DX12 only
+        // allows if they were not used earlier in the same ExecuteCommandLists.
+        // This means that multiple-submitted command lists on the same queue will not be able to overlap, which was
+        // already the case previously since we insert barriers to return to the Common state after submission.
+        for (ID3D12CommandList* rawCmdList : rawCmdLists)
+        {
+            queues[i]->ExecuteCommandLists(1, &rawCmdList);
+        }
 
         // Signal N, and increment the queue fence.
         QueueType queueType = static_cast<QueueType>(i);
