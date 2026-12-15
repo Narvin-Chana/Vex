@@ -22,7 +22,10 @@ class VkTexture;
 class VkCommandList final : public RHICommandListBase
 {
 public:
-    VkCommandList(NonNullPtr<VkGPUContext> ctx, ::vk::UniqueCommandBuffer&& commandBuffer, QueueType type);
+    VkCommandList(NonNullPtr<VkGPUContext> ctx,
+                  ::vk::UniqueCommandPool&& commandPool,
+                  ::vk::UniqueCommandBuffer&& commandBuffer,
+                  QueueType type);
 
     virtual void Open() override;
     virtual void Close() override;
@@ -99,6 +102,7 @@ public:
 
 private:
     NonNullPtr<VkGPUContext> ctx;
+    ::vk::UniqueCommandPool commandPool;
     ::vk::UniqueCommandBuffer commandBuffer;
 
     bool isRendering = false;

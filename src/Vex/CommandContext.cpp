@@ -134,13 +134,9 @@ CommandContext::CommandContext(NonNullPtr<Graphics> graphics,
 
 CommandContext::~CommandContext()
 {
-#ifndef VEX_TESTS
-    // This must be disabled for tests, as it interferes with gtest's crash catching logic (this intercepts the actual
-    // error message). This is due to the fact that objects inside the test are destroyed upon test cleanup.
-    VEX_CHECK(!cmdList->IsOpen(),
+    VEX_CHECK(!cmdList || !cmdList->IsOpen(),
               "A command context was destroyed while still being open for commands, remember to submit your command "
               "context to the GPU using vex::Graphics::Submit()!");
-#endif
 }
 
 QueueType CommandContext::GetQueue() const
@@ -1222,43 +1218,47 @@ void CommandContext::SynchronizeBufferAccesses(RHIBarrierSync syncStage,
                                                RHIBarrierAccess writeAccess,
                                                bool readsAccelerationStructure)
 {
+    const u64 stage = std::to_underlying(syncStage);
     const bool isWrite = writeAccess != RHIBarrierAccess::NoAccess;
-
-    // The only situations where we need to enqueue a barrier is if there is a read after a previous write, or writes
-    // after any previous work.
-    if (hasPendingBufferWrites || isWrite)
+    const bool needsAccelerationStructureSync = readsAccelerationStructure ||
+                                                syncStage == RHIBarrierSync::BuildAccelerationStructure ||
+                                                syncStage == RHIBarrierSync::RayTracing;
+    // Read after write: only the first access from each stage needs to wait.
+    // Operations that write already wait on all previous work (see below), so also make previous writes visible to what
+    // they read. This is required to read back a buffer that was written by an untracked access.
+    if (!bufferWriteSyncedStages.test(stage) || isWrite)
     {
-        // Handle reads after a previous write.
         EnqueueGlobalBarrier({
             .srcSync = RHIBarrierSync::AllCommands,
             .dstSync = syncStage,
             .srcAccess = RHIBarrierAccess::MemoryWrite,
             .dstAccess = CommandContext_Internal::GetBufferReadAccess(syncStage),
         });
-        // TLAS builds require specialized care since they are also dependent on previous BLAS builds.
-        if (readsAccelerationStructure || syncStage == RHIBarrierSync::BuildAccelerationStructure ||
-            syncStage == RHIBarrierSync::RayTracing)
-        {
-            EnqueueGlobalBarrier({
-                .srcSync = RHIBarrierSync::AllCommands,
-                .dstSync = syncStage,
-                .srcAccess = RHIBarrierAccess::AccelerationStructureWrite,
-                .dstAccess = RHIBarrierAccess::AccelerationStructureRead,
-            });
-        }
-        // Handle writes after any previous work.
-        if (isWrite)
-        {
-            EnqueueGlobalBarrier({
-                .srcSync = RHIBarrierSync::AllCommands,
-                .dstSync = syncStage,
-                .srcAccess = RHIBarrierAccess::MemoryRead,
-                .dstAccess = writeAccess,
-            });
-        }
-        hasPendingBufferWrites = false;
+        bufferWriteSyncedStages.set(stage);
     }
-    hasPendingBufferWrites |= isWrite;
+    if (needsAccelerationStructureSync && !accelerationStructureSyncedStages.test(stage))
+    {
+        EnqueueGlobalBarrier({
+            .srcSync = RHIBarrierSync::AllCommands,
+            .dstSync = syncStage,
+            .srcAccess = RHIBarrierAccess::AccelerationStructureWrite,
+            .dstAccess = RHIBarrierAccess::AccelerationStructureRead,
+        });
+        accelerationStructureSyncedStages.set(stage);
+    }
+
+    // Write after read/write: always wait on all previous work, then every stage must wait on this new write.
+    if (isWrite)
+    {
+        EnqueueGlobalBarrier({
+            .srcSync = RHIBarrierSync::AllCommands,
+            .dstSync = syncStage,
+            .srcAccess = RHIBarrierAccess::MemoryRead,
+            .dstAccess = writeAccess,
+        });
+        bufferWriteSyncedStages.reset();
+        accelerationStructureSyncedStages.reset();
+    }
 }
 
 void CommandContext::InferResourceBarriers(RHIBarrierSync syncStage, Span<const ResourceBinding> resources)

@@ -438,14 +438,15 @@ std::vector<SyncToken> Graphics::Submit(Span<CommandContext> commandContexts, Sp
     }
 
     // Process any pending textures.
-    std::optional<SyncToken> pendingInitializationToken = FlushPendingInitializations();
+    std::optional<SyncToken> pendingInitializationToken =
+        FlushPendingInitializations(std::span<const CommandContext>(commandContexts));
 
     // Collect and prepare all command contexts for submission.
     std::vector<NonNullPtr<RHICommandList>> cmdLists;
     for (auto& ctx : commandContexts)
     {
         PrepareCommandContextForSubmission(ctx);
-        cmdLists.push_back(ctx.cmdList);
+        cmdLists.push_back(*ctx.cmdList);
     }
 
     std::vector<SyncToken> tokens;
@@ -665,18 +666,33 @@ void Graphics::ExecuteCPUWork()
                   });
 }
 
-std::optional<SyncToken> Graphics::FlushPendingInitializations()
+std::optional<SyncToken> Graphics::FlushPendingInitializations(Span<const CommandContext> commandContexts)
 {
     // Remove all stale textures, eg: if a texture is created then deleted without having been used.
     std::erase_if(pendingInitializations, [this](const Texture& tex) { return !textureRegistry.IsValid(tex.handle); });
-    if (pendingInitializations.empty())
+
+    // Textures are initialized on the graphics queue, which makes the submission wait on all previous graphics work.
+    // Submissions without any graphics work only initialize the textures they touched, this avoids stalling other
+    // queues (eg: async compute) for nothing.
+    const bool hasAnyGraphicsWork =
+        std::ranges::any_of(commandContexts,
+                            [](const CommandContext& ctx) { return ctx.GetQueue() == QueueType::Graphics; });
+    const auto texturesToInitialize = std::ranges::partition(
+        pendingInitializations,
+        [&](const Texture& texture)
+        {
+            return !hasAnyGraphicsWork && std::ranges::none_of(commandContexts,
+                                                               [&](const CommandContext& ctx)
+                                                               { return ctx.touchedTextures.contains(texture); });
+        });
+    if (texturesToInitialize.empty())
     {
         return std::nullopt;
     }
 
-    // Transition all newly created textures to the default layout.
+    // Transition the newly created textures to the default layout.
     CommandContext ctx = CreateCommandContext(QueueType::Graphics);
-    for (auto& texture : pendingInitializations)
+    for (auto& texture : texturesToInitialize)
     {
         RHITextureBarrier barrier{
             .texture = GetRHITexture(texture.handle),
@@ -721,10 +737,10 @@ std::optional<SyncToken> Graphics::FlushPendingInitializations()
     --openCommandContextCount;
 #endif
 
-    pendingInitializations.clear();
+    pendingInitializations.erase(texturesToInitialize.begin(), texturesToInitialize.end());
 
-    auto token = rhi.Submit({ ctx.cmdList }, {})[0];
-    commandPool->OnCommandListsSubmitted({ ctx.cmdList }, { token });
+    auto token = rhi.Submit({ *ctx.cmdList }, {})[0];
+    commandPool->OnCommandListsSubmitted({ *ctx.cmdList }, { token });
 
     return token;
 }
@@ -748,13 +764,16 @@ void Graphics::PrepareCommandContextForSubmission(CommandContext& ctx)
                                   RHITextureLayout::Common);
     }
 
-    // Flush all resource writes using a global barrier.
-    ctx.EnqueueGlobalBarrier({
-        .srcSync = RHIBarrierSync::AllCommands,
-        .dstSync = RHIBarrierSync::AllCommands,
-        .srcAccess = RHIBarrierAccess::MemoryWrite,
-        .dstAccess = RHIBarrierAccess::MemoryRead,
-    });
+    // Flush all resource writes using global barriers, for the reads and writes of the next contexts.
+    for (const RHIBarrierAccess dstAccess : { RHIBarrierAccess::MemoryRead, RHIBarrierAccess::MemoryWrite })
+    {
+        ctx.EnqueueGlobalBarrier({
+            .srcSync = RHIBarrierSync::AllCommands,
+            .dstSync = RHIBarrierSync::AllCommands,
+            .srcAccess = RHIBarrierAccess::MemoryWrite,
+            .dstAccess = dstAccess,
+        });
+    }
 
     // Flush barriers before submitting.
     ctx.FlushBarriers();
