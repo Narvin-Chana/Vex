@@ -567,7 +567,7 @@ void VkCommandList::SetVertexBuffers(u32 startSlot, Span<const RHIBufferView> ve
     vkOffsets.reserve(vkBuffers.size());
     for (auto& [buffer, view] : vertexBuffers)
     {
-        vkBuffers.emplace_back(buffer->GetNativeBuffer());
+        vkBuffers.emplace_back(buffer->Impl().GetNativeBuffer());
         vkOffsets.push_back(view.region.byteOffset);
     }
 
@@ -592,7 +592,9 @@ void VkCommandList::SetIndexBuffer(const RHIIndexBufferView& indexBuffer)
         std::unreachable();
     }
 
-    commandBuffer->bindIndexBuffer(indexBuffer.buffer->GetNativeBuffer(), indexBuffer.region.byteOffset, indexType);
+    commandBuffer->bindIndexBuffer(indexBuffer.buffer->Impl().GetNativeBuffer(),
+                                   indexBuffer.region.byteOffset,
+                                   indexType);
 }
 
 void VkCommandList::Dispatch(const std::array<u32, 3>& groupCount)
@@ -733,7 +735,7 @@ void VkCommandList::ResolveTimestampQueries(u32 firstQuery, u32 queryCount)
     commandBuffer->copyQueryPoolResults(queryPool->GetNativeQueryPool(),
                                         firstQuery,
                                         queryCount,
-                                        queryPool->GetTimestampBuffer().GetNativeBuffer(),
+                                        queryPool->GetTimestampBuffer().Impl().GetNativeBuffer(),
                                         firstQuery * sizeof(u64),
                                         sizeof(u64),
                                         ::vk::QueryResultFlagBits::e64 | ::vk::QueryResultFlagBits::eWait);
@@ -750,7 +752,7 @@ void VkCommandList::BuildBLAS(RHIAccelerationStructure& as, RHIBuffer& scratchBu
     };
 
     asBuildInfo.dstAccelerationStructure = *as.vkAccelerationStructure;
-    asBuildInfo.scratchData.deviceAddress = scratchBuffer.GetDeviceAddress();
+    asBuildInfo.scratchData.deviceAddress = scratchBuffer.Impl().GetDeviceAddress();
 
     commandBuffer->buildAccelerationStructuresKHR({ asBuildInfo }, { as.ranges.data() });
 }
@@ -769,7 +771,7 @@ void VkCommandList::BuildTLAS(RHIAccelerationStructure& as,
     };
 
     asBuildInfo.dstAccelerationStructure = *as.vkAccelerationStructure;
-    asBuildInfo.scratchData.deviceAddress = scratchBuffer.GetDeviceAddress();
+    asBuildInfo.scratchData.deviceAddress = scratchBuffer.Impl().GetDeviceAddress();
 
     commandBuffer->buildAccelerationStructuresKHR({ asBuildInfo }, { as.ranges.data() });
 }
@@ -822,13 +824,13 @@ void VkCommandList::Copy(RHIBuffer& src, RHIBuffer& dst, const BufferCopyDesc& b
     const ::vk::BufferCopy copy{ .srcOffset = bufferCopyDescription.srcOffset,
                                  .dstOffset = bufferCopyDescription.dstOffset,
                                  .size = bufferCopyDescription.byteSize };
-    commandBuffer->copyBuffer(src.GetNativeBuffer(), dst.GetNativeBuffer(), 1, &copy);
+    commandBuffer->copyBuffer(src.Impl().GetNativeBuffer(), dst.Impl().GetNativeBuffer(), 1, &copy);
 }
 
 void VkCommandList::Copy(RHIBuffer& src, RHITexture& dst, Span<const BufferTextureCopyDesc> copyDescriptions)
 {
     auto regions = CommandList_Internal::GetBufferImageCopyFromBufferToImageDescriptions(dst, copyDescriptions);
-    commandBuffer->copyBufferToImage(src.GetNativeBuffer(),
+    commandBuffer->copyBufferToImage(src.Impl().GetNativeBuffer(),
                                      dst.GetRawTexture(),
                                      ::vk::ImageLayout::eGeneral,
                                      static_cast<u32>(regions.size()),
@@ -840,7 +842,7 @@ void VkCommandList::Copy(RHITexture& src, RHIBuffer& dst, Span<const BufferTextu
     auto regions = CommandList_Internal::GetBufferImageCopyFromBufferToImageDescriptions(src, copyDescriptions);
     commandBuffer->copyImageToBuffer(src.GetRawTexture(),
                                      ::vk::ImageLayout::eGeneral,
-                                     dst.GetNativeBuffer(),
+                                     dst.Impl().GetNativeBuffer(),
                                      static_cast<u32>(regions.size()),
                                      regions.data());
 }

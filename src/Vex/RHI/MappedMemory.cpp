@@ -5,7 +5,7 @@
 
 #include <VexMacros.h>
 
-#include <Vex/RHI/RHIImpl/RHIBuffer.h>
+#include <Vex/RHI/RHIBuffer.h>
 
 namespace vex
 {

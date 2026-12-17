@@ -19,7 +19,7 @@ public:
     ::vk::StridedDeviceAddressRegionKHR GetDeviceRegion(u32 tableIndex) const;
 
 private:
-    MaybeUninitialized<RHIBuffer> shaderTableBuffer;
+    std::unique_ptr<RHIBuffer> shaderTableBuffer;
     u32 entrySize;
 
     friend class VkRayTracingPipelineState;

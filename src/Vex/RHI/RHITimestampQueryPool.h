@@ -5,7 +5,7 @@
 #include <Vex/Core/Containers/FreeList.h>
 #include <Vex/Core/Synchronization.h>
 
-#include <Vex/RHI/RHIImpl/RHIBuffer.h>
+#include <Vex/RHI/RHIBuffer.h>
 
 namespace vex
 {
@@ -53,7 +53,7 @@ protected:
     };
     std::unordered_map<QueryHandle, RegisteredQuery> resolvedQueries;
 
-    RHIBuffer timestampBuffer;
+    std::unique_ptr<RHIBuffer> timestampBuffer;
     u32 generation;
 
     NonNullPtr<RHI> rhi;

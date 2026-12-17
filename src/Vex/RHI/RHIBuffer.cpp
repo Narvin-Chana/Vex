@@ -9,18 +9,28 @@
 namespace vex
 {
 
-RHIBufferBase::RHIBufferBase(RHIAllocator& allocator)
-    : allocator{ allocator }
+RHIBuffer::RHIBuffer(RHIAllocator& allocator, const BufferDesc& desc)
+    : desc{ desc }
+    , allocator{ allocator }
 {
 }
 
-bool RHIBufferBase::IsMappable() const
+bool RHIBuffer::IsMappable() const
 {
     return desc.memoryLocality == ResourceMemoryLocality::CPURead ||
            desc.memoryLocality == ResourceMemoryLocality::CPUWrite;
 }
 
-BindlessHandle RHIBufferBase::GetOrCreateBindlessView(const BufferViewDesc& view, RHIDescriptorPool& descriptorPool)
+Span<byte> RHIBuffer::GetMappedData() const
+{
+    if (!IsMappable())
+    {
+        VEX_LOG(Warning, "Attempting to access mapped data on an non-mappable buffer...");
+    }
+    return mappedData;
+}
+
+BindlessHandle RHIBuffer::GetOrCreateBindlessView(const BufferViewDesc& view, RHIDescriptorPool& descriptorPool)
 {
     auto [it, inserted] = viewCache.try_emplace(view);
     if (inserted)
@@ -31,7 +41,7 @@ BindlessHandle RHIBufferBase::GetOrCreateBindlessView(const BufferViewDesc& view
     return it->second;
 }
 
-void RHIBufferBase::FreeBindlessHandles(RHIDescriptorPool& descriptorPool)
+void RHIBuffer::FreeBindlessHandles(RHIDescriptorPool& descriptorPool)
 {
     for (const auto handle : viewCache | std::views::values)
     {
@@ -40,13 +50,7 @@ void RHIBufferBase::FreeBindlessHandles(RHIDescriptorPool& descriptorPool)
     viewCache.clear();
 }
 
-RHIBufferBase::RHIBufferBase(RHIAllocator& allocator, const BufferDesc& desc)
-    : desc{ desc }
-    , allocator{ allocator }
-{
-}
-
-void RHIBufferBase::FreeAllocation(RHIAllocator& allocator)
+void RHIBuffer::FreeAllocation(RHIAllocator& allocator)
 {
 #if VEX_USE_CUSTOM_RESOURCE_ALLOCATOR
     allocator.FreeResource(allocation);

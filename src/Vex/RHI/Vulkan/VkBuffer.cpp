@@ -54,7 +54,7 @@ static ::vk::BufferUsageFlags GetVkBufferUsageFromDesc(const BufferDesc& desc)
 }
 
 VkBuffer::VkBuffer(NonNullPtr<VkGPUContext> ctx, VkAllocator& allocator, const BufferDesc& desc)
-    : RHIBufferBase{ allocator, desc }
+    : RHIBuffer{ allocator, desc }
     , ctx{ ctx }
 {
     auto bufferUsage = GetVkBufferUsageFromDesc(desc);
@@ -111,22 +111,7 @@ VkBuffer::VkBuffer(NonNullPtr<VkGPUContext> ctx, VkAllocator& allocator, const B
     SetDebugName(ctx->device, *buffer, std::format("Buffer: {}", desc.name).c_str());
 }
 
-void VkBuffer::AllocateBindlessHandle(RHIDescriptorPool& descriptorPool,
-                                      BindlessHandle handle,
-                                      const BufferViewDesc& viewDesc)
-{
-    descriptorPool.GetBindlessSet().UpdateDescriptor(handle,
-                                                     viewDesc.usage == BufferBindingUsage::UniformBuffer
-                                                         ? ::vk::DescriptorType::eUniformBuffer
-                                                         : ::vk::DescriptorType::eStorageBuffer,
-                                                     ::vk::DescriptorBufferInfo{
-                                                         .buffer = *buffer,
-                                                         .offset = viewDesc.region.byteOffset,
-                                                         .range = viewDesc.region.GetByteSize(desc),
-                                                     });
-}
-
-::vk::Buffer VkBuffer::GetNativeBuffer()
+::vk::Buffer VkBuffer::GetNativeBuffer() const
 {
     return *buffer;
 }
@@ -138,3 +123,23 @@ void VkBuffer::AllocateBindlessHandle(RHIDescriptorPool& descriptorPool,
 }
 
 } // namespace vex::vk
+
+namespace vex
+{
+
+void RHIBuffer::AllocateBindlessHandle(RHIDescriptorPool& descriptorPool,
+                                       BindlessHandle handle,
+                                       const BufferViewDesc& viewDesc)
+{
+    descriptorPool.GetBindlessSet().UpdateDescriptor(handle,
+                                                     viewDesc.usage == BufferBindingUsage::UniformBuffer
+                                                         ? ::vk::DescriptorType::eUniformBuffer
+                                                         : ::vk::DescriptorType::eStorageBuffer,
+                                                     ::vk::DescriptorBufferInfo{
+                                                         .buffer = *Impl().buffer,
+                                                         .offset = viewDesc.region.byteOffset,
+                                                         .range = viewDesc.region.GetByteSize(desc),
+                                                     });
+}
+
+} // namespace vex

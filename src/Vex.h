@@ -13,8 +13,8 @@
 #include <VexMacros.h>
 
 #include <Vex/RHI/Bindings.h>
+#include <Vex/RHI/RHIBuffer.h>
 #include <Vex/RHI/RHIImpl/RHIAccelerationStructure.h>
-#include <Vex/RHI/RHIImpl/RHIBuffer.h>
 #include <Vex/RHI/RHIImpl/RHITexture.h>
 
 #if VEX_SHADER_COMPILER

@@ -9,7 +9,7 @@ RHIAccelerationStructureBase::~RHIAccelerationStructureBase()
 
 void RHIAccelerationStructureBase::FreeBindlessHandles(RHIDescriptorPool& descriptorPool)
 {
-    if (accelerationStructure.has_value())
+    if (accelerationStructure)
     {
         accelerationStructure->FreeBindlessHandles(descriptorPool);
     }
@@ -17,7 +17,7 @@ void RHIAccelerationStructureBase::FreeBindlessHandles(RHIDescriptorPool& descri
 
 void RHIAccelerationStructureBase::FreeAllocation(RHIAllocator& allocator)
 {
-    if (accelerationStructure.has_value())
+    if (accelerationStructure)
     {
         accelerationStructure->FreeAllocation(allocator);
     }

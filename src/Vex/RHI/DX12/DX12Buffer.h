@@ -13,15 +13,12 @@ struct BufferBinding;
 namespace vex::dx12
 {
 
-class DX12Buffer final : public RHIBufferBase
+class DX12Buffer final : public RHIBuffer
 {
 public:
     DX12Buffer(ComPtr<DX12Device>& device, RHIAllocator& allocator, const BufferDesc& desc);
-    virtual void AllocateBindlessHandle(RHIDescriptorPool& descriptorPool,
-                                        BindlessHandle handle,
-                                        const BufferViewDesc& viewDesc) override;
 
-    ID3D12Resource* GetRawBuffer()
+    ID3D12Resource* GetNativeBuffer() const
     {
         return buffer.Get();
     }
@@ -34,10 +31,14 @@ public:
     D3D12_VERTEX_BUFFER_VIEW GetVertexBufferView(const BufferViewDesc& view) const;
     D3D12_INDEX_BUFFER_VIEW GetIndexBufferView(const RHIIndexBufferView& view) const;
 
-private:
     ComPtr<DX12Device> device;
-
     ComPtr<ID3D12Resource> buffer;
 };
 
 } // namespace vex::dx12
+
+template <>
+struct vex::RHIImplType<vex::RHIBuffer>
+{
+    using Type = dx12::DX12Buffer;
+};

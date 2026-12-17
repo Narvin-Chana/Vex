@@ -1,4 +1,8 @@
 ﻿#pragma once
+
+#include <Vex/RHI/Vulkan/VkGPUContext.h>
+#include <Vex/RHI/Vulkan/VkHeaders.h>
+
 #include <Vex/RHI/RHITimestampQueryPool.h>
 
 namespace vex::vk

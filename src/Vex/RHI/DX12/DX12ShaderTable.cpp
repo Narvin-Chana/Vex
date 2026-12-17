@@ -1,6 +1,7 @@
 #include "DX12ShaderTable.h"
 
 #include <Vex/Core/Utility/ByteUtils.h>
+#include <Vex/RHI/DX12/DX12Buffer.h>
 #include <VexMacros.h>
 
 namespace vex::dx12
@@ -32,7 +33,7 @@ DX12ShaderTable::DX12ShaderTable(ComPtr<DX12Device>& device,
     BufferDesc desc = BufferDesc::CreateStagingBufferDesc(std::string(name),
                                                           recordStride * shaderIdentifiers.size(),
                                                           BufferUsage::ShaderRead | BufferUsage::ShaderTable);
-    buffer = RHIBuffer(device, allocator, std::move(desc));
+    buffer = std::make_unique<DX12Buffer>(device, allocator, std::move(desc));
 
     Span<byte> mappedData = buffer->GetMappedData();
 
@@ -60,7 +61,7 @@ D3D12_GPU_VIRTUAL_ADDRESS_RANGE_AND_STRIDE DX12ShaderTable::GetVirtualAddressRan
                "Cannot obtain D3D12_GPU_VIRTUAL_ADDRESS_RANGE_AND_STRIDE from a zero-stride ShaderTable.");
 
     return D3D12_GPU_VIRTUAL_ADDRESS_RANGE_AND_STRIDE{
-        .StartAddress = buffer->GetGPUVirtualAddress() + offset * recordStride,
+        .StartAddress = buffer->Impl().GetGPUVirtualAddress() + offset * recordStride,
         .SizeInBytes = buffer->GetDesc().byteSize - offset * recordStride,
         .StrideInBytes = recordStride,
     };
@@ -72,7 +73,7 @@ D3D12_GPU_VIRTUAL_ADDRESS_RANGE DX12ShaderTable::GetVirtualAddressRange(u32 offs
                "Cannot obtain D3D12_GPU_VIRTUAL_ADDRESS_RANGE_AND_STRIDE from a zero-stride ShaderTable.");
 
     return D3D12_GPU_VIRTUAL_ADDRESS_RANGE{
-        .StartAddress = buffer->GetGPUVirtualAddress() + offset * recordStride,
+        .StartAddress = buffer->Impl().GetGPUVirtualAddress() + offset * recordStride,
         .SizeInBytes = recordStride,
     };
 }

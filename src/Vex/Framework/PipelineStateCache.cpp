@@ -4,8 +4,8 @@
 #include <Vex/Core/ShaderView.h>
 #include <VexMacros.h>
 
+#include <Vex/RHI/RHIBuffer.h>
 #include <Vex/RHI/RHIImpl/RHI.h>
-#include <Vex/RHI/RHIImpl/RHIBuffer.h>
 
 namespace vex
 {

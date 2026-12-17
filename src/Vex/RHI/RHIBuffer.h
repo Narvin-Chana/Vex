@@ -1,45 +1,39 @@
 #pragma once
 
+#include <span>
+#include <unordered_map>
+
 #include <Vex/Core/Buffer.h>
 #include <Vex/Core/MemoryAllocation.h>
 #include <Vex/Core/Types.h>
-#include <Vex/Core/Utility/Hash.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 
 #include <Vex/RHI/RHIBindings.h>
 #include <Vex/RHI/RHIFwd.h>
+#include <Vex/RHI/RHIObject.h>
 
 namespace vex
 {
 
-class RHIBufferBase
+class RHIBuffer : public RHIObject
 {
 public:
-    explicit RHIBufferBase(RHIAllocator& allocator);
-    RHIBufferBase(const RHIBufferBase&) = delete;
-    RHIBufferBase& operator=(const RHIBufferBase&) = delete;
-    RHIBufferBase(RHIBufferBase&&) = default;
-    RHIBufferBase& operator=(RHIBufferBase&&) = default;
-    ~RHIBufferBase() = default;
+    RHIBuffer(const RHIBuffer&) = delete;
+    RHIBuffer& operator=(const RHIBuffer&) = delete;
+    RHIBuffer(RHIBuffer&&) = delete;
+    RHIBuffer& operator=(RHIBuffer&&) = delete;
 
-    bool IsMappable() const;
-    Span<byte> GetMappedData() const
-    {
-        if (!IsMappable())
-        {
-            VEX_LOG(Warning, "Attempting to access mapped data on an non-mappable buffer...");
-        }
-        return mappedData;
-    }
+    [[nodiscard]] bool IsMappable() const;
+    [[nodiscard]] Span<byte> GetMappedData() const;
 
-    virtual BindlessHandle GetOrCreateBindlessView(const BufferViewDesc& view, RHIDescriptorPool& descriptorPool);
+    BindlessHandle GetOrCreateBindlessView(const BufferViewDesc& view, RHIDescriptorPool& descriptorPool);
     void FreeBindlessHandles(RHIDescriptorPool& descriptorPool);
     void FreeAllocation(RHIAllocator& allocator);
 
     [[nodiscard]] const BufferDesc& GetDesc() const
     {
         return desc;
-    };
+    }
 
     [[nodiscard]] const Allocation& GetAllocation() const
     {
@@ -47,11 +41,7 @@ public:
     }
 
 protected:
-    explicit RHIBufferBase(RHIAllocator& allocator, const BufferDesc& desc);
-
-    virtual void AllocateBindlessHandle(RHIDescriptorPool& descriptorPool,
-                                        BindlessHandle handle,
-                                        const BufferViewDesc& desc) = 0;
+    RHIBuffer(RHIAllocator& allocator, const BufferDesc& desc);
 
     BufferDesc desc;
 
@@ -59,6 +49,9 @@ protected:
     Allocation allocation;
 
     std::span<byte> mappedData;
+
+private:
+    void AllocateBindlessHandle(RHIDescriptorPool& descriptorPool, BindlessHandle handle, const BufferViewDesc& view);
 
     std::unordered_map<BufferViewDesc, BindlessHandle> viewCache;
 };

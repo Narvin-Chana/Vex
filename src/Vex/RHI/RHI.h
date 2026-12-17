@@ -1,5 +1,6 @@
 #pragma once
 
+#include <memory>
 #include <vector>
 
 #include <Vex/Core/Containers/Span.h>
@@ -35,7 +36,7 @@ struct RHIBase
     virtual RHIResourceLayout CreateResourceLayout(RHIDescriptorPool& descriptorPool) = 0;
 
     virtual RHITexture CreateTexture(RHIAllocator& allocator, const TextureDesc& desc) = 0;
-    virtual RHIBuffer CreateBuffer(RHIAllocator& allocator, const BufferDesc& desc) = 0;
+    virtual std::unique_ptr<RHIBuffer> CreateBuffer(RHIAllocator& allocator, const BufferDesc& desc) = 0;
 
     virtual RHIDescriptorPool CreateDescriptorPool() = 0;
 

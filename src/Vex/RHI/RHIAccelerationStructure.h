@@ -8,8 +8,8 @@
 
 #include <Vex/RHI/BuildAccelerationStructure.h>
 #include <Vex/RHI/RHIBindings.h>
+#include <Vex/RHI/RHIBuffer.h>
 #include <Vex/RHI/RHIFwd.h>
-#include <Vex/RHI/RHIImpl/RHIBuffer.h>
 
 namespace vex
 {
@@ -97,7 +97,7 @@ public:
 
 protected:
     AccelerationStructureDesc desc;
-    MaybeUninitialized<RHIBuffer> accelerationStructure;
+    std::unique_ptr<RHIBuffer> accelerationStructure;
     RHIAccelerationStructureBuildInfo prebuildInfo{};
 };
 
