@@ -1,11 +1,11 @@
 #include "PipelineStateCache.h"
 
-#include <Vex/Core/RayTracing.h>
-#include <Vex/Core/ShaderView.h>
 #include <VexMacros.h>
 
 #include <Vex/RHI/RHIBuffer.h>
 #include <Vex/RHI/RHIImpl/RHI.h>
+#include <Vex/RHI/RayTracing.h>
+#include <Vex/RHI/ShaderView.h>
 
 namespace vex
 {

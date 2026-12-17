@@ -3,8 +3,9 @@
 #include <array>
 #include <vector>
 
-#include <Vex/Core/GraphicsPipeline.h>
 #include <Vex/RHI/DX12/DX12Headers.h>
+
+#include <Vex/RHI/GraphicsPipeline.h>
 
 namespace vex::dx12
 {

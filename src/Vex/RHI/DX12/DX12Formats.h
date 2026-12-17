@@ -2,8 +2,8 @@
 
 #include <dxgiformat.h>
 
-#include <Vex/Core/Formats.h>
-#include <Vex/Core/Texture.h>
+#include <Vex/RHI/Formats.h>
+#include <Vex/RHI/Texture.h>
 
 namespace vex::dx12
 {

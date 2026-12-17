@@ -3,13 +3,13 @@
 #include <unordered_map>
 
 #include <Vex/Core/Containers/FreeList.h>
-#include <Vex/Core/Resource.h>
-#include <Vex/Core/Texture.h>
 #include <Vex/RHI/DX12/DX12DescriptorHeap.h>
 #include <Vex/RHI/DX12/DX12Headers.h>
 
 #include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHITexture.h>
+#include <Vex/RHI/Resource.h>
+#include <Vex/RHI/Texture.h>
 
 namespace vex::dx12
 {

@@ -1,11 +1,11 @@
 #include "Bindings.h"
 
-#include <Vex/Core/GraphicsPipeline.h>
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Utility/Formattable.h>
 #include <Vex/Framework/Validation.h>
 #include <VexMacros.h>
 
+#include <Vex/RHI/GraphicsPipeline.h>
 #include <Vex/RHI/PhysicalDevice.h>
 
 namespace vex

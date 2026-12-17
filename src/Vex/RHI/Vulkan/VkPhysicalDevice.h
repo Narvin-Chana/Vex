@@ -1,9 +1,9 @@
 #pragma once
 
-#include <Vex/Core/Formats.h>
 #include <Vex/Core/Types.h>
 #include <Vex/RHI/Vulkan/VkHeaders.h>
 
+#include <Vex/RHI/Formats.h>
 #include <Vex/RHI/RHIPhysicalDevice.h>
 
 namespace vex::vk

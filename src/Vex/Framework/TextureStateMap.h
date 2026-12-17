@@ -4,10 +4,10 @@
 #include <tuple>
 #include <vector>
 
-#include <Vex/Core/Texture.h>
 #include <Vex/Core/Types.h>
 
 #include <Vex/RHI/RHITexture.h>
+#include <Vex/RHI/Texture.h>
 
 namespace vex
 {

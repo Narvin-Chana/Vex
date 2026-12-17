@@ -5,12 +5,8 @@
 #include <utility>
 #include <variant>
 
-#include <Vex/Core/AccelerationStructure.h>
-#include <Vex/Core/Buffer.h>
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Platform/PlatformWindow.h>
-#include <Vex/Core/Synchronization.h>
-#include <Vex/Core/Texture.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/Visitor.h>
 #include <Vex/RHI/Vulkan/VkBuffer.h>
@@ -22,6 +18,8 @@
 #include <Vex/RHI/Vulkan/VkPhysicalDevice.h>
 #include <VexMacros.h>
 
+#include <Vex/RHI/AccelerationStructure.h>
+#include <Vex/RHI/Buffer.h>
 #include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/RHI/RHICommandList.h>
 #include <Vex/RHI/RHIImpl/RHIAccelerationStructure.h>
@@ -37,6 +35,8 @@
 #include <Vex/RHI/RHIImpl/RHITimestampQueryPool.h>
 #include <Vex/RHI/RHIPhysicalDevice.h>
 #include <Vex/RHI/RHIPipelineState.h>
+#include <Vex/RHI/Synchronization.h>
+#include <Vex/RHI/Texture.h>
 
 VULKAN_HPP_DEFAULT_DISPATCH_LOADER_DYNAMIC_STORAGE
 

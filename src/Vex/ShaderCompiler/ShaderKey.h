@@ -5,12 +5,13 @@
 #include <string>
 #include <vector>
 
-#include <Vex/Core/ShaderView.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/Formattable.h>
 #include <Vex/Core/Utility/Hash.h>
 #include <Vex/Core/Utility/MagicEnum.h>
 #include <VexMacros.h>
+
+#include <Vex/RHI/ShaderView.h>
 
 namespace vex::sc
 {

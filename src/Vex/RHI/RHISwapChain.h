@@ -3,11 +3,11 @@
 #include <optional>
 
 #include <Vex/Core/Containers/Span.h>
-#include <Vex/Core/Formats.h>
-#include <Vex/Core/FrameResource.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 
+#include <Vex/RHI/Formats.h>
+#include <Vex/RHI/FrameResource.h>
 #include <Vex/RHI/RHIFwd.h>
 
 namespace vex

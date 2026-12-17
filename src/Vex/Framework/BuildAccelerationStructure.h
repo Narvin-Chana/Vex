@@ -4,12 +4,13 @@
 #include <optional>
 #include <vector>
 
-#include <Vex/Core/AccelerationStructure.h>
 #include <Vex/Core/Containers/Span.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/EnumFlags.h>
 #include <Vex/Framework/Bindings.h>
 #include <Vex/Framework/ResourceHandles.h>
+
+#include <Vex/RHI/AccelerationStructure.h>
 
 namespace vex
 {

@@ -3,11 +3,11 @@
 #include <algorithm>
 
 #include <Vex/Core/Logger.h>
-#include <Vex/Core/RayTracing.h>
-#include <Vex/Core/ShaderView.h>
 #include <VexMacros.h>
 
 #include <Vex/RHI/PhysicalDevice.h>
+#include <Vex/RHI/RayTracing.h>
+#include <Vex/RHI/ShaderView.h>
 
 namespace vex
 {

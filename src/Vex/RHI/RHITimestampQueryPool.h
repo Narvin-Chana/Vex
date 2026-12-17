@@ -3,9 +3,9 @@
 #include <expected>
 
 #include <Vex/Core/Containers/FreeList.h>
-#include <Vex/Core/Synchronization.h>
 
 #include <Vex/RHI/RHIBuffer.h>
+#include <Vex/RHI/Synchronization.h>
 
 namespace vex
 {

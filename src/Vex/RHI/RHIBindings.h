@@ -2,14 +2,14 @@
 
 #include <optional>
 
-#include <Vex/Core/Buffer.h>
 #include <Vex/Core/Containers/InlineVector.h>
-#include <Vex/Core/GraphicsPipeline.h>
-#include <Vex/Core/Texture.h>
 #include <Vex/Core/Utility/Hash.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 
+#include <Vex/RHI/Buffer.h>
+#include <Vex/RHI/GraphicsPipeline.h>
 #include <Vex/RHI/RHIFwd.h>
+#include <Vex/RHI/Texture.h>
 
 namespace vex
 {
