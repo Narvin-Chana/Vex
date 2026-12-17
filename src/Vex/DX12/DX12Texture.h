@@ -54,9 +54,6 @@ public:
 
     FreeListAllocator32 rtvHeapAllocator;
     FreeListAllocator32 dsvHeapAllocator;
-
-    // Can be nullopt in the case of swapchain backbuffers.
-    std::optional<Allocation> allocation;
 };
 
 } // namespace vex::dx12

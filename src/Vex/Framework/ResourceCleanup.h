@@ -9,17 +9,16 @@
 #include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHIImpl/RHIAccelerationStructure.h>
 #include <Vex/RHI/RHIImpl/RHIDeferredRelease.h>
-#include <Vex/RHI/RHIImpl/RHITexture.h>
+#include <Vex/RHI/RHITexture.h>
 
 namespace vex
 {
 
 using CleanupVariant = std::variant<std::unique_ptr<RHITexture>,
                                     std::unique_ptr<RHIBuffer>,
-                                    // Required for internal RHI allocation cleanup.
                                     std::unique_ptr<RHIAccelerationStructure>,
                                     RHIDeferredRelease>;
 
-void CleanupResource(CleanupVariant&& resource, RHIDescriptorPool& descriptorPool, RHIAllocator& allocator);
+void CleanupResource(CleanupVariant&& resource, RHIDescriptorPool& descriptorPool);
 
 } // namespace vex

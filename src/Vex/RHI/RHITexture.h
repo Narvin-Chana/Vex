@@ -20,7 +20,7 @@ public:
 
     BindlessHandle GetOrCreateBindlessView(const TextureViewDesc& view, RHIDescriptorPool& descriptorPool);
     void FreeBindlessHandles(RHIDescriptorPool& descriptorPool);
-    void FreeAllocation(RHIAllocator& allocator);
+    void FreeAllocation();
 
     [[nodiscard]] const TextureDesc& GetDesc() const
     {

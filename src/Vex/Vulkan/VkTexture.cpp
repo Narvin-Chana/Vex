@@ -415,10 +415,13 @@ void RHITexture::FreeBindlessHandles(RHIDescriptorPool& descriptorPool)
     bindlessCache.clear();
 }
 
-void RHITexture::FreeAllocation(RHIAllocator& allocator)
+void RHITexture::FreeAllocation()
 {
 #if VEX_USE_CUSTOM_RESOURCE_ALLOCATOR
-    allocator.FreeResource(allocation);
+    if (allocator)
+    {
+        allocator->FreeResource(allocation);
+    }
 #else
     Impl().memory.release();
 #endif

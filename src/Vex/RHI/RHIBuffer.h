@@ -28,7 +28,7 @@ public:
 
     BindlessHandle GetOrCreateBindlessView(const BufferViewDesc& view, RHIDescriptorPool& descriptorPool);
     void FreeBindlessHandles(RHIDescriptorPool& descriptorPool);
-    void FreeAllocation(RHIAllocator& allocator);
+    void FreeAllocation();
 
     [[nodiscard]] const BufferDesc& GetDesc() const
     {
