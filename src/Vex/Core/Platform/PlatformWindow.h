@@ -3,7 +3,9 @@
 #include <variant>
 
 #if defined(_WIN32)
-#include <wtypes.h>
+// Declared as windows.h does, which keeps it out of Vex's public headers.
+struct HWND__;
+using HWND = HWND__*;
 #elif defined(__linux__)
 #include <X11/X.h>
 #include <X11/Xlib.h>
