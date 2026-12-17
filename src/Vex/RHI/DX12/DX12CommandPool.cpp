@@ -5,7 +5,7 @@
 #include <Vex/Core/Utility/WString.h>
 #include <VexMacros.h>
 
-#include <Vex/RHI/RHIImpl/RHI.h>
+#include <Vex/RHI/DX12/DX12RHI.h>
 
 #include <Vex/Core/Platform/Windows/HRChecker.h>
 

@@ -5,11 +5,11 @@
 #include <Vex/Core/Utility/Formattable.h>
 
 #include <Vex/RHI/PhysicalDevice.h>
-#include <Vex/RHI/RHIImpl/RHI.h>
 #include <Vex/RHI/RHIImpl/RHICommandList.h>
 #include <Vex/RHI/Synchronization.h>
 
 #include <Vex/RHI/DX12/DX12Formats.h>
+#include <Vex/RHI/DX12/DX12RHI.h>
 #include <Vex/RHI/DX12/DX12Texture.h>
 #include <Vex/RHI/DX12/DXGIFactory.h>
 
@@ -183,9 +183,9 @@ SyncToken DX12SwapChain::Present(u8 frameIndex,
 
     chk << swapChain->Present(desc->useVSync, (!desc->useVSync && !isFullscreen) ? DXGI_PRESENT_ALLOW_TEARING : 0);
 
-    auto& fence = (*rhi.fences)[QueueType::Graphics];
+    auto& fence = (*rhi.Impl().fences)[QueueType::Graphics];
     u64 signalValue = fence.nextSignalValue++;
-    chk << rhi.GetNativeQueue(QueueType::Graphics)->Signal(fence.fence.Get(), signalValue);
+    chk << rhi.Impl().GetNativeQueue(QueueType::Graphics)->Signal(fence.fence.Get(), signalValue);
 
     return { QueueType::Graphics, signalValue };
 }

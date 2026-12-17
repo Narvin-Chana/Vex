@@ -1,6 +1,8 @@
 #pragma once
 
+#include <array>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include <Vex/Core/Containers/Span.h>
@@ -8,6 +10,7 @@
 
 #include <Vex/RHI/QueueType.h>
 #include <Vex/RHI/RHIFwd.h>
+#include <Vex/RHI/RHIObject.h>
 
 namespace vex
 {
@@ -19,43 +22,59 @@ struct ComputePSOKey;
 struct RayTracingPSOKey;
 struct SwapChainDesc;
 struct PlatformWindow;
+struct PlatformWindowHandle;
 struct SyncToken;
 struct AccelerationStructureDesc;
 
-struct RHIBase
+class RHI : public RHIObject
 {
-    virtual void Init() = 0;
+public:
+    RHI(const RHI&) = delete;
+    RHI& operator=(const RHI&) = delete;
+    RHI(RHI&&) = delete;
+    RHI& operator=(RHI&&) = delete;
 
-    virtual RHISwapChain CreateSwapChain(SwapChainDesc& desc, const PlatformWindow& platformWindow) = 0;
+    static std::vector<std::unique_ptr<RHIPhysicalDevice>> EnumeratePhysicalDevices();
 
-    virtual RHICommandPool CreateCommandPool() = 0;
+    void Init();
 
-    virtual RHIGraphicsPipelineState CreateGraphicsPipelineState(std::string name, const GraphicsPSOKey& key) = 0;
-    virtual RHIComputePipelineState CreateComputePipelineState(std::string name, const ComputePSOKey& key) = 0;
-    virtual RHIRayTracingPipelineState CreateRayTracingPipelineState(std::string name, const RayTracingPSOKey& key) = 0;
-    virtual RHIResourceLayout CreateResourceLayout(RHIDescriptorPool& descriptorPool) = 0;
+    RHISwapChain CreateSwapChain(SwapChainDesc& desc, const PlatformWindow& platformWindow);
 
-    virtual std::unique_ptr<RHITexture> CreateTexture(RHIAllocator& allocator, const TextureDesc& desc) = 0;
-    virtual std::unique_ptr<RHIBuffer> CreateBuffer(RHIAllocator& allocator, const BufferDesc& desc) = 0;
+    RHICommandPool CreateCommandPool();
 
-    virtual RHIDescriptorPool CreateDescriptorPool() = 0;
+    RHIGraphicsPipelineState CreateGraphicsPipelineState(std::string name, const GraphicsPSOKey& key);
+    RHIComputePipelineState CreateComputePipelineState(std::string name, const ComputePSOKey& key);
+    RHIRayTracingPipelineState CreateRayTracingPipelineState(std::string name, const RayTracingPSOKey& key);
+    RHIResourceLayout CreateResourceLayout(RHIDescriptorPool& descriptorPool);
 
-    virtual RHIAllocator CreateAllocator() = 0;
+    std::unique_ptr<RHITexture> CreateTexture(RHIAllocator& allocator, const TextureDesc& desc);
+    std::unique_ptr<RHIBuffer> CreateBuffer(RHIAllocator& allocator, const BufferDesc& desc);
 
-    virtual RHITimestampQueryPool CreateTimestampQueryPool(RHIAllocator& allocator) = 0;
+    RHIDescriptorPool CreateDescriptorPool();
 
-    virtual std::unique_ptr<RHIAccelerationStructure> CreateAS(const AccelerationStructureDesc& desc) = 0;
+    RHIAllocator CreateAllocator();
 
-    virtual void WaitForTokenOnCPU(const SyncToken& syncToken) = 0;
-    virtual bool IsTokenComplete(const SyncToken& syncToken) const = 0;
-    virtual void WaitForTokenOnGPU(QueueType waitingQueue, const SyncToken& waitFor) = 0;
+    RHITimestampQueryPool CreateTimestampQueryPool(RHIAllocator& allocator);
 
-    virtual std::array<SyncToken, QueueTypes::Count> GetMostRecentSyncTokenPerQueue() const = 0;
+    std::unique_ptr<RHIAccelerationStructure> CreateAS(const AccelerationStructureDesc& desc);
 
-    virtual std::vector<SyncToken> Submit(Span<const NonNullPtr<RHICommandList>> commandLists,
-                                          Span<const SyncToken> dependencies) = 0;
+    void WaitForTokenOnCPU(const SyncToken& syncToken);
+    bool IsTokenComplete(const SyncToken& syncToken) const;
+    void WaitForTokenOnGPU(QueueType waitingQueue, const SyncToken& waitFor);
 
-    virtual void FlushGPU() = 0;
+    std::array<SyncToken, QueueTypes::Count> GetMostRecentSyncTokenPerQueue() const;
+
+    std::vector<SyncToken> Submit(Span<const NonNullPtr<RHICommandList>> commandLists,
+                                  Span<const SyncToken> dependencies);
+
+    void FlushGPU();
+
+protected:
+    RHI() = default;
 };
+
+std::unique_ptr<RHI> CreateRHI(const PlatformWindowHandle& windowHandle,
+                               bool enableGPUDebugLayer,
+                               bool enableGPUBasedValidation);
 
 } // namespace vex

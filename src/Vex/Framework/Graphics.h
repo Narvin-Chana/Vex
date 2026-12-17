@@ -20,8 +20,8 @@
 #include <Vex/RHI/AccelerationStructure.h>
 #include <Vex/RHI/MappedMemory.h>
 #include <Vex/RHI/QueueType.h>
+#include <Vex/RHI/RHI.h>
 #include <Vex/RHI/RHIFwd.h>
-#include <Vex/RHI/RHIImpl/RHI.h>
 #include <Vex/RHI/RHIImpl/RHIAllocator.h>
 #include <Vex/RHI/RHIImpl/RHICommandPool.h>
 #include <Vex/RHI/RHIImpl/RHIDescriptorPool.h>
@@ -195,7 +195,7 @@ private:
     template <class... Ts>
     void DeferDestruction(Ts&&... objects)
     {
-        EnqueueCPUWork([... held = std::forward<Ts>(objects)]() mutable {}, rhi.GetMostRecentSyncTokenPerQueue());
+        EnqueueCPUWork([... held = std::forward<Ts>(objects)]() mutable {}, rhi->GetMostRecentSyncTokenPerQueue());
     }
 
     std::optional<SyncToken> FlushPendingInitializations(Span<const CommandContext> commandContexts);
@@ -223,7 +223,7 @@ private:
 
     GraphicsCreateDesc desc;
 
-    RHI rhi;
+    std::unique_ptr<RHI> rhi;
 
     // =========================================================================
     //  RHI RESOURCES (should be destroyed before rhi and their order matters)

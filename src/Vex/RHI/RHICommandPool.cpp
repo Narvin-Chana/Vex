@@ -1,6 +1,6 @@
 #include "RHICommandPool.h"
 
-#include <Vex/RHI/RHIImpl/RHI.h>
+#include <Vex/RHI/RHI.h>
 #include <Vex/RHI/RHIImpl/RHICommandList.h>
 
 namespace vex
