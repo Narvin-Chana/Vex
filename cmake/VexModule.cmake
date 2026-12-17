@@ -30,6 +30,7 @@ function(vex_setup_module NAME)
     endif()
 
     target_compile_features(${NAME} PUBLIC cxx_std_23)
+    target_compile_definitions(${NAME} PRIVATE VEX_MODULES=0)
     set_target_properties(${NAME} PROPERTIES CXX_SCAN_FOR_MODULES OFF)
     target_include_directories(${NAME} PUBLIC "${PROJECT_SOURCE_DIR}/src")
     target_link_libraries(${NAME}
