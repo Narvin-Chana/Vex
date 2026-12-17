@@ -1,8 +1,10 @@
 #include "RHICommandList.h"
 
+#include <VexMacros.h>
+
 #include <Vex/RHI/RHIBuffer.h>
-#include <Vex/RHI/RHIImpl/RHITimestampQueryPool.h>
 #include <Vex/RHI/RHITexture.h>
+#include <Vex/RHI/RHITimestampQueryPool.h>
 
 namespace vex
 {
@@ -67,6 +69,25 @@ void RHICommandList::UpdateTimestampQueryTokens(SyncToken token)
         queryPool->UpdateSyncTokens(token, queries);
     }
     queries.clear();
+}
+
+void RHICommandList::BeginEvent(const char* label, std::array<float, 3> color)
+{
+    if (emitGPUScopedEvents)
+    {
+        EmitBeginEvent(label, color);
+    }
+}
+
+void RHICommandList::EndEvent()
+{
+    VEX_CHECK(IsOpen(),
+              "Error: The command list is already closed! Make sure to only submit your command list once "
+              "all VEX_GPU_SCOPED_EVENTs are destroyed.");
+    if (emitGPUScopedEvents)
+    {
+        EmitEndEvent();
+    }
 }
 
 bool RHICommandList::SupportsBindPoint(CommandListBindPoint bindPoint) const

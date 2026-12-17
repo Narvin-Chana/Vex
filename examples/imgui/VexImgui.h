@@ -2,17 +2,23 @@
 
 #include <Vex.h>
 
+#include <Vex/RHI/RHI.h>
 #include <Vex/RHI/RHICommandList.h>
+#include <Vex/RHI/RHIDescriptorPool.h>
+#include <Vex/RHI/RHIPhysicalDevice.h>
+#include <Vex/RHI/RHIResourceLayout.h>
 #include <Vex/RHI/RHITexture.h>
 
 #if VEX_VULKAN
 #include <Vex/RHI/Vulkan/VkCommandList.h>
 #include <Vex/RHI/Vulkan/VkErrorHandler.h>
 #include <Vex/RHI/Vulkan/VkFormats.h>
+#include <Vex/RHI/Vulkan/VkPhysicalDevice.h>
 #include <Vex/RHI/Vulkan/VkRHI.h>
 #include <Vex/RHI/Vulkan/VkTexture.h>
 #elif VEX_DX12
 #include <Vex/RHI/DX12/DX12CommandList.h>
+#include <Vex/RHI/DX12/DX12DescriptorPool.h>
 #include <Vex/RHI/DX12/DX12Formats.h>
 #include <Vex/RHI/DX12/DX12RHI.h>
 #endif
@@ -51,7 +57,7 @@ inline void ImGui_ImplVex_Init(ImGui_ImplVex_InitInfo& data)
     GImGuiVexContext.graphics = data.graphics;
 #if VEX_VULKAN
     ImGui_ImplVulkan_InitInfo initInfo{};
-    initInfo.ApiVersion = accessor.GetPhysicalDevice().GetVulkanInstanceVersion();
+    initInfo.ApiVersion = accessor.GetPhysicalDevice().Impl().GetVulkanInstanceVersion();
     initInfo.Device = rhi->Impl().GetNativeDevice();
     initInfo.Instance = rhi->Impl().GetNativeInstance();
     initInfo.PhysicalDevice = rhi->Impl().GetNativePhysicalDevice();
@@ -104,13 +110,13 @@ inline void ImGui_ImplVex_Init(ImGui_ImplVex_InitInfo& data)
     initInfo.DSVFormat = vex::dx12::TextureFormatToDXGI(data.depthStencilFormat, false);
 
     // Descriptors callbacks to register and unregister handles.
-    initInfo.SrvDescriptorHeap = helper.descriptorPool.GetNativeDescriptorHeap().Get();
+    initInfo.SrvDescriptorHeap = helper.descriptorPool.Impl().GetNativeDescriptorHeap().Get();
     initInfo.SrvDescriptorAllocFn =
         [](ImGui_ImplDX12_InitInfo*, D3D12_CPU_DESCRIPTOR_HANDLE* cpuHandle, D3D12_GPU_DESCRIPTOR_HANDLE* gpuHandle)
     {
         vex::BindlessHandle handle = helper.descriptorPool.AllocateStaticDescriptor(vex::DescriptorType::Resource);
-        *cpuHandle = helper.descriptorPool.GetCPUDescriptor(handle);
-        *gpuHandle = helper.descriptorPool.GetGPUDescriptor(handle);
+        *cpuHandle = helper.descriptorPool.Impl().GetCPUDescriptor(handle);
+        *gpuHandle = helper.descriptorPool.Impl().GetGPUDescriptor(handle);
         helper.descriptorsMap[cpuHandle->ptr] = handle;
     };
     initInfo.SrvDescriptorFreeFn =
@@ -178,7 +184,7 @@ inline ImTextureID ImGui_ImplVex_ResolveTextureId(const vex::TextureBinding& bin
     return GImGuiVexContext.imageCache[img];
 #elif VEX_DX12
     vex::BindlessHandle handle = GImGuiVexContext.graphics->GetBindlessHandle(binding);
-    return static_cast<ImTextureID>(accessor.GetDescriptorPool().GetGPUDescriptor(handle).ptr);
+    return static_cast<ImTextureID>(accessor.GetDescriptorPool().Impl().GetGPUDescriptor(handle).ptr);
 #endif
 }
 

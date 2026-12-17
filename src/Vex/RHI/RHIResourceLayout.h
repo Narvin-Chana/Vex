@@ -1,36 +1,42 @@
 #pragma once
 
+#include <memory>
 #include <vector>
 
 #include <Vex/Core/Containers/Span.h>
 #include <Vex/Core/Types.h>
 
 #include <Vex/RHI/RHIFwd.h>
+#include <Vex/RHI/RHIObject.h>
 #include <Vex/RHI/TextureSampler.h>
 
 namespace vex
 {
 
-class RHIResourceLayoutBase
+class RHIResourceLayout : public RHIObject
 {
 public:
-    RHIResourceLayoutBase();
-    RHIResourceLayoutBase(RHIResourceLayoutBase&&) = default;
-    RHIResourceLayoutBase& operator=(RHIResourceLayoutBase&&) = default;
+    RHIResourceLayout(const RHIResourceLayout&) = delete;
+    RHIResourceLayout& operator=(const RHIResourceLayout&) = delete;
+    RHIResourceLayout(RHIResourceLayout&&) = delete;
+    RHIResourceLayout& operator=(RHIResourceLayout&&) = delete;
 
     void SetStaticSamplers(Span<const StaticTextureSampler> newSamplers,
-                           std::vector<RHIDeferredRelease>& deferredReleases);
+                           std::vector<std::unique_ptr<RHIObject>>& deferredReleases);
     Span<const StaticTextureSampler> GetStaticSamplers() const;
 
     u32 version = 0;
 
 protected:
-    virtual void Cleanup(std::vector<RHIDeferredRelease>& deferredReleases) = 0;
-    virtual void Compile() = 0;
+    RHIResourceLayout() = default;
 
     void Rebuild();
 
     std::vector<StaticTextureSampler> staticSamplers;
+
+private:
+    void Cleanup(std::vector<std::unique_ptr<RHIObject>>& deferredReleases);
+    void Compile();
 };
 
 } // namespace vex

@@ -9,7 +9,6 @@
 
 #include <Vex/RHI/AccelerationStructure.h>
 #include <Vex/RHI/RHIBindings.h>
-#include <Vex/RHI/RHIBuffer.h>
 #include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHIObject.h>
 
@@ -64,6 +63,7 @@ struct RHIAccelerationStructureBuildInfo
 class RHIAccelerationStructure : public RHIObject
 {
 public:
+    ~RHIAccelerationStructure() override;
     RHIAccelerationStructure(const RHIAccelerationStructure&) = delete;
     RHIAccelerationStructure& operator=(const RHIAccelerationStructure&) = delete;
     RHIAccelerationStructure(RHIAccelerationStructure&&) = delete;
@@ -84,8 +84,10 @@ public:
         return *accelerationStructure;
     }
 
-    const RHIAccelerationStructureBuildInfo& SetupBLASBuild(RHIAllocator& allocator, const RHIBLASBuildDesc& tlasBuildDesc);
-    const RHIAccelerationStructureBuildInfo& SetupTLASBuild(RHIAllocator& allocator, const RHITLASBuildDesc& tlasBuildDesc);
+    const RHIAccelerationStructureBuildInfo& SetupBLASBuild(RHIAllocator& allocator,
+                                                            const RHIBLASBuildDesc& tlasBuildDesc);
+    const RHIAccelerationStructureBuildInfo& SetupTLASBuild(RHIAllocator& allocator,
+                                                            const RHITLASBuildDesc& tlasBuildDesc);
 
     std::vector<std::byte> GetInstanceBufferData(const RHITLASBuildDesc& tlasBuildDesc);
     u32 GetInstanceBufferStride();
@@ -94,10 +96,7 @@ public:
     void FreeAllocation();
 
 protected:
-    explicit RHIAccelerationStructure(const AccelerationStructureDesc& desc)
-        : desc(desc)
-    {
-    }
+    explicit RHIAccelerationStructure(const AccelerationStructureDesc& desc);
 
     AccelerationStructureDesc desc;
     std::unique_ptr<RHIBuffer> accelerationStructure;

@@ -23,140 +23,12 @@ VkGraphicsPipelineState::VkGraphicsPipelineState(std::string name,
                                                  const Key& key,
                                                  NonNullPtr<VkGPUContext> ctx,
                                                  ::vk::PipelineCache psoCache)
-    : RHIGraphicsPipelineStateBase(std::move(name), key)
+    : RHIGraphicsPipelineState(std::move(name), key)
     , ctx{ ctx }
     , psoCache{ psoCache }
 {
 }
 
-void VkGraphicsPipelineState::Compile(const ShaderView& vertexShader,
-                                      const ShaderView* pixelShader,
-                                      RHIResourceLayout& resourceLayout)
-{
-    ::vk::ShaderModuleCreateInfo vsShaderModuleCreateInfo = {
-        .codeSize = vertexShader.bytecode.size(),
-        .pCode = reinterpret_cast<const u32*>(vertexShader.bytecode.data()),
-    };
-
-    std::optional<::vk::ShaderModuleCreateInfo> psShaderModuleCreateInfo;
-
-    if (pixelShader)
-    {
-        psShaderModuleCreateInfo = {
-            .codeSize = pixelShader->bytecode.size(),
-            .pCode = reinterpret_cast<const u32*>(pixelShader->bytecode.data()),
-        };
-    }
-
-    auto vsShaderModule = VEX_VK_CHECK <<= ctx->device->createShaderModuleUnique(vsShaderModuleCreateInfo);
-    auto psShaderModule = pixelShader
-                              ? VEX_VK_CHECK <<= ctx->device->createShaderModuleUnique(*psShaderModuleCreateInfo)
-                              : ::vk::UniqueShaderModule{};
-
-    std::string vertexShaderEntryPoint{ vertexShader.entryPoint };
-    std::optional<std::string> pixelShaderEntryPoint{ pixelShader ? std::optional{ pixelShader->entryPoint }
-                                                                  : std::nullopt };
-
-    InlineVector<::vk::PipelineShaderStageCreateInfo, 2> stages;
-    stages.push_back(::vk::PipelineShaderStageCreateInfo{ .stage = ::vk::ShaderStageFlagBits::eVertex,
-                                                          .module = *vsShaderModule,
-                                                          .pName = vertexShaderEntryPoint.c_str() });
-    if (pixelShader)
-    {
-        stages.push_back(::vk::PipelineShaderStageCreateInfo{ .stage = ::vk::ShaderStageFlagBits::eFragment,
-                                                              .module = *psShaderModule,
-                                                              .pName = pixelShaderEntryPoint->c_str() });
-    }
-
-    static constexpr std::array dynamicStates = {
-        ::vk::DynamicState::eViewportWithCount, ::vk::DynamicState::eScissorWithCount,
-        ::vk::DynamicState::ePrimitiveTopology, ::vk::DynamicState::ePrimitiveRestartEnable,
-        ::vk::DynamicState::eBlendConstants,    ::vk::DynamicState::eStencilReference,
-        ::vk::DynamicState::eDepthBounds,
-    };
-
-    CreateGraphicsPipeline(resourceLayout, stages, dynamicStates);
-}
-
-void VkGraphicsPipelineState::Compile(const ShaderView& meshShader,
-                                      const ShaderView* amplificationShader,
-                                      const ShaderView* pixelShader,
-                                      RHIResourceLayout& resourceLayout)
-{
-    ::vk::ShaderModuleCreateInfo msShaderModuleCreateInfo{
-        .codeSize = meshShader.bytecode.size(),
-        .pCode = reinterpret_cast<const u32*>(meshShader.bytecode.data()),
-    };
-
-    std::optional<::vk::ShaderModuleCreateInfo> asShaderModuleCreateInfo;
-    if (amplificationShader != nullptr)
-    {
-        asShaderModuleCreateInfo = ::vk::ShaderModuleCreateInfo{
-            .codeSize = amplificationShader->bytecode.size(),
-            .pCode = reinterpret_cast<const u32*>(amplificationShader->bytecode.data()),
-        };
-    }
-
-    std::optional<::vk::ShaderModuleCreateInfo> psShaderModuleCreateInfo;
-    if (pixelShader)
-    {
-        psShaderModuleCreateInfo = ::vk::ShaderModuleCreateInfo{
-            .codeSize = pixelShader->bytecode.size(),
-            .pCode = reinterpret_cast<const u32*>(pixelShader->bytecode.data()),
-        };
-    };
-
-    auto msShaderModule = VEX_VK_CHECK <<= ctx->device->createShaderModuleUnique(msShaderModuleCreateInfo);
-    auto asShaderModule = asShaderModuleCreateInfo
-                              ? VEX_VK_CHECK <<= ctx->device->createShaderModuleUnique(*asShaderModuleCreateInfo)
-                              : ::vk::UniqueShaderModule{};
-    auto psShaderModule = psShaderModuleCreateInfo
-                              ? VEX_VK_CHECK <<= ctx->device->createShaderModuleUnique(*psShaderModuleCreateInfo)
-                              : ::vk::UniqueShaderModule{};
-
-    std::string meshShaderEntryPoint{ meshShader.entryPoint };
-    std::optional<std::string> amplificationShaderEntryPoint{ amplificationShader != nullptr
-                                                                  ? std::optional{ amplificationShader->entryPoint }
-                                                                  : std::nullopt };
-    std::optional<std::string> pixelShaderEntryPoint{ pixelShader != nullptr ? std::optional{ pixelShader->entryPoint }
-                                                                             : std::nullopt };
-
-    InlineVector<::vk::PipelineShaderStageCreateInfo, 3> stages{
-        ::vk::PipelineShaderStageCreateInfo{ .stage = ::vk::ShaderStageFlagBits::eMeshEXT,
-                                             .module = *msShaderModule,
-                                             .pName = meshShaderEntryPoint.c_str() },
-    };
-
-    if (pixelShader != nullptr)
-    {
-        stages.push_back(::vk::PipelineShaderStageCreateInfo{ .stage = ::vk::ShaderStageFlagBits::eFragment,
-                                                              .module = *psShaderModule,
-                                                              .pName = pixelShaderEntryPoint->c_str() });
-    }
-
-    if (amplificationShader != nullptr)
-    {
-        stages.push_back(::vk::PipelineShaderStageCreateInfo{ .stage = ::vk::ShaderStageFlagBits::eTaskEXT,
-                                                              .module = *asShaderModule,
-                                                              .pName = amplificationShaderEntryPoint->c_str() });
-    }
-
-    static constexpr std::array dynamicStates = {
-        ::vk::DynamicState::eViewportWithCount, ::vk::DynamicState::eScissorWithCount,
-        ::vk::DynamicState::eBlendConstants,    ::vk::DynamicState::eStencilReference,
-        ::vk::DynamicState::eDepthBounds,
-    };
-
-    CreateGraphicsPipeline(resourceLayout, stages, dynamicStates);
-}
-
-void VkGraphicsPipelineState::Cleanup(std::vector<RHIDeferredRelease>& deferredReleases)
-{
-    if (graphicsPipeline)
-    {
-        deferredReleases.emplace_back(std::move(graphicsPipeline));
-    }
-}
 void VkGraphicsPipelineState::CreateGraphicsPipeline(RHIResourceLayout& resourceLayout,
                                                      std::span<const ::vk::PipelineShaderStageCreateInfo> stages,
                                                      std::span<const ::vk::DynamicState> dynamicStates)
@@ -266,7 +138,7 @@ void VkGraphicsPipelineState::CreateGraphicsPipeline(RHIResourceLayout& resource
                                                          .pDepthStencilState = &depthStateCI,
                                                          .pColorBlendState = &blendStateCI,
                                                          .pDynamicState = &dynamicStateInfo,
-                                                         .layout = resourceLayout.GetPipelineLayout(),
+                                                         .layout = resourceLayout.Impl().GetPipelineLayout(),
                                                          .renderPass = nullptr,
                                                          .subpass = 0,
                                                          .basePipelineHandle = nullptr,
@@ -283,62 +155,37 @@ VkComputePipelineState::VkComputePipelineState(std::string name,
                                                const Key& key,
                                                NonNullPtr<VkGPUContext> ctx,
                                                ::vk::PipelineCache psoCache)
-    : RHIComputePipelineStateBase(std::move(name), key)
+    : RHIComputePipelineState(std::move(name), key)
     , ctx{ ctx }
     , psoCache{ psoCache }
 {
-}
-
-void VkComputePipelineState::Compile(const ShaderView& computeShader, RHIResourceLayout& resourceLayout)
-{
-    Span<const byte> shaderCode = computeShader.bytecode;
-    ::vk::ShaderModuleCreateInfo shaderModulecreateInfo{
-        .codeSize = shaderCode.size(),
-        .pCode = reinterpret_cast<const u32*>(&shaderCode[0]),
-    };
-
-    auto computeShaderModule = VEX_VK_CHECK <<= ctx->device->createShaderModuleUnique(shaderModulecreateInfo);
-
-    std::string computeShaderEntryPoint{ computeShader.entryPoint };
-
-    ::vk::ComputePipelineCreateInfo computePipelineCreateInfo{
-        .stage =
-            ::vk::PipelineShaderStageCreateInfo{
-                .stage = ::vk::ShaderStageFlagBits::eCompute,
-                .module = *computeShaderModule,
-                .pName = computeShaderEntryPoint.c_str(),
-            },
-        .layout = resourceLayout.GetPipelineLayout(),
-    };
-
-    computePipeline = VEX_VK_CHECK <<= ctx->device->createComputePipelineUnique(psoCache, computePipelineCreateInfo);
-
-    rootSignatureVersion = resourceLayout.version;
-
-    SetDebugName(*ctx, *computePipeline, name.c_str());
-}
-
-void VkComputePipelineState::Cleanup(std::vector<RHIDeferredRelease>& deferredReleases)
-{
-    if (computePipeline)
-    {
-        deferredReleases.emplace_back(std::move(computePipeline));
-    }
 }
 
 VkRayTracingPipelineState::VkRayTracingPipelineState(std::string name,
                                                      const Key& key,
                                                      NonNullPtr<VkGPUContext> ctx,
                                                      ::vk::PipelineCache psoCache)
-    : RHIRayTracingPipelineStateBase(std::move(name), key)
+    : RHIRayTracingPipelineState(std::move(name), key)
     , ctx{ ctx }
     , psoCache{ psoCache }
 {
 }
 
-VkRayTracingPipelineState::ShaderTableBuffers VkRayTracingPipelineState::Compile(
+} // namespace vex::vk
+
+namespace vex
+{
+
+RHIRayTracingPipelineState::ShaderTableBuffers RHIRayTracingPipelineState::Compile(
     const RayTracingShaderCollection& shaderCollection, RHIResourceLayout& resourceLayout, RHIAllocator& allocator)
 {
+    auto& ctx = Impl().ctx;
+    auto& psoCache = Impl().psoCache;
+    auto& rtPipeline = Impl().rtPipeline;
+    auto& rayGenTable = Impl().rayGenTable;
+    auto& rayMissTable = Impl().rayMissTable;
+    auto& groupHitTable = Impl().groupHitTable;
+    auto& rayCallableTable = Impl().rayCallableTable;
     auto CreateShaderModule = [&](const ShaderView& s)
     {
         Span<const byte> shaderCode = s.bytecode;
@@ -432,7 +279,7 @@ VkRayTracingPipelineState::ShaderTableBuffers VkRayTracingPipelineState::Compile
         .groupCount = static_cast<u32>(groups.size()),
         .pGroups = groups.data(),
         .maxPipelineRayRecursionDepth = key.maxRecursionDepth,
-        .layout = resourceLayout.GetPipelineLayout(),
+        .layout = resourceLayout.Impl().GetPipelineLayout(),
     };
     rtPipeline = VEX_VK_CHECK <<= ctx->device->createRayTracingPipelineKHRUnique({}, psoCache, rtPSOCI);
 
@@ -497,37 +344,228 @@ VkRayTracingPipelineState::ShaderTableBuffers VkRayTracingPipelineState::Compile
         oldBuffers.push_back(std::move(rayCallableTable->shaderTableBuffer));
     }
 
-    rayGenTable = VkShaderTable(ctx, allocator, "Ray Gen shader Table", handlesPerShaderType[0]);
+    rayGenTable = vk::VkShaderTable(ctx, allocator, "Ray Gen shader Table", handlesPerShaderType[0]);
 
     if (!handlesPerShaderType[1].empty())
     {
-        rayMissTable = VkShaderTable(ctx, allocator, "Ray Miss shader Table", handlesPerShaderType[1]);
+        rayMissTable = vk::VkShaderTable(ctx, allocator, "Ray Miss shader Table", handlesPerShaderType[1]);
     }
 
     if (!handlesPerShaderType[2].empty())
     {
-        groupHitTable = VkShaderTable(ctx, allocator, "Group Hit shader Table", handlesPerShaderType[2]);
+        groupHitTable = vk::VkShaderTable(ctx, allocator, "Group Hit shader Table", handlesPerShaderType[2]);
     }
 
     if (!handlesPerShaderType[3].empty())
     {
-        rayCallableTable = VkShaderTable(ctx, allocator, "Ray Callable shader Table", handlesPerShaderType[3]);
+        rayCallableTable = vk::VkShaderTable(ctx, allocator, "Ray Callable shader Table", handlesPerShaderType[3]);
     }
 
     rootSignatureVersion = resourceLayout.version;
 
-    SetDebugName(*ctx, *rtPipeline, name.c_str());
+    vk::SetDebugName(*ctx, *rtPipeline, name.c_str());
 
     return oldBuffers;
 }
 
-void VkRayTracingPipelineState::Cleanup(std::vector<RHIDeferredRelease>& deferredReleases)
+void RHIRayTracingPipelineState::Cleanup(std::vector<std::unique_ptr<RHIObject>>& deferredReleases)
 {
+    auto& rtPipeline = Impl().rtPipeline;
     // Shader tables are kept, Compile() returns their buffers so that their allocations are correctly freed.
     if (rtPipeline)
     {
-        deferredReleases.emplace_back(std::move(rtPipeline));
+        deferredReleases.emplace_back(std::make_unique<vk::VkDeferredRelease>(std::move(rtPipeline)));
     }
 }
 
-} // namespace vex::vk
+void RHIComputePipelineState::Compile(const ShaderView& computeShader, RHIResourceLayout& resourceLayout)
+{
+    auto& ctx = Impl().ctx;
+    auto& psoCache = Impl().psoCache;
+    auto& computePipeline = Impl().computePipeline;
+    Span<const byte> shaderCode = computeShader.bytecode;
+    ::vk::ShaderModuleCreateInfo shaderModulecreateInfo{
+        .codeSize = shaderCode.size(),
+        .pCode = reinterpret_cast<const u32*>(&shaderCode[0]),
+    };
+
+    auto computeShaderModule = VEX_VK_CHECK <<= ctx->device->createShaderModuleUnique(shaderModulecreateInfo);
+
+    std::string computeShaderEntryPoint{ computeShader.entryPoint };
+
+    ::vk::ComputePipelineCreateInfo computePipelineCreateInfo{
+        .stage =
+            ::vk::PipelineShaderStageCreateInfo{
+                .stage = ::vk::ShaderStageFlagBits::eCompute,
+                .module = *computeShaderModule,
+                .pName = computeShaderEntryPoint.c_str(),
+            },
+        .layout = resourceLayout.Impl().GetPipelineLayout(),
+    };
+
+    computePipeline = VEX_VK_CHECK <<= ctx->device->createComputePipelineUnique(psoCache, computePipelineCreateInfo);
+
+    rootSignatureVersion = resourceLayout.version;
+
+    vk::SetDebugName(*ctx, *computePipeline, name.c_str());
+}
+
+void RHIComputePipelineState::Cleanup(std::vector<std::unique_ptr<RHIObject>>& deferredReleases)
+{
+    auto& computePipeline = Impl().computePipeline;
+    if (computePipeline)
+    {
+        deferredReleases.emplace_back(std::make_unique<vk::VkDeferredRelease>(std::move(computePipeline)));
+    }
+}
+
+void RHIGraphicsPipelineState::Compile(const ShaderView& vertexShader,
+                                       const ShaderView* pixelShader,
+                                       RHIResourceLayout& resourceLayout)
+{
+    auto& ctx = Impl().ctx;
+    ::vk::ShaderModuleCreateInfo vsShaderModuleCreateInfo = {
+        .codeSize = vertexShader.bytecode.size(),
+        .pCode = reinterpret_cast<const u32*>(vertexShader.bytecode.data()),
+    };
+
+    std::optional<::vk::ShaderModuleCreateInfo> psShaderModuleCreateInfo;
+
+    if (pixelShader)
+    {
+        psShaderModuleCreateInfo = {
+            .codeSize = pixelShader->bytecode.size(),
+            .pCode = reinterpret_cast<const u32*>(pixelShader->bytecode.data()),
+        };
+    }
+
+    auto vsShaderModule = VEX_VK_CHECK <<= ctx->device->createShaderModuleUnique(vsShaderModuleCreateInfo);
+    auto psShaderModule = pixelShader
+                              ? VEX_VK_CHECK <<= ctx->device->createShaderModuleUnique(*psShaderModuleCreateInfo)
+                              : ::vk::UniqueShaderModule{};
+
+    std::string vertexShaderEntryPoint{ vertexShader.entryPoint };
+    std::optional<std::string> pixelShaderEntryPoint{ pixelShader ? std::optional{ pixelShader->entryPoint }
+                                                                  : std::nullopt };
+
+    InlineVector<::vk::PipelineShaderStageCreateInfo, 2> stages;
+    stages.push_back(::vk::PipelineShaderStageCreateInfo{ .stage = ::vk::ShaderStageFlagBits::eVertex,
+                                                          .module = *vsShaderModule,
+                                                          .pName = vertexShaderEntryPoint.c_str() });
+    if (pixelShader)
+    {
+        stages.push_back(::vk::PipelineShaderStageCreateInfo{ .stage = ::vk::ShaderStageFlagBits::eFragment,
+                                                              .module = *psShaderModule,
+                                                              .pName = pixelShaderEntryPoint->c_str() });
+    }
+
+    static constexpr std::array dynamicStates = {
+        ::vk::DynamicState::eViewportWithCount, ::vk::DynamicState::eScissorWithCount,
+        ::vk::DynamicState::ePrimitiveTopology, ::vk::DynamicState::ePrimitiveRestartEnable,
+        ::vk::DynamicState::eBlendConstants,    ::vk::DynamicState::eStencilReference,
+        ::vk::DynamicState::eDepthBounds,
+    };
+
+    Impl().CreateGraphicsPipeline(resourceLayout, stages, dynamicStates);
+}
+
+void RHIGraphicsPipelineState::Compile(const ShaderView& meshShader,
+                                       const ShaderView* amplificationShader,
+                                       const ShaderView* pixelShader,
+                                       RHIResourceLayout& resourceLayout)
+{
+    auto& ctx = Impl().ctx;
+    ::vk::ShaderModuleCreateInfo msShaderModuleCreateInfo{
+        .codeSize = meshShader.bytecode.size(),
+        .pCode = reinterpret_cast<const u32*>(meshShader.bytecode.data()),
+    };
+
+    std::optional<::vk::ShaderModuleCreateInfo> asShaderModuleCreateInfo;
+    if (amplificationShader != nullptr)
+    {
+        asShaderModuleCreateInfo = ::vk::ShaderModuleCreateInfo{
+            .codeSize = amplificationShader->bytecode.size(),
+            .pCode = reinterpret_cast<const u32*>(amplificationShader->bytecode.data()),
+        };
+    }
+
+    std::optional<::vk::ShaderModuleCreateInfo> psShaderModuleCreateInfo;
+    if (pixelShader)
+    {
+        psShaderModuleCreateInfo = ::vk::ShaderModuleCreateInfo{
+            .codeSize = pixelShader->bytecode.size(),
+            .pCode = reinterpret_cast<const u32*>(pixelShader->bytecode.data()),
+        };
+    };
+
+    auto msShaderModule = VEX_VK_CHECK <<= ctx->device->createShaderModuleUnique(msShaderModuleCreateInfo);
+    auto asShaderModule = asShaderModuleCreateInfo
+                              ? VEX_VK_CHECK <<= ctx->device->createShaderModuleUnique(*asShaderModuleCreateInfo)
+                              : ::vk::UniqueShaderModule{};
+    auto psShaderModule = psShaderModuleCreateInfo
+                              ? VEX_VK_CHECK <<= ctx->device->createShaderModuleUnique(*psShaderModuleCreateInfo)
+                              : ::vk::UniqueShaderModule{};
+
+    std::string meshShaderEntryPoint{ meshShader.entryPoint };
+    std::optional<std::string> amplificationShaderEntryPoint{ amplificationShader != nullptr
+                                                                  ? std::optional{ amplificationShader->entryPoint }
+                                                                  : std::nullopt };
+    std::optional<std::string> pixelShaderEntryPoint{ pixelShader != nullptr ? std::optional{ pixelShader->entryPoint }
+                                                                             : std::nullopt };
+
+    InlineVector<::vk::PipelineShaderStageCreateInfo, 3> stages{
+        ::vk::PipelineShaderStageCreateInfo{ .stage = ::vk::ShaderStageFlagBits::eMeshEXT,
+                                             .module = *msShaderModule,
+                                             .pName = meshShaderEntryPoint.c_str() },
+    };
+
+    if (pixelShader != nullptr)
+    {
+        stages.push_back(::vk::PipelineShaderStageCreateInfo{ .stage = ::vk::ShaderStageFlagBits::eFragment,
+                                                              .module = *psShaderModule,
+                                                              .pName = pixelShaderEntryPoint->c_str() });
+    }
+
+    if (amplificationShader != nullptr)
+    {
+        stages.push_back(::vk::PipelineShaderStageCreateInfo{ .stage = ::vk::ShaderStageFlagBits::eTaskEXT,
+                                                              .module = *asShaderModule,
+                                                              .pName = amplificationShaderEntryPoint->c_str() });
+    }
+
+    static constexpr std::array dynamicStates = {
+        ::vk::DynamicState::eViewportWithCount, ::vk::DynamicState::eScissorWithCount,
+        ::vk::DynamicState::eBlendConstants,    ::vk::DynamicState::eStencilReference,
+        ::vk::DynamicState::eDepthBounds,
+    };
+
+    Impl().CreateGraphicsPipeline(resourceLayout, stages, dynamicStates);
+}
+
+void RHIGraphicsPipelineState::Cleanup(std::vector<std::unique_ptr<RHIObject>>& deferredReleases)
+{
+    auto& graphicsPipeline = Impl().graphicsPipeline;
+    if (graphicsPipeline)
+    {
+        deferredReleases.emplace_back(std::make_unique<vk::VkDeferredRelease>(std::move(graphicsPipeline)));
+    }
+}
+
+std::size_t RHIGraphicsPipelineState::Hasher::operator()(const Key& key) const
+{
+    // TODO(https://trello.com/c/2KeJ2cXy): Determine which keys are not needed in Vulkan.
+    // I'll let @alexandreLBarrett handle this since you implemented the Vk graphics code.
+    std::size_t seed = 0;
+    VEX_HASH_COMBINE(seed, key.vertexShader);
+    VEX_HASH_COMBINE(seed, key.pixelShader);
+    VEX_HASH_COMBINE(seed, key.meshShader);
+    VEX_HASH_COMBINE(seed, key.amplificationShader);
+    // Input assembly is bound dynamically.
+    VEX_HASH_COMBINE(seed, key.rasterizerState);
+    VEX_HASH_COMBINE(seed, key.depthStencilState);
+    VEX_HASH_COMBINE(seed, key.colorBlendState);
+    VEX_HASH_COMBINE(seed, key.renderTargetState);
+    return seed;
+}
+
+} // namespace vex

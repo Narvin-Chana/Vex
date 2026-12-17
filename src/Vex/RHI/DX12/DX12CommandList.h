@@ -19,7 +19,6 @@ public:
     }
 
     NonNullPtr<DX12GPUContext> ctx;
-    bool emitGPUScopedEvents = false;
     ComPtr<ID3D12GraphicsCommandList10> commandList;
 
     // Underlying memory of the command list.

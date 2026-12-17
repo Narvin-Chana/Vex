@@ -37,14 +37,27 @@ VkDescriptorPool::VkDescriptorPool(NonNullPtr<VkGPUContext> ctx)
     bindlessSet.emplace(ctx, *descriptorPool);
 }
 
-BindlessHandle VkDescriptorPool::CreateBindlessSampler(const BindlessTextureSampler& textureSampler)
+VkBindlessDescriptorSet& VkDescriptorPool::GetBindlessSet()
 {
+    return *bindlessSet;
+}
+
+} // namespace vex::vk
+
+namespace vex
+{
+
+BindlessHandle RHIDescriptorPool::CreateBindlessSampler(const BindlessTextureSampler& textureSampler)
+{
+    auto& ctx = Impl().ctx;
+    auto& bindlessSet = Impl().bindlessSet;
+    auto& samplers = Impl().samplers;
     // In Vk sampler descriptors can be allocated in the same heap as resource descriptors.
     const BindlessHandle handle = AllocateStaticDescriptor(DescriptorType::Resource);
 
     ::vk::SamplerCustomBorderColorCreateInfoEXT customBorder;
     const ::vk::SamplerCreateInfo samplerCI =
-        GraphicsPipeline::GetVkSamplerCreateInfoFromBindlessTextureSampler(textureSampler, customBorder);
+        vk::GraphicsPipeline::GetVkSamplerCreateInfoFromBindlessTextureSampler(textureSampler, customBorder);
     ::vk::UniqueSampler vkSampler = VEX_VK_CHECK <<= ctx->device->createSamplerUnique(samplerCI);
 
     const ::vk::DescriptorImageInfo imageInfo{ .sampler = *vkSampler };
@@ -56,22 +69,20 @@ BindlessHandle VkDescriptorPool::CreateBindlessSampler(const BindlessTextureSamp
     return handle;
 }
 
-void VkDescriptorPool::FreeBindlessSampler(BindlessHandle handle)
+void RHIDescriptorPool::FreeBindlessSampler(BindlessHandle handle)
 {
+    auto& samplers = Impl().samplers;
     // TODO(https://trello.com/c/T1DY4QOT): Samplers lifespan has to be correctly managed on the GPU timeline.
     samplers.erase(handle);
     FreeStaticDescriptor(DescriptorType::Resource, handle);
 }
 
-void VkDescriptorPool::CopyNullDescriptor(DescriptorType, u32 slotIndex)
+void RHIDescriptorPool::CopyNullDescriptor(DescriptorType, u32 slotIndex)
 {
+    auto& bindlessSet = Impl().bindlessSet;
+    auto& samplers = Impl().samplers;
     // Vk can ignore descriptorType, since one heap can contain both samplers and resources.
     bindlessSet->SetDescriptorToNull(slotIndex);
 }
 
-VkBindlessDescriptorSet& VkDescriptorPool::GetBindlessSet()
-{
-    return *bindlessSet;
-}
-
-} // namespace vex::vk
+} // namespace vex

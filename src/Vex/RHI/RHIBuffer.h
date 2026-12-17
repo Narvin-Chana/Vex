@@ -8,9 +8,9 @@
 
 #include <Vex/RHI/Buffer.h>
 #include <Vex/RHI/MemoryAllocation.h>
-#include <Vex/RHI/RHIBindings.h>
 #include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHIObject.h>
+#include <Vex/RHI/ViewDesc.h>
 
 namespace vex
 {

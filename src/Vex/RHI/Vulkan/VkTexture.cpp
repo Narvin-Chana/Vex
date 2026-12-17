@@ -393,7 +393,7 @@ BindlessHandle RHITexture::GetOrCreateBindlessView(const TextureViewDesc& view, 
 
     ::vk::ImageLayout viewLayout = ::vk::ImageLayout::eGeneral;
 
-    descriptorPool.GetBindlessSet().UpdateDescriptor(
+    descriptorPool.Impl().GetBindlessSet().UpdateDescriptor(
         handle,
         ::vk::DescriptorImageInfo{ .sampler = nullptr, .imageView = *imageView, .imageLayout = viewLayout },
         view.usage & TextureUsage::ShaderReadWrite);

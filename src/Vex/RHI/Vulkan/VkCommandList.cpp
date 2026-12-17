@@ -20,7 +20,6 @@
 #include <Vex/RHI/Vulkan/VkGraphicsPipeline.h>
 #include <Vex/RHI/Vulkan/VkPipelineState.h>
 #include <Vex/RHI/Vulkan/VkResourceLayout.h>
-#include <Vex/RHI/Vulkan/VkScopedGPUEvent.h>
 #include <Vex/RHI/Vulkan/VkTexture.h>
 #include <Vex/RHI/Vulkan/VkTimestampQueryPool.h>
 
@@ -94,7 +93,6 @@ namespace vex
 void RHICommandList::BeginRecording()
 {
     auto& ctx = Impl().ctx;
-    auto& emitGPUScopedEvents = Impl().emitGPUScopedEvents;
     auto& commandBuffer = Impl().commandBuffer;
     emitGPUScopedEvents =
         ctx->settings->runtime.emitGPUScopedEvents && VULKAN_HPP_DEFAULT_DISPATCHER.vkCmdBeginDebugUtilsLabelEXT;
@@ -141,7 +139,7 @@ void RHICommandList::SetPipelineState(const RHIGraphicsPipelineState& graphicsPi
 {
     auto& commandBuffer = Impl().commandBuffer;
     auto& boundGraphicsPipeline = Impl().boundGraphicsPipeline;
-    const ::vk::Pipeline pipeline = *graphicsPipelineState.graphicsPipeline;
+    const ::vk::Pipeline pipeline = *graphicsPipelineState.Impl().graphicsPipeline;
     if (pipeline == boundGraphicsPipeline)
     {
         return;
@@ -154,7 +152,7 @@ void RHICommandList::SetPipelineState(const RHIComputePipelineState& computePipe
 {
     auto& commandBuffer = Impl().commandBuffer;
     auto& boundComputePipeline = Impl().boundComputePipeline;
-    const ::vk::Pipeline pipeline = *computePipelineState.computePipeline;
+    const ::vk::Pipeline pipeline = *computePipelineState.Impl().computePipeline;
     if (pipeline == boundComputePipeline)
     {
         return;
@@ -167,7 +165,7 @@ void RHICommandList::SetPipelineState(const RHIRayTracingPipelineState& rayTraci
 {
     auto& commandBuffer = Impl().commandBuffer;
     auto& boundRayTracingPipeline = Impl().boundRayTracingPipeline;
-    const ::vk::Pipeline pipeline = *rayTracingPipelineState.rtPipeline;
+    const ::vk::Pipeline pipeline = *rayTracingPipelineState.Impl().rtPipeline;
     if (pipeline == boundRayTracingPipeline)
     {
         return;
@@ -189,7 +187,7 @@ void RHICommandList::InvalidatePipelineState()
 void RHICommandList::SetLayout([[maybe_unused]] CommandListBindPoint bindPoint, RHIResourceLayout& layout)
 {
     auto& currentPipelineLayout = Impl().currentPipelineLayout;
-    currentPipelineLayout = layout.GetPipelineLayout();
+    currentPipelineLayout = layout.Impl().GetPipelineLayout();
 }
 
 void RHICommandList::SetConstants([[maybe_unused]] CommandListBindPoint bindPoint, Span<const byte> constants)
@@ -202,7 +200,7 @@ void RHICommandList::SetConstants([[maybe_unused]] CommandListBindPoint bindPoin
         return;
     }
     commandBuffer->pushConstants(*currentPipelineLayout,
-                                 RHIResourceLayout::GetPushConstantStageFlags(),
+                                 vk::VkResourceLayout::GetPushConstantStageFlags(),
                                  0,
                                  constants.size(),
                                  constants.data());
@@ -211,13 +209,13 @@ void RHICommandList::SetConstants([[maybe_unused]] CommandListBindPoint bindPoin
 void RHICommandList::SetDescriptorPool(RHIDescriptorPool& descriptorPool, RHIResourceLayout& resourceLayout)
 {
     auto& commandBuffer = Impl().commandBuffer;
-    const std::array descriptorSets{ *descriptorPool.GetBindlessSet().descriptorSet,
-                                     resourceLayout.GetStaticSamplerDescriptorSet() };
+    const std::array descriptorSets{ *descriptorPool.Impl().GetBindlessSet().descriptorSet,
+                                     resourceLayout.Impl().GetStaticSamplerDescriptorSet() };
     switch (type)
     {
     case QueueTypes::Graphics:
         commandBuffer->bindDescriptorSets(::vk::PipelineBindPoint::eGraphics,
-                                          resourceLayout.GetPipelineLayout(),
+                                          resourceLayout.Impl().GetPipelineLayout(),
                                           0,
                                           descriptorSets.size(),
                                           descriptorSets.data(),
@@ -225,14 +223,14 @@ void RHICommandList::SetDescriptorPool(RHIDescriptorPool& descriptorPool, RHIRes
                                           nullptr);
     case QueueTypes::Compute:
         commandBuffer->bindDescriptorSets(::vk::PipelineBindPoint::eCompute,
-                                          resourceLayout.GetPipelineLayout(),
+                                          resourceLayout.Impl().GetPipelineLayout(),
                                           0,
                                           descriptorSets.size(),
                                           descriptorSets.data(),
                                           0,
                                           nullptr);
         commandBuffer->bindDescriptorSets(::vk::PipelineBindPoint::eRayTracingKHR,
-                                          resourceLayout.GetPipelineLayout(),
+                                          resourceLayout.Impl().GetPipelineLayout(),
                                           0,
                                           descriptorSets.size(),
                                           descriptorSets.data(),
@@ -688,18 +686,20 @@ void RHICommandList::TraceRays(const TraceRaysDesc& rayTracingArgs,
     auto& commandBuffer = Impl().commandBuffer;
     ::vk::StridedDeviceAddressRegionKHR rayGenAddress{}, rayMissAddress{}, hitGroupAddress{}, callableAddress{};
 
-    if (rayTracingPipelineState.rayGenTable)
-        rayGenAddress = rayTracingPipelineState.rayGenTable->GetDeviceRegion(rayTracingArgs.rayGenShaderIndex);
+    if (rayTracingPipelineState.Impl().rayGenTable)
+        rayGenAddress = rayTracingPipelineState.Impl().rayGenTable->GetDeviceRegion(rayTracingArgs.rayGenShaderIndex);
 
-    if (rayTracingPipelineState.rayMissTable)
-        rayMissAddress = rayTracingPipelineState.rayMissTable->GetDeviceRegion(rayTracingArgs.rayMissShaderIndex);
+    if (rayTracingPipelineState.Impl().rayMissTable)
+        rayMissAddress =
+            rayTracingPipelineState.Impl().rayMissTable->GetDeviceRegion(rayTracingArgs.rayMissShaderIndex);
 
-    if (rayTracingPipelineState.groupHitTable)
-        hitGroupAddress = rayTracingPipelineState.groupHitTable->GetDeviceRegion(rayTracingArgs.hitGroupShaderIndex);
+    if (rayTracingPipelineState.Impl().groupHitTable)
+        hitGroupAddress =
+            rayTracingPipelineState.Impl().groupHitTable->GetDeviceRegion(rayTracingArgs.hitGroupShaderIndex);
 
-    if (rayTracingPipelineState.rayCallableTable)
+    if (rayTracingPipelineState.Impl().rayCallableTable)
         callableAddress =
-            rayTracingPipelineState.rayCallableTable->GetDeviceRegion(rayTracingArgs.rayCallableShaderIndex);
+            rayTracingPipelineState.Impl().rayCallableTable->GetDeviceRegion(rayTracingArgs.rayCallableShaderIndex);
 
     commandBuffer->traceRaysKHR(rayGenAddress,
                                 rayMissAddress,
@@ -779,9 +779,9 @@ QueryHandle RHICommandList::BeginTimestampQuery()
 
     QueryHandle handle = queryPool->AllocateQuery(GetQueue());
 
-    commandBuffer->resetQueryPool(queryPool->GetNativeQueryPool(), handle.GetIndex() * 2, 2);
+    commandBuffer->resetQueryPool(queryPool->Impl().GetNativeQueryPool(), handle.GetIndex() * 2, 2);
     commandBuffer->writeTimestamp(::vk::PipelineStageFlagBits::eTopOfPipe,
-                                  queryPool->GetNativeQueryPool(),
+                                  queryPool->Impl().GetNativeQueryPool(),
                                   handle.GetIndex() * 2);
     queries.push_back(handle);
     return handle;
@@ -792,7 +792,7 @@ void RHICommandList::EndTimestampQuery(QueryHandle handle)
     auto& commandBuffer = Impl().commandBuffer;
     VEX_ASSERT(queryPool);
     commandBuffer->writeTimestamp(::vk::PipelineStageFlagBits::eBottomOfPipe,
-                                  queryPool->GetNativeQueryPool(),
+                                  queryPool->Impl().GetNativeQueryPool(),
                                   (handle.GetIndex() * 2) + 1);
 }
 
@@ -800,7 +800,7 @@ void RHICommandList::ResolveTimestampQueries(u32 firstQuery, u32 queryCount)
 {
     auto& commandBuffer = Impl().commandBuffer;
     VEX_ASSERT(queryPool);
-    commandBuffer->copyQueryPoolResults(queryPool->GetNativeQueryPool(),
+    commandBuffer->copyQueryPoolResults(queryPool->Impl().GetNativeQueryPool(),
                                         firstQuery,
                                         queryCount,
                                         queryPool->GetTimestampBuffer().Impl().GetNativeBuffer(),
@@ -921,15 +921,22 @@ void RHICommandList::Copy(RHITexture& src, RHIBuffer& dst, Span<const BufferText
                                      regions.data());
 }
 
-RHIScopedGPUEvent RHICommandList::CreateScopedMarker(const char* label, std::array<float, 3> labelColor)
-{
-    auto& emitGPUScopedEvents = Impl().emitGPUScopedEvents;
-    return { Impl(), emitGPUScopedEvents, label, labelColor };
-}
-
 void RHICommandList::Copy(RHITexture& src, RHITexture& dst)
 {
     Copy(src, dst, { TextureCopyDesc{} });
+}
+
+void RHICommandList::EmitBeginEvent(const char* label, std::array<float, 3> color)
+{
+    Impl().commandBuffer->beginDebugUtilsLabelEXT(::vk::DebugUtilsLabelEXT{
+        .pLabelName = label,
+        .color = std::array<float, 4>{ color[0], color[1], color[2], 1 },
+    });
+}
+
+void RHICommandList::EmitEndEvent()
+{
+    Impl().commandBuffer->endDebugUtilsLabelEXT();
 }
 
 } // namespace vex

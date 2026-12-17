@@ -33,7 +33,6 @@ public:
     }
 
     NonNullPtr<VkGPUContext> ctx;
-    bool emitGPUScopedEvents = false;
     ::vk::UniqueCommandPool commandPool;
     ::vk::UniqueCommandBuffer commandBuffer;
 

@@ -16,7 +16,6 @@ add_library(VexVulkan OBJECT
     VkRHI.cpp
     VkResourceLayout.cpp
     VkSampler.cpp
-    VkScopedGPUEvent.cpp
     VkShaderTable.cpp
     VkSwapChain.cpp
     VkTexture.cpp

@@ -8,9 +8,9 @@
 #include <Vex/Core/Utility/WString.h>
 
 #include <Vex/RHI/RHIDescriptorPool.h>
-#include <Vex/RHI/RHIImpl/RHIDescriptorPool.h>
 
 #include <Vex/RHI/DX12/DX12Allocator.h>
+#include <Vex/RHI/DX12/DX12DescriptorPool.h>
 #include <Vex/RHI/DX12/DX12Formats.h>
 #include <Vex/RHI/DX12/DX12GPUContext.h>
 #include <Vex/RHI/DX12/DX12PhysicalDevice.h>
@@ -449,13 +449,13 @@ BindlessHandle RHITexture::GetOrCreateBindlessView(const TextureViewDesc& view, 
     if (isSRVView)
     {
         auto srvDesc = CreateShaderResourceViewDesc(desc, view, dx12::TextureViewToDXGIFormat(desc, view));
-        auto cpuDescriptorHandle = descriptorPool.GetCPUDescriptor(handle);
+        auto cpuDescriptorHandle = descriptorPool.Impl().GetCPUDescriptor(handle);
         device->CreateShaderResourceView(texture.Get(), &srvDesc, cpuDescriptorHandle);
     }
     else // if (isUAVView)
     {
         auto uavDesc = CreateUnorderedAccessViewDesc(view, dx12::TextureViewToDXGIFormat(desc, view));
-        auto cpuDescriptorHandle = descriptorPool.GetCPUDescriptor(handle);
+        auto cpuDescriptorHandle = descriptorPool.Impl().GetCPUDescriptor(handle);
         device->CreateUnorderedAccessView(texture.Get(), nullptr, &uavDesc, cpuDescriptorHandle);
     }
 
