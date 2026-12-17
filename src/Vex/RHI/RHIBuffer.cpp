@@ -51,10 +51,10 @@ void RHIBuffer::FreeBindlessHandles(RHIDescriptorPool& descriptorPool)
     viewCache.clear();
 }
 
-void RHIBuffer::FreeAllocation(RHIAllocator& allocator)
+void RHIBuffer::FreeAllocation()
 {
 #if VEX_USE_CUSTOM_RESOURCE_ALLOCATOR
-    allocator.FreeResource(allocation);
+    allocator->FreeResource(allocation);
 #endif
 }
 

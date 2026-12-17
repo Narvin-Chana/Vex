@@ -483,12 +483,14 @@ void RHITexture::FreeBindlessHandles(RHIDescriptorPool& descriptorPool)
     viewCache.clear();
 }
 
-void RHITexture::FreeAllocation(RHIAllocator& allocator)
+void RHITexture::FreeAllocation()
 {
-    if (Impl().allocation.has_value())
+#if VEX_USE_CUSTOM_RESOURCE_ALLOCATOR
+    if (allocator)
     {
-        allocator.FreeResource(*Impl().allocation);
+        allocator->FreeResource(allocation);
     }
+#endif
 }
 
 } // namespace vex
