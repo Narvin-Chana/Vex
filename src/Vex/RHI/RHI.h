@@ -2,15 +2,18 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include <Vex/Core/Containers/Span.h>
+#include <Vex/Core/Platform/PlatformWindow.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 
 #include <Vex/RHI/QueueType.h>
 #include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHIObject.h>
+#include <Vex/RHI/RHIPhysicalDevice.h>
 
 namespace vex
 {
@@ -21,10 +24,16 @@ struct GraphicsPSOKey;
 struct ComputePSOKey;
 struct RayTracingPSOKey;
 struct SwapChainDesc;
-struct PlatformWindow;
-struct PlatformWindowHandle;
 struct SyncToken;
 struct AccelerationStructureDesc;
+
+struct CreateRHIDesc
+{
+    PlatformWindowHandle windowHandle;
+    bool enableGPUDebugLayer = false;
+    bool enableGPUBasedValidation = false;
+    std::optional<PhysicalDeviceInfo> specifiedDevice;
+};
 
 class RHI : public RHIObject
 {
@@ -34,9 +43,10 @@ public:
     RHI(RHI&&) = delete;
     RHI& operator=(RHI&&) = delete;
 
+    static std::unique_ptr<RHI> CreateBackend(const CreateRHIDesc& desc);
     static std::vector<std::unique_ptr<RHIPhysicalDevice>> EnumeratePhysicalDevices();
 
-    void Init();
+    void InitDevice();
 
     RHISwapChain CreateSwapChain(SwapChainDesc& desc, const PlatformWindow& platformWindow);
 
@@ -73,8 +83,7 @@ protected:
     RHI() = default;
 };
 
-std::unique_ptr<RHI> CreateRHI(const PlatformWindowHandle& windowHandle,
-                               bool enableGPUDebugLayer,
-                               bool enableGPUBasedValidation);
+std::unique_ptr<RHI> CreateRHI(const CreateRHIDesc& desc);
+std::vector<PhysicalDeviceInfo> GetSupportedDevices();
 
 } // namespace vex
