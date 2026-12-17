@@ -1,8 +1,7 @@
 #include "DX12Sampler.h"
 
 #include <Vex/Core/Logger.h>
-
-#include <Vex/RHI/TextureSampler.h>
+#include <Vex/Core/TextureSampler.h>
 
 #include <Vex/DX12/DX12GraphicsPipeline.h>
 

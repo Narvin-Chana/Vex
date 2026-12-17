@@ -2,10 +2,9 @@
 
 #include <vector>
 
+#include <Vex/Core/DeviceSettings.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
-
-#include <Vex/RHI/DeviceSettings.h>
 
 #include <Vex/Vulkan/VkHeaders.h>
 

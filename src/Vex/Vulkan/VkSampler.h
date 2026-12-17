@@ -1,8 +1,7 @@
 ﻿#pragma once
 
 #include <Vex/Core/Logger.h>
-
-#include <Vex/RHI/TextureSampler.h>
+#include <Vex/Core/TextureSampler.h>
 
 #include <Vex/Vulkan/VkHeaders.h>
 #include <Vex/Vulkan/VkMacros.h>

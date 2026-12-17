@@ -4,11 +4,11 @@
 #include <vector>
 
 #include <Vex/Core/Containers/Span.h>
+#include <Vex/Core/TextureSampler.h>
 #include <Vex/Core/Types.h>
 
 #include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHIObject.h>
-#include <Vex/RHI/TextureSampler.h>
 
 namespace vex
 {

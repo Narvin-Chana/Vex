@@ -1,7 +1,8 @@
 #pragma once
 
+#include <Vex/Core/Texture.h>
+
 #include <Vex/RHI/RHIBarrier.h>
-#include <Vex/RHI/Texture.h>
 
 #include <Vex/Vulkan/VkHeaders.h>
 #include <Vex/Vulkan/VkTexture.h>

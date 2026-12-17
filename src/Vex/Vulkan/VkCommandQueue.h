@@ -1,8 +1,7 @@
 ﻿#pragma once
 
+#include <Vex/Core/QueueType.h>
 #include <Vex/Core/Types.h>
-
-#include <Vex/RHI/QueueType.h>
 
 #include <Vex/Vulkan/VkHeaders.h>
 

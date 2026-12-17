@@ -1,9 +1,9 @@
 #pragma once
 
+#include <Vex/Core/Formats.h>
+#include <Vex/Core/PhysicalDevice.h>
 #include <Vex/Core/Types.h>
 
-#include <Vex/RHI/Formats.h>
-#include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/RHI/RHIObject.h>
 
 namespace vex

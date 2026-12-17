@@ -1,8 +1,8 @@
 ﻿#include "RHITimestampQueryPool.h"
 
+#include <Vex/Core/MappedMemory.h>
 #include <VexMacros.h>
 
-#include <Vex/RHI/MappedMemory.h>
 #include <Vex/RHI/RHI.h>
 #include <Vex/RHI/RHIBarrier.h>
 #include <Vex/RHI/RHIBuffer.h>
@@ -146,7 +146,7 @@ void RHITimestampQueryPool::UpdateSyncTokens(SyncToken token, Span<const QueryHa
 
 void RHITimestampQueryPool::ResolveQueries()
 {
-    const MappedMemory mem{ *timestampBuffer };
+    const MappedMemory mem{ timestampBuffer->GetMappedData() };
     std::span mappedRange = { reinterpret_cast<const u64*>(mem.GetMappedRange().data()), MaxInFlightTimestampCount };
 
     for (auto it = inFlightQueries.begin(); it != inFlightQueries.end(); ++it)

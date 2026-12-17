@@ -1,10 +1,9 @@
 #include "DX12PipelineState.h"
 
+#include <Vex/Core/GraphicsPipeline.h>
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Platform/Windows/HRChecker.h>
-
-#include <Vex/RHI/GraphicsPipeline.h>
-#include <Vex/RHI/ShaderView.h>
+#include <Vex/Core/ShaderView.h>
 
 #include <Vex/DX12/DX12AccelerationStructure.h>
 #include <Vex/DX12/DX12DeferredRelease.h>

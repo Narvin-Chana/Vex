@@ -4,9 +4,9 @@
 
 #include <Vex/Core/Containers/InlineVector.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
+#include <Vex/Core/ViewDesc.h>
 
 #include <Vex/RHI/RHIFwd.h>
-#include <Vex/RHI/ViewDesc.h>
 
 namespace vex
 {

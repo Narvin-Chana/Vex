@@ -2,7 +2,7 @@
 
 #include <utility>
 
-#include <Vex/RHI/Resource.h>
+#include <Vex/Core/Resource.h>
 
 #include <Vex/Vulkan/VkDebug.h>
 #include <Vex/Vulkan/VkErrorHandler.h>

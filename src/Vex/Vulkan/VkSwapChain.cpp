@@ -4,9 +4,8 @@
 #include <utility>
 
 #include <Vex/Core/Platform/PlatformWindow.h>
+#include <Vex/Core/Synchronization.h>
 #include <Vex/Core/Utility/Formattable.h>
-
-#include <Vex/RHI/Synchronization.h>
 
 #include <Vex/Vulkan/VkCommandList.h>
 #include <Vex/Vulkan/VkCommandQueue.h>

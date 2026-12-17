@@ -19,7 +19,7 @@ static std::string GenerateCppHeaderForShaders(const Span<const NonNullPtr<Shade
     auto generatedFolder = std::filesystem::current_path();
 
     std::string generatedHeader{ "#pragma once\n\n#include <array>\n\n#include <Vex/Core/Types.h>\n#include "
-                                 "<Vex/RHI/ShaderView.h>\n#include <Vex/RHI/Texture.h>\n\nnamespace "
+                                 "<Vex/Core/ShaderView.h>\n#include <Vex/Core/Texture.h>\n\nnamespace "
                                  "vex\n{\n" };
 
     static auto OutputShaders = [](std::string& output, const Span<const NonNullPtr<Shader>>& shaders)

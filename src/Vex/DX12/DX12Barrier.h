@@ -1,6 +1,7 @@
 #pragma once
 
-#include <Vex/RHI/QueueType.h>
+#include <Vex/Core/QueueType.h>
+
 #include <Vex/RHI/RHIBarrier.h>
 
 #include <Vex/DX12/DX12Headers.h>

@@ -1,10 +1,10 @@
 #pragma once
 
 #include <Vex/Core/Containers/FreeList.h>
+#include <Vex/Core/Resource.h>
+#include <Vex/Core/TextureSampler.h>
 
 #include <Vex/RHI/RHIObject.h>
-#include <Vex/RHI/Resource.h>
-#include <Vex/RHI/TextureSampler.h>
 
 namespace vex
 {

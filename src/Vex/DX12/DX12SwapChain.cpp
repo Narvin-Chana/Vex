@@ -2,9 +2,8 @@
 
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Platform/Windows/HRChecker.h>
+#include <Vex/Core/Synchronization.h>
 #include <Vex/Core/Utility/Formattable.h>
-
-#include <Vex/RHI/Synchronization.h>
 
 #include <Vex/DX12/DX12CommandList.h>
 #include <Vex/DX12/DX12Formats.h>

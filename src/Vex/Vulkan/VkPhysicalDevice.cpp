@@ -1,8 +1,7 @@
 #include "VkPhysicalDevice.h"
 
 #include <Vex/Core/Logger.h>
-
-#include <Vex/RHI/RHIFwd.h>
+#include <Vex/Core/Types.h>
 
 #include <Vex/Vulkan/VkFormats.h>
 

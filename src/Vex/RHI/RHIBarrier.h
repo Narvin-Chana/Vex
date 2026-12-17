@@ -1,11 +1,11 @@
 #pragma once
 
+#include <Vex/Core/Barrier.h>
+#include <Vex/Core/Texture.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 
-#include <Vex/RHI/Barrier.h>
 #include <Vex/RHI/RHIFwd.h>
-#include <Vex/RHI/Texture.h>
 
 namespace vex
 {
