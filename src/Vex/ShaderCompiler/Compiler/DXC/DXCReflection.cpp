@@ -11,9 +11,7 @@
 
 #include <Vex/ShaderCompiler/Compiler/DXC/DXCCompiler.h>
 
-#include <Vex/RHI/DX12/DX12Formats.h>
-#include <Vex/RHI/DX12/DX12Headers.h>
-#include <Vex/RHI/DX12/HRChecker.h>
+#include <Vex/Core/Platform/Windows/HRChecker.h>
 #endif
 
 #if VEX_VULKAN
@@ -214,10 +212,10 @@ TextureFormat CreateFormatFromMaskAndType(std::bitset<8> mask, D3D_REGISTER_COMP
     return TextureFormat::UNKNOWN;
 }
 
-ShaderReflection GetDxcReflection(const dx12::ComPtr<IDxcResult>& compilationResult)
+ShaderReflection GetDxcReflection(const ComPtr<IDxcResult>& compilationResult)
 {
     ComPtr<IDxcBlob> reflectionBlob{};
-    dx12::chk << compilationResult->GetOutput(DXC_OUT_REFLECTION, IID_PPV_ARGS(&reflectionBlob), nullptr);
+    chk << compilationResult->GetOutput(DXC_OUT_REFLECTION, IID_PPV_ARGS(&reflectionBlob), nullptr);
 
     const DxcBuffer reflectionBuffer{
         .Ptr = reflectionBlob->GetBufferPointer(),
@@ -226,19 +224,19 @@ ShaderReflection GetDxcReflection(const dx12::ComPtr<IDxcResult>& compilationRes
     };
 
     ComPtr<IDxcUtils> utils;
-    dx12::chk << DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(&utils));
+    chk << DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(&utils));
 
     ComPtr<ID3D12ShaderReflection> shaderReflection{};
-    dx12::chk << utils->CreateReflection(&reflectionBuffer, IID_PPV_ARGS(&shaderReflection));
+    chk << utils->CreateReflection(&reflectionBuffer, IID_PPV_ARGS(&shaderReflection));
 
     D3D12_SHADER_DESC shaderDesc{};
-    dx12::chk << shaderReflection->GetDesc(&shaderDesc);
+    chk << shaderReflection->GetDesc(&shaderDesc);
 
     ShaderReflection reflectionData;
     for (u32 i = 0; i < shaderDesc.InputParameters; ++i)
     {
         D3D12_SIGNATURE_PARAMETER_DESC signatureParameterDesc{};
-        dx12::chk << shaderReflection->GetInputParameterDesc(i, &signatureParameterDesc);
+        chk << shaderReflection->GetInputParameterDesc(i, &signatureParameterDesc);
 
         std::bitset<8> typeBits(signatureParameterDesc.Mask);
         if (!ShaderUtil::IsBuiltInSemantic(signatureParameterDesc.SemanticName))

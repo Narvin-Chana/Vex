@@ -7,6 +7,9 @@ add_library(VexCore OBJECT
     Utility/Hash.cpp
     Utility/SHA1.cpp
 )
+if(WIN32)
+    target_sources(VexCore PRIVATE Platform/Windows/HRChecker.cpp)
+endif()
 vex_setup_module(VexCore
     PUBLIC_LIBS magic_enum::magic_enum
 )

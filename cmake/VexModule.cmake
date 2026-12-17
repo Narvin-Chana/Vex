@@ -7,7 +7,8 @@
 #
 # Turns <target> into one of the modules Vex is built from. The target must be an OBJECT library, created with
 # add_library() in the CMakeLists.txt of the module's folder. The folder is named after the target: the files of VexRHI
-# are in src/Vex/RHI, and its headers are included as <Vex/RHI/...>.
+# are in src/Vex/RHI, and its headers are included as <Vex/RHI/...>. A module can be in the folder of another
+# one: the files of VexDX12 are in src/Vex/RHI/DX12.
 #
 # Modules are an internal detail to separate vex into multiple independent projects.
 # Users will only ever link with the Vex::Vex target.
@@ -50,7 +51,7 @@ function(vex_setup_module NAME)
     set(CHECK_STAMP "${CMAKE_CURRENT_BINARY_DIR}/${NAME}Includes.stamp")
     add_custom_command(OUTPUT "${CHECK_STAMP}"
         COMMAND ${CMAKE_COMMAND} -DVEX_SRC_DIR=${PROJECT_SOURCE_DIR}/src -DMODULE=${NAME}
-            -DALLOWED_MODULES=${ALLOWED_MODULES} -DSTAMP=${CHECK_STAMP}
+            -DMODULE_DIR=${CMAKE_CURRENT_SOURCE_DIR} -DALLOWED_MODULES=${ALLOWED_MODULES} -DSTAMP=${CHECK_STAMP}
             -P "${PROJECT_SOURCE_DIR}/cmake/VexCheckIncludes.cmake"
         DEPENDS ${MODULE_FILES} "${PROJECT_SOURCE_DIR}/cmake/VexCheckIncludes.cmake"
         COMMENT "Checking the includes of ${NAME}"
@@ -60,7 +61,7 @@ function(vex_setup_module NAME)
     add_dependencies(${NAME} ${NAME}CheckIncludes)
 
     list(TRANSFORM ARG_INSTALL_EXCLUDE REPLACE "(.+)" "PATTERN;\\1;EXCLUDE")
-    string(REGEX REPLACE "^Vex" "" FOLDER "${NAME}")
+    file(RELATIVE_PATH FOLDER "${PROJECT_SOURCE_DIR}/src/Vex" "${CMAKE_CURRENT_SOURCE_DIR}")
     install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/" DESTINATION "include/Vex/${FOLDER}"
         FILES_MATCHING PATTERN "*.h" PATTERN "*.hpp" ${ARG_INSTALL_EXCLUDE}
     )

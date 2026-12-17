@@ -2,7 +2,7 @@
 
 #include <Vex/Core/Utility/WString.h>
 
-#include <Vex/RHI/DX12/HRChecker.h>
+#include <Vex/Core/Platform/Windows/HRChecker.h>
 
 namespace vex::dx12
 {

@@ -2,7 +2,6 @@
 
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/TextureSampler.h>
-
 #include <Vex/RHI/Vulkan/VkHeaders.h>
 #include <Vex/RHI/Vulkan/VkMacros.h>
 

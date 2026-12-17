@@ -1,7 +1,6 @@
 ﻿#include "VkExtensions.h"
 
 #include <Vex/Core/Logger.h>
-
 #include <Vex/RHI/Vulkan/VkHeaders.h>
 
 namespace vex::vk

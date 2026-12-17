@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include <Vex.h>
+
 #include <Vex/RHI/RHIImpl/RHICommandList.h>
 #include <Vex/RHI/RHIImpl/RHITexture.h>
 
