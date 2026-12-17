@@ -22,7 +22,7 @@ VkShaderTable::VkShaderTable(NonNullPtr<VkGPUContext> ctx,
                                                           entrySize * shaderHandles.size(),
                                                           BufferUsage::ShaderRead | BufferUsage::ShaderTable);
 
-    shaderTableBuffer = RHIBuffer(ctx, allocator, bufferDesc);
+    shaderTableBuffer = std::make_unique<VkBuffer>(ctx, allocator, bufferDesc);
 
     auto mappedData = shaderTableBuffer->GetMappedData();
 
@@ -40,7 +40,7 @@ VkShaderTable::VkShaderTable(NonNullPtr<VkGPUContext> ctx,
 ::vk::StridedDeviceAddressRegionKHR VkShaderTable::GetDeviceRegion(u32 tableIndex) const
 {
     return {
-        .deviceAddress = shaderTableBuffer->GetDeviceAddress() + tableIndex * entrySize,
+        .deviceAddress = shaderTableBuffer->Impl().GetDeviceAddress() + tableIndex * entrySize,
         .stride = entrySize,
         .size = entrySize,
     };

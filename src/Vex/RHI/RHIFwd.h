@@ -7,3 +7,8 @@
 #else
 #error At least one GraphicsAPI must be valid!
 #endif
+
+namespace vex
+{
+class RHIBuffer;
+} // namespace vex

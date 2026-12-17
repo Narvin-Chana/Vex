@@ -15,7 +15,7 @@ namespace vex::dx12
 {
 
 DX12Buffer::DX12Buffer(ComPtr<DX12Device>& device, RHIAllocator& allocator, const BufferDesc& desc)
-    : RHIBufferBase(allocator, desc)
+    : RHIBuffer(allocator, desc)
     , device(device)
 {
     u64 size = desc.byteSize;
@@ -141,10 +141,19 @@ D3D12_INDEX_BUFFER_VIEW DX12Buffer::GetIndexBufferView(const RHIIndexBufferView&
     };
 }
 
-void DX12Buffer::AllocateBindlessHandle(RHIDescriptorPool& descriptorPool,
-                                        BindlessHandle handle,
-                                        const BufferViewDesc& viewDesc)
+} // namespace vex::dx12
+
+namespace vex
 {
+
+void RHIBuffer::AllocateBindlessHandle(RHIDescriptorPool& descriptorPool,
+                                       BindlessHandle handle,
+                                       const BufferViewDesc& viewDesc)
+{
+    auto& self = Impl();
+    auto& device = self.device;
+    auto& buffer = self.buffer;
+
     BufferBindingUsage usage = viewDesc.usage;
     const bool isCBV = usage == BufferBindingUsage::UniformBuffer;
     const bool isSRV = usage == BufferBindingUsage::StructuredBuffer || usage == BufferBindingUsage::ByteAddressBuffer;
@@ -206,7 +215,7 @@ void DX12Buffer::AllocateBindlessHandle(RHIDescriptorPool& descriptorPool,
             .Format = DXGI_FORMAT_UNKNOWN,
             .ViewDimension = D3D12_SRV_DIMENSION_RAYTRACING_ACCELERATION_STRUCTURE,
             .Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING,
-            .RaytracingAccelerationStructure = { .Location = GetGPUVirtualAddress() },
+            .RaytracingAccelerationStructure = { .Location = self.GetGPUVirtualAddress() },
         };
         device->CreateShaderResourceView(nullptr, &srvDesc, cpuHandle);
     }
@@ -242,4 +251,4 @@ void DX12Buffer::AllocateBindlessHandle(RHIDescriptorPool& descriptorPool,
     }
 }
 
-} // namespace vex::dx12
+} // namespace vex

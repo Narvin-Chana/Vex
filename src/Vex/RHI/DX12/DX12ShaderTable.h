@@ -4,8 +4,9 @@
 
 #include <Vex/Core/Containers/Span.h>
 #include <Vex/Core/Utility/MaybeUninitialized.h>
+#include <Vex/RHI/DX12/DX12Headers.h>
 
-#include <Vex/RHI/RHIImpl/RHIBuffer.h>
+#include <Vex/RHI/RHIBuffer.h>
 
 namespace vex::dx12
 {
@@ -20,7 +21,7 @@ struct DX12ShaderTable
     D3D12_GPU_VIRTUAL_ADDRESS_RANGE_AND_STRIDE GetVirtualAddressRangeAndStride(u32 offset) const;
     D3D12_GPU_VIRTUAL_ADDRESS_RANGE GetVirtualAddressRange(u32 offset) const;
 
-    MaybeUninitialized<RHIBuffer> buffer;
+    std::unique_ptr<RHIBuffer> buffer;
     u32 recordStride = 0;
 };
 

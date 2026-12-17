@@ -15,8 +15,7 @@ DX12AccelerationStructure::DX12AccelerationStructure(ComPtr<DX12Device>& device,
 const RHIAccelerationStructureBuildInfo& DX12AccelerationStructure::SetupBLASBuild(RHIAllocator& allocator,
                                                                                    const RHIBLASBuildDesc& desc)
 {
-    VEX_ASSERT(!accelerationStructure.has_value(),
-               "Cannot call setup when the acceleration structure is already setup!");
+    VEX_ASSERT(!accelerationStructure, "Cannot call setup when the acceleration structure is already setup!");
     InitRayTracingGeometryDesc(desc);
 
     D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS buildInputs{
@@ -43,7 +42,7 @@ const RHIAccelerationStructureBuildInfo& DX12AccelerationStructure::SetupBLASBui
         .usage = BufferUsage::AccelerationStructure,
         .memoryLocality = ResourceMemoryLocality::GPUOnly,
     };
-    accelerationStructure = RHIBuffer(device, allocator, asDesc);
+    accelerationStructure = std::make_unique<DX12Buffer>(device, allocator, asDesc);
 
     return prebuildInfo;
 }
@@ -51,8 +50,7 @@ const RHIAccelerationStructureBuildInfo& DX12AccelerationStructure::SetupBLASBui
 const RHIAccelerationStructureBuildInfo& DX12AccelerationStructure::SetupTLASBuild(RHIAllocator& allocator,
                                                                                    const RHITLASBuildDesc& desc)
 {
-    VEX_ASSERT(!accelerationStructure.has_value(),
-               "Cannot call setup when the acceleration structure is already setup!");
+    VEX_ASSERT(!accelerationStructure, "Cannot call setup when the acceleration structure is already setup!");
 
     D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS buildInputs{
         .Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL,
@@ -76,7 +74,7 @@ const RHIAccelerationStructureBuildInfo& DX12AccelerationStructure::SetupTLASBui
         .usage = BufferUsage::AccelerationStructure,
         .memoryLocality = ResourceMemoryLocality::GPUOnly,
     };
-    accelerationStructure = RHIBuffer(device, allocator, asDesc);
+    accelerationStructure = std::make_unique<DX12Buffer>(device, allocator, asDesc);
 
     return prebuildInfo;
 }
@@ -92,7 +90,7 @@ std::vector<std::byte> DX12AccelerationStructure::GetInstanceBufferData(const RH
             .InstanceMask = tlasDesc.instanceMask,
             .InstanceContributionToHitGroupIndex = tlasDesc.instanceContributionToHitGroupIndex,
             .Flags = ASInstanceFlagsToDX12InstanceFlags(tlasDesc.instanceFlags),
-            .AccelerationStructure = desc.perInstanceBLAS[instance]->GetRHIBuffer().GetGPUVirtualAddress(),
+            .AccelerationStructure = desc.perInstanceBLAS[instance]->GetRHIBuffer().Impl().GetGPUVirtualAddress(),
         };
         std::memcpy(instanceDesc.Transform, tlasDesc.transform.data(), tlasDesc.transform.size() * sizeof(float));
 
@@ -124,7 +122,8 @@ void DX12AccelerationStructure::InitRayTracingGeometryDesc(const RHIBLASBuildDes
             geometryDesc.Type = D3D12_RAYTRACING_GEOMETRY_TYPE_TRIANGLES;
 
             const D3D12_VERTEX_BUFFER_VIEW vbView =
-                rhiGeometryDesc.vertexBufferView->buffer->GetVertexBufferView(rhiGeometryDesc.vertexBufferView->view);
+                rhiGeometryDesc.vertexBufferView->buffer->Impl().GetVertexBufferView(
+                    rhiGeometryDesc.vertexBufferView->view);
             geometryDesc.Triangles.VertexBuffer = {
                 .StartAddress = vbView.BufferLocation,
                 .StrideInBytes = vbView.StrideInBytes,
@@ -135,7 +134,8 @@ void DX12AccelerationStructure::InitRayTracingGeometryDesc(const RHIBLASBuildDes
             if (rhiGeometryDesc.indexBufferView.has_value())
             {
                 const D3D12_INDEX_BUFFER_VIEW ibView =
-                    rhiGeometryDesc.indexBufferView->buffer->GetIndexBufferView(*rhiGeometryDesc.indexBufferView);
+                    rhiGeometryDesc.indexBufferView->buffer->Impl().GetIndexBufferView(
+                        *rhiGeometryDesc.indexBufferView);
                 geometryDesc.Triangles.IndexBuffer = ibView.BufferLocation;
                 geometryDesc.Triangles.IndexCount =
                     ibView.SizeInBytes / (std::to_underlying(rhiGeometryDesc.indexBufferView->format) / 8);
@@ -149,7 +149,7 @@ void DX12AccelerationStructure::InitRayTracingGeometryDesc(const RHIBLASBuildDes
             if (rhiGeometryDesc.transformBufferView.has_value())
             {
                 geometryDesc.Triangles.Transform3x4 =
-                    rhiGeometryDesc.transformBufferView->buffer->GetGPUVirtualAddress() +
+                    rhiGeometryDesc.transformBufferView->buffer->Impl().GetGPUVirtualAddress() +
                     rhiGeometryDesc.transformBufferView->view.region.byteOffset;
             }
         }
@@ -162,7 +162,7 @@ void DX12AccelerationStructure::InitRayTracingGeometryDesc(const RHIBLASBuildDes
             VEX_ASSERT(aabbView.view.strideByteSize == sizeof(D3D12_RAYTRACING_AABB),
                        "AABB stride must be 24 bytes (6 floats: MinX, MinY, MinZ, MaxX, MaxY, MaxZ)");
             D3D12_GPU_VIRTUAL_ADDRESS virtualAddress =
-                aabbView.buffer->GetGPUVirtualAddress() + aabbView.view.region.byteOffset;
+                aabbView.buffer->Impl().GetGPUVirtualAddress() + aabbView.view.region.byteOffset;
             VEX_ASSERT(ByteUtil::IsAligned<u64>(virtualAddress, D3D12_RAYTRACING_AABB_BYTE_ALIGNMENT),
                        "Virtual address for aabb buffer must be aligned to D3D12_RAYTRACING_AABB_BYTE_ALIGNMENT.");
             geometryDesc.Type = D3D12_RAYTRACING_GEOMETRY_TYPE_PROCEDURAL_PRIMITIVE_AABBS;

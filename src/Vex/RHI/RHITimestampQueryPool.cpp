@@ -109,7 +109,7 @@ void RHITimestampQueryPoolBase::FetchQueriesTimestamps(RHICommandList& cmdList, 
     }
 
     cmdList.EmitBarriers({ RHIBufferBarrier{
-                             timestampBuffer,
+                             *timestampBuffer,
                              RHIBarrierSync::Copy,
                              RHIBarrierSync::Copy,
                              RHIBarrierAccess::CopySource,
@@ -122,7 +122,7 @@ void RHITimestampQueryPoolBase::FetchQueriesTimestamps(RHICommandList& cmdList, 
         cmdList.ResolveTimestampQueries(range.begin * 2, range.count * 2);
     }
     cmdList.EmitBarriers({ RHIBufferBarrier{
-                             timestampBuffer,
+                             *timestampBuffer,
                              RHIBarrierSync::Copy,
                              RHIBarrierSync::Copy,
                              RHIBarrierAccess::CopyDest,
@@ -142,7 +142,7 @@ void RHITimestampQueryPoolBase::UpdateSyncTokens(SyncToken token, Span<const Que
 
 void RHITimestampQueryPoolBase::ResolveQueries()
 {
-    const MappedMemory mem{ timestampBuffer };
+    const MappedMemory mem{ *timestampBuffer };
     std::span mappedRange = { reinterpret_cast<const u64*>(mem.GetMappedRange().data()), MaxInFlightTimestampCount };
 
     for (auto it = inFlightQueries.begin(); it != inFlightQueries.end(); ++it)
@@ -167,7 +167,7 @@ void RHITimestampQueryPoolBase::ResolveQueries()
 
 RHIBuffer& RHITimestampQueryPoolBase::GetTimestampBuffer()
 {
-    return timestampBuffer;
+    return *timestampBuffer;
 }
 
 } // namespace vex

@@ -1,5 +1,6 @@
 #include "VkResourceLayout.h"
 
+#include <Vex/RHI/Vulkan/VkBuffer.h>
 #include <Vex/RHI/Vulkan/VkDeferredRelease.h>
 #include <Vex/RHI/Vulkan/VkDescriptorPool.h>
 #include <Vex/RHI/Vulkan/VkErrorHandler.h>
@@ -8,7 +9,6 @@
 #include <VexMacros.h>
 
 #include <Vex/RHI/PhysicalDevice.h>
-#include <Vex/RHI/RHIImpl/RHIBuffer.h>
 
 namespace vex::vk
 {

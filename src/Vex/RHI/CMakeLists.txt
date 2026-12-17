@@ -12,6 +12,7 @@ add_library(VexRHI OBJECT
         RHIResourceLayout.cpp
         RHIScopedGPUEvent.cpp
         RHITimestampQueryPool.cpp
+        RHIObject.h
 )
 vex_setup_module(VexRHI
         MODULES VexCore

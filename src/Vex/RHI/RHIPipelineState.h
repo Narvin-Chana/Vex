@@ -1,5 +1,6 @@
 #pragma once
 
+#include <memory>
 #include <utility>
 #include <vector>
 
@@ -9,6 +10,7 @@
 #include <Vex/Core/Utility/MaybeUninitialized.h>
 
 #include <Vex/RHI/PipelineState.h>
+#include <Vex/RHI/RHIBuffer.h>
 #include <Vex/RHI/RHIFwd.h>
 
 namespace vex
@@ -64,7 +66,7 @@ class RHIRayTracingPipelineStateBase
 public:
     using Key = RayTracingPSOKey;
     // One buffer per shader table type: ray generation, miss, hit group and callable.
-    using ShaderTableBuffers = InlineVector<MaybeUninitialized<RHIBuffer>, 4>;
+    using ShaderTableBuffers = InlineVector<std::unique_ptr<RHIBuffer>, 4>;
 
     explicit RHIRayTracingPipelineStateBase(std::string name, Key key)
         : name{ std::move(name) }

@@ -19,7 +19,6 @@
 #include <Vex/RHI/RHIBuffer.h>
 #include <Vex/RHI/RHIImpl/RHI.h>
 #include <Vex/RHI/RHIImpl/RHIAccelerationStructure.h>
-#include <Vex/RHI/RHIImpl/RHIBuffer.h>
 #include <Vex/RHI/RHIImpl/RHICommandList.h>
 #include <Vex/RHI/RHIImpl/RHIResourceLayout.h>
 #include <Vex/RHI/RHIImpl/RHITexture.h>
@@ -303,8 +302,7 @@ Buffer Graphics::CreateBuffer(const BufferDesc& bufferDesc)
 {
     BufferUtil::ValidateBufferDesc(bufferDesc);
 
-    return Buffer{ .handle = bufferRegistry.AllocateElement(
-                       std::make_unique<RHIBuffer>(rhi.CreateBuffer(*allocator, bufferDesc))),
+    return Buffer{ .handle = bufferRegistry.AllocateElement(rhi.CreateBuffer(*allocator, bufferDesc)),
                    .desc = std::move(bufferDesc) };
 }
 
