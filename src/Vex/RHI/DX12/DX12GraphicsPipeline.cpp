@@ -1,6 +1,7 @@
 #include "DX12GraphicsPipeline.h"
 
 #include <Vex/Core/Logger.h>
+
 #include <Vex/RHI/PhysicalDevice.h>
 
 #include <Vex/RHI/DX12/DX12Formats.h>

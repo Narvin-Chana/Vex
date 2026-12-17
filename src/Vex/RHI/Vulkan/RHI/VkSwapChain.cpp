@@ -4,12 +4,13 @@
 #include <utility>
 
 #include <Vex/Core/Platform/PlatformWindow.h>
+#include <Vex/Core/Synchronization.h>
+#include <Vex/Core/Utility/Formattable.h>
+
 #include <Vex/RHI/RHIImpl/RHI.h>
 #include <Vex/RHI/RHIImpl/RHICommandList.h>
 #include <Vex/RHI/RHIImpl/RHIFence.h>
 #include <Vex/RHI/RHIImpl/RHITexture.h>
-#include <Vex/Core/Synchronization.h>
-#include <Vex/Core/Utility/Formattable.h>
 
 #include <Vex/RHI/Vulkan/VkCommandQueue.h>
 #include <Vex/RHI/Vulkan/VkErrorHandler.h>

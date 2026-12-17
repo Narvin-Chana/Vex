@@ -3,10 +3,9 @@
 #include <array>
 #include <optional>
 
-#include <Vex/RHI/RHIImpl/RHIFence.h>
-
 #include <Vex/RHI/RHI.h>
 #include <Vex/RHI/RHIFwd.h>
+#include <Vex/RHI/RHIImpl/RHIFence.h>
 
 namespace vex
 {

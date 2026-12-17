@@ -45,7 +45,8 @@ struct PlatformWindowHandle
                  X11Handle,
                  WaylandHandle
 #endif
-    > handle;
+                 >
+        handle;
 };
 
 struct PlatformWindow

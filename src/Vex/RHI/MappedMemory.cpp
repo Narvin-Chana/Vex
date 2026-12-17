@@ -3,8 +3,9 @@
 #include <ranges>
 #include <utility>
 
-#include <Vex/RHI/RHIImpl/RHIBuffer.h>
 #include <VexMacros.h>
+
+#include <Vex/RHI/RHIImpl/RHIBuffer.h>
 
 namespace vex
 {

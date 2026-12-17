@@ -1,8 +1,7 @@
 ﻿#pragma once
 
-#include <Vex/RHI/RHIImpl/RHIScopedGPUEvent.h>
-
 #include <Vex/RHI/RHIFwd.h>
+#include <Vex/RHI/RHIImpl/RHIScopedGPUEvent.h>
 
 namespace vex
 {

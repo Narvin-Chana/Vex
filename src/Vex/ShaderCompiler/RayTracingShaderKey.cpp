@@ -1,8 +1,8 @@
 #include "RayTracingShaderKey.h"
 
 #include <Vex/Core/Logger.h>
-#include <VexMacros.h>
 #include <Vex/Core/ShaderView.h>
+#include <VexMacros.h>
 
 #define VEX_STRINGIFY(val) #val
 

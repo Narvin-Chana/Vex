@@ -2,12 +2,11 @@
 
 #include <format>
 
-#include <Vex/Core/Utility/Formattable.h>
-
-#include <VexMacros.h>
 #include <Vex/Core/Platform/Platform.h>
 #include <Vex/Core/Types.h>
+#include <Vex/Core/Utility/Formattable.h>
 #include <Vex/Core/Utility/WString.h>
+#include <VexMacros.h>
 
 #include <Vex/RHI/DX12/DX12Headers.h>
 #include <Vex/RHI/DX12/HRChecker.h>
@@ -97,9 +96,9 @@ private:
 
 #if !VEX_SHIPPING
         chk << heap->SetName(PlatformUtil::StringToWString(std::format("DescriptorHeap: {} {} ({})",
-                                                         name,
-                                                         magic_enum::enum_name(Type),
-                                                         magic_enum::enum_name(Flags)))
+                                                                       name,
+                                                                       magic_enum::enum_name(Type),
+                                                                       magic_enum::enum_name(Flags)))
                                  .c_str());
 #endif
         return heap;
