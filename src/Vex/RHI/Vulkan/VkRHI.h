@@ -53,7 +53,7 @@ public:
 
     virtual RHITimestampQueryPool CreateTimestampQueryPool(RHIAllocator& allocator) override;
 
-    virtual RHIAccelerationStructure CreateAS(const AccelerationStructureDesc& desc) override;
+    virtual std::unique_ptr<RHIAccelerationStructure> CreateAS(const AccelerationStructureDesc& desc) override;
 
     ::vk::Instance GetNativeInstance();
     ::vk::Device GetNativeDevice()

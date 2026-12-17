@@ -12,4 +12,5 @@ namespace vex
 {
 class RHIBuffer;
 class RHITexture;
+class RHIAccelerationStructure;
 } // namespace vex

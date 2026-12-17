@@ -3,11 +3,7 @@
 namespace vex
 {
 
-RHIAccelerationStructureBase::~RHIAccelerationStructureBase()
-{
-}
-
-void RHIAccelerationStructureBase::FreeBindlessHandles(RHIDescriptorPool& descriptorPool)
+void RHIAccelerationStructure::FreeBindlessHandles(RHIDescriptorPool& descriptorPool)
 {
     if (accelerationStructure)
     {
@@ -15,7 +11,7 @@ void RHIAccelerationStructureBase::FreeBindlessHandles(RHIDescriptorPool& descri
     }
 }
 
-void RHIAccelerationStructureBase::FreeAllocation()
+void RHIAccelerationStructure::FreeAllocation()
 {
     if (accelerationStructure)
     {

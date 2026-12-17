@@ -8,104 +8,9 @@ namespace vex::dx12
 {
 
 DX12AccelerationStructure::DX12AccelerationStructure(ComPtr<DX12Device>& device, const AccelerationStructureDesc& desc)
-    : RHIAccelerationStructureBase(desc)
+    : RHIAccelerationStructure(desc)
     , device(device)
 {
-}
-
-const RHIAccelerationStructureBuildInfo& DX12AccelerationStructure::SetupBLASBuild(RHIAllocator& allocator,
-                                                                                   const RHIBLASBuildDesc& desc)
-{
-    VEX_ASSERT(!accelerationStructure, "Cannot call setup when the acceleration structure is already setup!");
-    InitRayTracingGeometryDesc(desc);
-
-    D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS buildInputs{
-        .Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL,
-        .Flags = ASBuildFlagsToDX12ASBuildFlags(GetDesc().buildFlags),
-        .NumDescs = static_cast<u32>(geometryDescs.size()),
-        .DescsLayout = D3D12_ELEMENTS_LAYOUT_ARRAY,
-        .pGeometryDescs = geometryDescs.data(),
-        // TODO(https://trello.com/c/YPn5ypzR): handle opacity micromaps
-    };
-    D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO dx12PrebuildInfo{};
-    device->GetRaytracingAccelerationStructurePrebuildInfo(&buildInputs, &dx12PrebuildInfo);
-
-    prebuildInfo = {
-        .asByteSize = dx12PrebuildInfo.ResultDataMaxSizeInBytes,
-        .scratchByteSize = dx12PrebuildInfo.ScratchDataSizeInBytes,
-        .updateScratchByteSize = dx12PrebuildInfo.UpdateScratchDataSizeInBytes,
-    };
-
-    // Create the actual AS buffer.
-    BufferDesc asDesc{
-        .name = GetDesc().name,
-        .byteSize = prebuildInfo.asByteSize,
-        .usage = BufferUsage::AccelerationStructure,
-        .memoryLocality = ResourceMemoryLocality::GPUOnly,
-    };
-    accelerationStructure = std::make_unique<DX12Buffer>(device, allocator, asDesc);
-
-    return prebuildInfo;
-}
-
-const RHIAccelerationStructureBuildInfo& DX12AccelerationStructure::SetupTLASBuild(RHIAllocator& allocator,
-                                                                                   const RHITLASBuildDesc& desc)
-{
-    VEX_ASSERT(!accelerationStructure, "Cannot call setup when the acceleration structure is already setup!");
-
-    D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS buildInputs{
-        .Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL,
-        .Flags = ASBuildFlagsToDX12ASBuildFlags(GetDesc().buildFlags),
-        .NumDescs = static_cast<u32>(desc.instances.size()),
-        .DescsLayout = D3D12_ELEMENTS_LAYOUT_ARRAY,
-    };
-    D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO dx12PrebuildInfo{};
-    device->GetRaytracingAccelerationStructurePrebuildInfo(&buildInputs, &dx12PrebuildInfo);
-
-    prebuildInfo = {
-        .asByteSize = dx12PrebuildInfo.ResultDataMaxSizeInBytes,
-        .scratchByteSize = dx12PrebuildInfo.ScratchDataSizeInBytes,
-        .updateScratchByteSize = dx12PrebuildInfo.UpdateScratchDataSizeInBytes,
-    };
-
-    // Create the actual AS buffer.
-    BufferDesc asDesc{
-        .name = GetDesc().name,
-        .byteSize = prebuildInfo.asByteSize,
-        .usage = BufferUsage::AccelerationStructure,
-        .memoryLocality = ResourceMemoryLocality::GPUOnly,
-    };
-    accelerationStructure = std::make_unique<DX12Buffer>(device, allocator, asDesc);
-
-    return prebuildInfo;
-}
-
-std::vector<std::byte> DX12AccelerationStructure::GetInstanceBufferData(const RHITLASBuildDesc& desc)
-{
-    std::vector<D3D12_RAYTRACING_INSTANCE_DESC> instanceDescs;
-    for (const RHITLASInstanceDesc& tlasDesc : desc.instances)
-    {
-        const TLASInstance& instance = tlasDesc.instance;
-        D3D12_RAYTRACING_INSTANCE_DESC instanceDesc{
-            .InstanceID = instance.instanceID,
-            .InstanceMask = instance.instanceMask,
-            .InstanceContributionToHitGroupIndex = instance.instanceContributionToHitGroupIndex,
-            .Flags = ASInstanceFlagsToDX12InstanceFlags(instance.instanceFlags),
-            .AccelerationStructure = tlasDesc.blas->GetRHIBuffer().Impl().GetGPUVirtualAddress(),
-        };
-        std::memcpy(instanceDesc.Transform, instance.transform.data(), instance.transform.size() * sizeof(float));
-
-        instanceDescs.push_back(instanceDesc);
-    }
-
-    std::span byteSpan{ reinterpret_cast<std::byte*>(instanceDescs.data()),
-                        instanceDescs.size() * sizeof(D3D12_RAYTRACING_INSTANCE_DESC) };
-    return { byteSpan.begin(), byteSpan.end() };
-}
-
-u32 DX12AccelerationStructure::GetInstanceBufferStride()
-{
-    return sizeof(D3D12_RAYTRACING_INSTANCE_DESC);
 }
 
 void DX12AccelerationStructure::InitRayTracingGeometryDesc(const RHIBLASBuildDesc& desc)
@@ -217,3 +122,105 @@ u32 ASInstanceFlagsToDX12InstanceFlags(Flags<ASInstance> flags)
 }
 
 } // namespace vex::dx12
+
+namespace vex
+{
+
+const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupBLASBuild(RHIAllocator& allocator,
+                                                                                  const RHIBLASBuildDesc& desc)
+{
+    auto& self = Impl();
+    VEX_ASSERT(!accelerationStructure, "Cannot call setup when the acceleration structure is already setup!");
+    self.InitRayTracingGeometryDesc(desc);
+
+    D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS buildInputs{
+        .Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL,
+        .Flags = dx12::ASBuildFlagsToDX12ASBuildFlags(GetDesc().buildFlags),
+        .NumDescs = static_cast<u32>(self.geometryDescs.size()),
+        .DescsLayout = D3D12_ELEMENTS_LAYOUT_ARRAY,
+        .pGeometryDescs = self.geometryDescs.data(),
+        // TODO(https://trello.com/c/YPn5ypzR): handle opacity micromaps
+    };
+    D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO dx12PrebuildInfo{};
+    self.device->GetRaytracingAccelerationStructurePrebuildInfo(&buildInputs, &dx12PrebuildInfo);
+
+    prebuildInfo = {
+        .asByteSize = dx12PrebuildInfo.ResultDataMaxSizeInBytes,
+        .scratchByteSize = dx12PrebuildInfo.ScratchDataSizeInBytes,
+        .updateScratchByteSize = dx12PrebuildInfo.UpdateScratchDataSizeInBytes,
+    };
+
+    // Create the actual AS buffer.
+    BufferDesc asDesc{
+        .name = GetDesc().name,
+        .byteSize = prebuildInfo.asByteSize,
+        .usage = BufferUsage::AccelerationStructure,
+        .memoryLocality = ResourceMemoryLocality::GPUOnly,
+    };
+    accelerationStructure = std::make_unique<dx12::DX12Buffer>(self.device, allocator, asDesc);
+
+    return prebuildInfo;
+}
+
+const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupTLASBuild(RHIAllocator& allocator,
+                                                                                  const RHITLASBuildDesc& desc)
+{
+    auto& self = Impl();
+    VEX_ASSERT(!accelerationStructure, "Cannot call setup when the acceleration structure is already setup!");
+
+    D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS buildInputs{
+        .Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL,
+        .Flags = dx12::ASBuildFlagsToDX12ASBuildFlags(GetDesc().buildFlags),
+        .NumDescs = static_cast<u32>(desc.instances.size()),
+        .DescsLayout = D3D12_ELEMENTS_LAYOUT_ARRAY,
+    };
+    D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO dx12PrebuildInfo{};
+    self.device->GetRaytracingAccelerationStructurePrebuildInfo(&buildInputs, &dx12PrebuildInfo);
+
+    prebuildInfo = {
+        .asByteSize = dx12PrebuildInfo.ResultDataMaxSizeInBytes,
+        .scratchByteSize = dx12PrebuildInfo.ScratchDataSizeInBytes,
+        .updateScratchByteSize = dx12PrebuildInfo.UpdateScratchDataSizeInBytes,
+    };
+
+    // Create the actual AS buffer.
+    BufferDesc asDesc{
+        .name = GetDesc().name,
+        .byteSize = prebuildInfo.asByteSize,
+        .usage = BufferUsage::AccelerationStructure,
+        .memoryLocality = ResourceMemoryLocality::GPUOnly,
+    };
+    accelerationStructure = std::make_unique<dx12::DX12Buffer>(self.device, allocator, asDesc);
+
+    return prebuildInfo;
+}
+
+std::vector<std::byte> RHIAccelerationStructure::GetInstanceBufferData(const RHITLASBuildDesc& desc)
+{
+    std::vector<D3D12_RAYTRACING_INSTANCE_DESC> instanceDescs;
+    for (const RHITLASInstanceDesc& tlasDesc : desc.instances)
+    {
+        const TLASInstance& instance = tlasDesc.instance;
+        D3D12_RAYTRACING_INSTANCE_DESC instanceDesc{
+            .InstanceID = instance.instanceID,
+            .InstanceMask = instance.instanceMask,
+            .InstanceContributionToHitGroupIndex = instance.instanceContributionToHitGroupIndex,
+            .Flags = dx12::ASInstanceFlagsToDX12InstanceFlags(instance.instanceFlags),
+            .AccelerationStructure = tlasDesc.blas->GetRHIBuffer().Impl().GetGPUVirtualAddress(),
+        };
+        std::memcpy(instanceDesc.Transform, instance.transform.data(), instance.transform.size() * sizeof(float));
+
+        instanceDescs.push_back(instanceDesc);
+    }
+
+    std::span byteSpan{ reinterpret_cast<std::byte*>(instanceDescs.data()),
+                        instanceDescs.size() * sizeof(D3D12_RAYTRACING_INSTANCE_DESC) };
+    return { byteSpan.begin(), byteSpan.end() };
+}
+
+u32 RHIAccelerationStructure::GetInstanceBufferStride()
+{
+    return sizeof(D3D12_RAYTRACING_INSTANCE_DESC);
+}
+
+} // namespace vex

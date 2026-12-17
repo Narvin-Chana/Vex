@@ -19,9 +19,9 @@
 #include <Vex/RHI/DrawHelpers.h>
 #include <Vex/RHI/GraphicsPipeline.h>
 #include <Vex/RHI/PhysicalDevice.h>
+#include <Vex/RHI/RHIAccelerationStructure.h>
 #include <Vex/RHI/RHIBarrier.h>
 #include <Vex/RHI/RHIBindings.h>
-#include <Vex/RHI/RHIImpl/RHIAccelerationStructure.h>
 #include <Vex/RHI/RHIImpl/RHICommandList.h>
 #include <Vex/RHI/RHIImpl/RHIPipelineState.h>
 #include <Vex/RHI/RHIImpl/RHIResourceLayout.h>

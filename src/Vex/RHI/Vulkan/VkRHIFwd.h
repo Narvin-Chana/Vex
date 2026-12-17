@@ -19,7 +19,6 @@ class VkRHI;
 class VkFence;
 class VkTimestampQueryPool;
 class VkScopedGPUEvent;
-class VkAccelerationStructure;
 class VkPhysicalDevice;
 class VkDeferredRelease;
 
@@ -48,7 +47,6 @@ using RHI = vk::VkRHI;
 using RHIFence = vk::VkFence;
 using RHIScopedGPUEvent = vk::VkScopedGPUEvent;
 using RHITimestampQueryPool = vk::VkTimestampQueryPool;
-using RHIAccelerationStructure = vk::VkAccelerationStructure;
 using RHIPhysicalDevice = vk::VkPhysicalDevice;
 using RHIDeferredRelease = vk::VkDeferredRelease;
 

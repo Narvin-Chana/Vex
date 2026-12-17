@@ -48,7 +48,7 @@ public:
 
     virtual RHITimestampQueryPool CreateTimestampQueryPool(RHIAllocator& allocator) override;
 
-    virtual RHIAccelerationStructure CreateAS(const AccelerationStructureDesc& desc) override;
+    virtual std::unique_ptr<RHIAccelerationStructure> CreateAS(const AccelerationStructureDesc& desc) override;
 
     virtual void WaitForTokenOnCPU(const SyncToken& syncToken) override;
     virtual bool IsTokenComplete(const SyncToken& syncToken) const override;
