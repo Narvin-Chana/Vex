@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <array>
 #include <functional>
+#include <iterator>
+#include <ranges>
 
 #include <Vex/AccelerationStructure.h>
 #include <Vex/DrawHelpers.h>
@@ -87,6 +89,19 @@ static std::vector<BufferTextureCopyDesc> GetBufferTextureCopyDescFromTextureReg
     return copyDescs;
 }
 
+static RHIBarrierAccess GetBufferReadAccess(RHIBarrierSync syncStage)
+{
+    switch (syncStage)
+    {
+    case RHIBarrierSync::Copy:
+        return RHIBarrierAccess::CopySource;
+    case RHIBarrierSync::BuildAccelerationStructure:
+        return RHIBarrierAccess::ShaderRead;
+    default:
+        return RHIBarrierAccess::MemoryRead;
+    }
+}
+
 static RenderTargetState CreateRenderTargetState(const RHIDrawResources& rhiDrawRes)
 {
     RenderTargetState rtState;
@@ -114,10 +129,7 @@ CommandContext::CommandContext(NonNullPtr<Graphics> graphics,
 {
     cmdList->Open();
     cmdList->SetTimestampQueryPool(queryPool);
-    if (cmdList->GetQueue() != QueueType::Copy)
-    {
-        cmdList->SetDescriptorPool(*graphics->descriptorPool, graphics->psCache->resourceLayout.value());
-    }
+    SetDescriptorPool();
 }
 
 CommandContext::~CommandContext()
@@ -254,27 +266,18 @@ void CommandContext::Dispatch(const ShaderView& computeShader,
     FlushBarriers();
 
     // Setup the layout for our pass (must be done before PSO handling).
-    RHIResourceLayout& resourceLayout = *graphics->psCache->resourceLayout;
-    resourceLayout.SetLayoutResources(constants);
-    cmdList->SetLayout(resourceLayout);
+    SetResourceLayout(CommandListBindPoint::Compute);
+    SetConstants(CommandListBindPoint::Compute, constants);
 
-    std::unique_ptr<RHIComputePipelineState> oldPSO;
-    // Register shader and get Pipeline if exists (if not create it).
-    RHIComputePipelineState* pipelineState = graphics->psCache->GetComputePipelineState(computeShader, oldPSO);
-    if (oldPSO)
-    {
-        temporaryResources.emplace_back(std::move(oldPSO));
-    }
+    // Register shader and get Pipeline if exists (if not we create it).
+    RHIComputePipelineState* pipelineState =
+        graphics->psCache->GetComputePipelineState(computeShader, deferredReleases);
     if (!pipelineState)
     {
         return;
     }
 
-    if (!cachedComputePSO || pipelineState != cachedComputePSO)
-    {
-        cmdList->SetPipelineState(*pipelineState);
-        cachedComputePSO = pipelineState;
-    }
+    cmdList->SetPipelineState(*pipelineState);
 
     // Validate dispatch (vs platform/api constraints)
     // graphics->ValidateDispatch(groupCount);
@@ -318,39 +321,29 @@ void CommandContext::TraceRays(const RayTracingShaderCollection& rayTracingShade
     FlushBarriers();
 
     // Setup the layout for our pass (must be done before PSO handling).
-    RHIResourceLayout& resourceLayout = graphics->psCache->resourceLayout.value();
-    resourceLayout.SetLayoutResources(constants);
-    cmdList->SetLayout(resourceLayout);
+    SetResourceLayout(CommandListBindPoint::Compute);
+    SetConstants(CommandListBindPoint::Compute, constants);
 
-    std::unique_ptr<RHIRayTracingPipelineState> oldPSO;
-    std::vector<MaybeUninitialized<RHIBuffer>> oldSBTs;
+    RHIRayTracingPipelineState::ShaderTableBuffers oldSBTs;
 
     RHIRayTracingPipelineState* pipelineState =
         graphics->psCache->GetRayTracingPipelineState(rayTracingShaderCollection,
                                                       *graphics->allocator,
-                                                      oldPSO,
+                                                      deferredReleases,
                                                       oldSBTs);
-    if (oldPSO)
-    {
-        temporaryResources.emplace_back(std::move(oldPSO));
-    }
-    if (!oldSBTs.empty())
-    {
-        for (auto& resource : oldSBTs)
-        {
-            temporaryResources.emplace_back(std::move(resource));
-        }
-    }
+#if __cpp_lib_containers_ranges >= 202202L && __cpp_lib_ranges_as_rvalue >= 202207L
+    temporaryResources.append_range(oldSBTs | std::views::as_rvalue);
+#else
+    temporaryResources.insert(temporaryResources.end(),
+                              std::make_move_iterator(oldSBTs.begin()),
+                              std::make_move_iterator(oldSBTs.end()));
+#endif
     if (!pipelineState)
     {
         return;
     }
 
-    if (!cachedRayTracingPSO || pipelineState != cachedRayTracingPSO)
-    {
-        cmdList->SetPipelineState(*pipelineState);
-        cachedRayTracingPSO = pipelineState;
-    }
+    cmdList->SetPipelineState(*pipelineState);
 
     // Validate ray trace (vs platform/api constraints)
     // graphics->ValidateTraceRays(widthHeightDepth);
@@ -590,20 +583,8 @@ void CommandContext::Copy(const Buffer& source, const Buffer& destination)
 
     BufferUtil::ValidateSimpleBufferCopy(source.desc, destination.desc);
 
-    // Makes sure writes to the source are done.
-    EnqueueGlobalBarrier({
-        .srcSync = RHIBarrierSync::AllCommands,
-        .dstSync = RHIBarrierSync::Copy,
-        .srcAccess = RHIBarrierAccess::MemoryWrite,
-        .dstAccess = RHIBarrierAccess::CopySource,
-    });
-    // Makes sure reads of the destination are done.
-    EnqueueGlobalBarrier({
-        .srcSync = RHIBarrierSync::AllCommands,
-        .dstSync = RHIBarrierSync::Copy,
-        .srcAccess = RHIBarrierAccess::MemoryRead,
-        .dstAccess = RHIBarrierAccess::CopyDest,
-    });
+    // Waits on previous writes to the source, and previous accesses to the dest.
+    SynchronizeBufferAccesses(RHIBarrierSync::Copy, RHIBarrierAccess::CopyDest);
     FlushBarriers();
 
     RHIBuffer& sourceRHI = graphics->GetRHIBuffer(source.handle);
@@ -615,20 +596,8 @@ void CommandContext::Copy(const Buffer& source, const Buffer& destination, const
 {
     BufferUtil::ValidateBufferCopyDesc(source.desc, destination.desc, bufferCopyDesc);
 
-    // Makes sure writes to the source are done.
-    EnqueueGlobalBarrier({
-        .srcSync = RHIBarrierSync::AllCommands,
-        .dstSync = RHIBarrierSync::Copy,
-        .srcAccess = RHIBarrierAccess::MemoryWrite,
-        .dstAccess = RHIBarrierAccess::CopySource,
-    });
-    // Makes sure reads of the destination are done.
-    EnqueueGlobalBarrier({
-        .srcSync = RHIBarrierSync::AllCommands,
-        .dstSync = RHIBarrierSync::Copy,
-        .srcAccess = RHIBarrierAccess::MemoryRead,
-        .dstAccess = RHIBarrierAccess::CopyDest,
-    });
+    // Waits on previous writes to the source, and previous accesses to the dest.
+    SynchronizeBufferAccesses(RHIBarrierSync::Copy, RHIBarrierAccess::CopyDest);
     FlushBarriers();
 
     RHIBuffer& sourceRHI = graphics->GetRHIBuffer(source.handle);
@@ -638,14 +607,9 @@ void CommandContext::Copy(const Buffer& source, const Buffer& destination, const
 
 void CommandContext::Copy(const Buffer& source, const Texture& destination)
 {
-    // Makes sure writes to the source buffer are done.
-    EnqueueGlobalBarrier({
-        .srcSync = RHIBarrierSync::AllCommands,
-        .dstSync = RHIBarrierSync::Copy,
-        .srcAccess = RHIBarrierAccess::MemoryWrite,
-        .dstAccess = RHIBarrierAccess::CopySource,
-    });
-    // Makes sure that reads of the dst texture are finished.
+    // Waits on previous writes to the source.
+    SynchronizeBufferAccesses(RHIBarrierSync::Copy);
+    // Waits on reads of the dst texture.
     EnqueueTextureBarrier(destination,
                           TextureSubresource{},
                           RHIBarrierSync::Copy,
@@ -665,23 +629,18 @@ void CommandContext::Copy(const Buffer& source, const Texture& destination, cons
 
 void CommandContext::Copy(const Buffer& source, const Texture& destination, Span<const BufferTextureCopyDesc> copyDescs)
 {
-    for (auto& copyDesc : copyDescs)
+    for (const BufferTextureCopyDesc& copyDesc : copyDescs)
     {
         TextureCopyUtil::ValidateBufferTextureCopyDesc(source.desc, destination.desc, copyDesc);
     }
 
-    // Makes sure writes to the source buffer are done.
-    EnqueueGlobalBarrier({
-        .srcSync = RHIBarrierSync::AllCommands,
-        .dstSync = RHIBarrierSync::Copy,
-        .srcAccess = RHIBarrierAccess::MemoryWrite,
-        .dstAccess = RHIBarrierAccess::CopySource,
-    });
-    for (const auto& cd : copyDescs)
+    // Waits on previous writes to the source.
+    SynchronizeBufferAccesses(RHIBarrierSync::Copy);
+    for (const BufferTextureCopyDesc& copyDesc : copyDescs)
     {
         // Makes sure that reads of the dest texture subresources are finished.
         EnqueueTextureBarrier(destination,
-                              cd.textureRegion.subresource,
+                              copyDesc.textureRegion.subresource,
                               RHIBarrierSync::Copy,
                               RHIBarrierAccess::CopyDest,
                               RHITextureLayout::CopyDest);
@@ -721,13 +680,8 @@ void CommandContext::Copy(const Texture& source,
                               RHITextureLayout::CopySource);
     }
 
-    // Make sure that reads of the dest buffer are finished.
-    EnqueueGlobalBarrier({
-        .srcSync = RHIBarrierSync::AllCommands,
-        .dstSync = RHIBarrierSync::Copy,
-        .srcAccess = RHIBarrierAccess::MemoryRead,
-        .dstAccess = RHIBarrierAccess::CopyDest,
-    });
+    // Waits on previous accesses to the dest.
+    SynchronizeBufferAccesses(RHIBarrierSync::Copy, RHIBarrierAccess::CopyDest);
     FlushBarriers();
 
     RHITexture& sourceRHI = graphics->GetRHITexture(source.handle);
@@ -778,7 +732,7 @@ BufferReadbackContext CommandContext::EnqueueDataReadback(const Buffer& srcBuffe
         BufferDesc::CreateReadbackBufferDesc(srcBuffer.desc.name + "_readback", region.GetByteSize(srcBuffer.desc));
     Buffer stagingBuffer = graphics->CreateBuffer(readbackBufferDesc);
 
-    if (srcBuffer.desc.byteSize == GBufferWholeSize)
+    if (srcBuffer.desc.byteSize == region.GetByteSize(srcBuffer.desc))
     {
         Copy(srcBuffer, stagingBuffer);
     }
@@ -930,16 +884,8 @@ void CommandContext::BuildBLAS(const AccelerationStructure& accelerationStructur
                 BufferUsage::BuildAccelerationStructure);
 
             MappedMemory mappedMemory = graphics->MapResource(transformBuffer);
-            mappedMemory.WriteData(std::as_bytes(std::span<std::array<float, 3 * 4>>(transformsToUpload)));
+            mappedMemory.WriteData(std::as_bytes(std::span(transformsToUpload)));
         }
-
-        // Ensure that vertex/index buffers have had time to be written-to correctly.
-        EnqueueGlobalBarrier({
-            .srcSync = RHIBarrierSync::AllCommands,
-            .dstSync = RHIBarrierSync::BuildAccelerationStructure,
-            .srcAccess = RHIBarrierAccess::MemoryWrite,
-            .dstAccess = RHIBarrierAccess::ShaderRead,
-        });
 
         u32 transformIndex = 0;
         for (const BLASGeometryDesc& blasGeometry : desc.geometry)
@@ -1013,14 +959,6 @@ void CommandContext::BuildBLAS(const AccelerationStructure& accelerationStructur
             mappedMemory.WriteData(std::as_bytes(std::span(aabbsToUpload)));
         }
 
-        // Ensure that AABB upload is finished.
-        EnqueueGlobalBarrier(RHIGlobalBarrier{
-            .srcSync = RHIBarrierSync::AllCommands,
-            .dstSync = RHIBarrierSync::BuildAccelerationStructure,
-            .srcAccess = RHIBarrierAccess::MemoryWrite,
-            .dstAccess = RHIBarrierAccess::ShaderRead,
-        });
-
         u32 aabbIndex = 0;
         for (const BLASGeometryDesc& blasGeometry : desc.geometry)
         {
@@ -1052,6 +990,7 @@ void CommandContext::BuildBLAS(const AccelerationStructure& accelerationStructur
     };
     Buffer scratchBuffer = CreateTemporaryBuffer(scratchBufferDesc);
 
+    SynchronizeBufferAccesses(RHIBarrierSync::BuildAccelerationStructure, RHIBarrierAccess::AccelerationStructureWrite);
     FlushBarriers();
     cmdList->BuildBLAS(graphics->GetRHIAccelerationStructure(accelerationStructure.handle),
                        graphics->GetRHIBuffer(scratchBuffer.handle));
@@ -1072,13 +1011,6 @@ void CommandContext::BuildTLAS(const AccelerationStructure& accelerationStructur
     {
         perInstanceBLAS.push_back(graphics->GetRHIAccelerationStructure(tlasInstanceDesc.blas.handle));
     }
-
-    EnqueueGlobalBarrier(RHIGlobalBarrier{
-        .srcSync = RHIBarrierSync::BuildAccelerationStructure,
-        .dstSync = RHIBarrierSync::BuildAccelerationStructure,
-        .srcAccess = RHIBarrierAccess::AccelerationStructureWrite,
-        .dstAccess = RHIBarrierAccess::AccelerationStructureRead,
-    });
 
     RHITLASBuildDesc rhiTLASDesc{
         .instances = desc.instances,
@@ -1105,11 +1037,7 @@ void CommandContext::BuildTLAS(const AccelerationStructure& accelerationStructur
         .usage = BufferUsage::Scratch,
     });
 
-    EnqueueGlobalBarrier({ .srcSync = RHIBarrierSync::Copy,
-                           .dstSync = RHIBarrierSync::BuildAccelerationStructure,
-                           .srcAccess = RHIBarrierAccess::CopyDest,
-                           .dstAccess = RHIBarrierAccess::MemoryRead });
-
+    SynchronizeBufferAccesses(RHIBarrierSync::BuildAccelerationStructure, RHIBarrierAccess::AccelerationStructureWrite);
     FlushBarriers();
     cmdList->BuildTLAS(accelStruct,
                        graphics->GetRHIBuffer(scratchBuffer.handle),
@@ -1133,12 +1061,10 @@ void CommandContext::ExecuteInDrawContext(const DrawResourceBinding& drawBinding
     cmdList->EndRendering();
 
     // Reset cached states as the callback could have changed the pipeline.
-    cachedGraphicsPSO = {};
+    cmdList->InvalidatePipelineState();
     cachedInputAssembly = {};
-    if (cmdList->GetQueue() != QueueType::Copy)
-    {
-        cmdList->SetDescriptorPool(*graphics->descriptorPool, graphics->psCache->resourceLayout.value());
-    }
+    cachedLayoutVersions = {};
+    SetDescriptorPool();
 }
 
 QueryHandle CommandContext::BeginTimestampQuery()
@@ -1292,40 +1218,62 @@ void CommandContext::EnqueueGlobalBarrier(const RHIGlobalBarrier& globalBarrier)
     pendingGlobalBarriers.push_back(globalBarrier);
 }
 
+void CommandContext::SynchronizeBufferAccesses(RHIBarrierSync syncStage,
+                                               RHIBarrierAccess writeAccess,
+                                               bool readsAccelerationStructure)
+{
+    const bool isWrite = writeAccess != RHIBarrierAccess::NoAccess;
+
+    // The only situations where we need to enqueue a barrier is if there is a read after a previous write, or writes
+    // after any previous work.
+    if (hasPendingBufferWrites || isWrite)
+    {
+        // Handle reads after a previous write.
+        EnqueueGlobalBarrier({
+            .srcSync = RHIBarrierSync::AllCommands,
+            .dstSync = syncStage,
+            .srcAccess = RHIBarrierAccess::MemoryWrite,
+            .dstAccess = CommandContext_Internal::GetBufferReadAccess(syncStage),
+        });
+        // TLAS builds require specialized care since they are also dependent on previous BLAS builds.
+        if (readsAccelerationStructure || syncStage == RHIBarrierSync::BuildAccelerationStructure ||
+            syncStage == RHIBarrierSync::RayTracing)
+        {
+            EnqueueGlobalBarrier({
+                .srcSync = RHIBarrierSync::AllCommands,
+                .dstSync = syncStage,
+                .srcAccess = RHIBarrierAccess::AccelerationStructureWrite,
+                .dstAccess = RHIBarrierAccess::AccelerationStructureRead,
+            });
+        }
+        // Handle writes after any previous work.
+        if (isWrite)
+        {
+            EnqueueGlobalBarrier({
+                .srcSync = RHIBarrierSync::AllCommands,
+                .dstSync = syncStage,
+                .srcAccess = RHIBarrierAccess::MemoryRead,
+                .dstAccess = writeAccess,
+            });
+        }
+        hasPendingBufferWrites = false;
+    }
+    hasPendingBufferWrites |= isWrite;
+}
+
 void CommandContext::InferResourceBarriers(RHIBarrierSync syncStage, Span<const ResourceBinding> resources)
 {
+    bool writesBuffers = false;
+    bool readsAccelerationStructures = false;
     for (const auto& rb : resources)
     {
         std::visit(
-            Visitor{ [this, syncStage](const BufferBinding& bufferBinding)
+            Visitor{ [&writesBuffers](const BufferBinding& bufferBinding)
                      {
                          using enum BufferBindingUsage;
-                         RHIBarrierAccess dstAccess{};
-                         switch (bufferBinding.usage)
-                         {
-                         case UniformBuffer:
-                             dstAccess = RHIBarrierAccess::UniformRead;
-                             break;
-                         case StructuredBuffer:
-                         case ByteAddressBuffer:
-                             dstAccess = RHIBarrierAccess::ShaderRead;
-                             break;
-                         case RWStructuredBuffer:
-                         case RWByteAddressBuffer:
-                             dstAccess = RHIBarrierAccess::ShaderReadWrite;
-                             break;
-                         default:
-                             VEX_LOG(Fatal, "Invalid usage for buffer binding {}...", bufferBinding.buffer.desc.name);
-                             std::unreachable();
-                         }
-
-                         // In Vex buffers just use global barriers.
-                         EnqueueGlobalBarrier(RHIGlobalBarrier{
-                             .srcSync = RHIBarrierSync::AllCommands,
-                             .dstSync = syncStage,
-                             .srcAccess = RHIBarrierAccess::MemoryWrite,
-                             .dstAccess = dstAccess,
-                         });
+                         // Buffer reads need no tracking, only writes have to be synchronized.
+                         writesBuffers |=
+                             bufferBinding.usage == RWStructuredBuffer || bufferBinding.usage == RWByteAddressBuffer;
                      },
                      [this, syncStage](const TextureBinding& texBinding)
                      {
@@ -1348,18 +1296,14 @@ void CommandContext::InferResourceBarriers(RHIBarrierSync syncStage, Span<const 
 
                          EnqueueTextureBarrier(texBinding.texture, texBinding.subresource, syncStage, access, layout);
                      },
-                     [this, syncStage](const AccelerationStructureBinding& asBinding)
-                     {
-                         // All ASBindings use AccelerationStructureRead.
-                         EnqueueGlobalBarrier(RHIGlobalBarrier{
-                             .srcSync = RHIBarrierSync::AllCommands,
-                             .dstSync = syncStage,
-                             .srcAccess = RHIBarrierAccess::MemoryWrite,
-                             .dstAccess = RHIBarrierAccess::AccelerationStructureRead,
-                         });
-                     } },
+                     [&readsAccelerationStructures]([[maybe_unused]] const AccelerationStructureBinding& asBinding)
+                     { readsAccelerationStructures = true; } },
             rb.binding);
     }
+
+    SynchronizeBufferAccesses(syncStage,
+                              writesBuffers ? RHIBarrierAccess::ShaderReadWrite : RHIBarrierAccess::NoAccess,
+                              readsAccelerationStructures);
 }
 
 Buffer CommandContext::CreateTemporaryStagingBuffer(const std::string& name,
@@ -1398,27 +1342,17 @@ std::optional<RHIDrawResources> CommandContext::PrepareDrawCall(DrawDesc desc,
     RenderTargetState renderTargetState = CommandContext_Internal::CreateRenderTargetState(drawResources);
 
     // Setup the layout for our pass (must be done before PSO handling).
-    RHIResourceLayout& resourceLayout = graphics->psCache->resourceLayout.value();
-    resourceLayout.SetLayoutResources(constants);
-    cmdList->SetLayout(resourceLayout);
+    SetResourceLayout(CommandListBindPoint::Graphics);
+    SetConstants(CommandListBindPoint::Graphics, constants);
 
-    std::unique_ptr<RHIGraphicsPipelineState> oldPSO;
     RHIGraphicsPipelineState* pipelineState =
-        graphics->psCache->GetGraphicsPipelineState(desc, renderTargetState, indexFormat, oldPSO);
-    if (oldPSO)
-    {
-        temporaryResources.emplace_back(std::move(oldPSO));
-    }
+        graphics->psCache->GetGraphicsPipelineState(desc, renderTargetState, indexFormat, deferredReleases);
     if (!pipelineState)
     {
         return std::nullopt;
     }
 
-    if (!cachedGraphicsPSO || cachedGraphicsPSO != pipelineState)
-    {
-        cmdList->SetPipelineState(*pipelineState);
-        cachedGraphicsPSO = pipelineState;
-    }
+    cmdList->SetPipelineState(*pipelineState);
 
     if (!cachedInputAssembly || desc.inputAssembly != cachedInputAssembly)
     {
@@ -1432,11 +1366,6 @@ std::optional<RHIDrawResources> CommandContext::PrepareDrawCall(DrawDesc desc,
     {
         cmdList->SetDepthBounds(desc.dynamicState.minDepthBounds, desc.dynamicState.maxDepthBounds);
     }
-
-    EnqueueGlobalBarrier({ .srcSync = RHIBarrierSync::AllCommands,
-                           .dstSync = RHIBarrierSync::AllGraphics,
-                           .srcAccess = RHIBarrierAccess::MemoryWrite,
-                           .dstAccess = RHIBarrierAccess::VertexInputRead });
 
     return drawResources;
 }
@@ -1457,32 +1386,17 @@ std::optional<RHIDrawResources> CommandContext::PrepareDispatchMeshCall(Dispatch
     RenderTargetState renderTargetState = CommandContext_Internal::CreateRenderTargetState(drawResources);
 
     // Setup the layout for our pass (must be done before PSO handling).
-    RHIResourceLayout& resourceLayout = graphics->psCache->resourceLayout.value();
-    resourceLayout.SetLayoutResources(constants);
-    cmdList->SetLayout(resourceLayout);
+    SetResourceLayout(CommandListBindPoint::Graphics);
+    SetConstants(CommandListBindPoint::Graphics, constants);
 
-    EnqueueGlobalBarrier({ .srcSync = RHIBarrierSync::AllCommands,
-                           .dstSync = RHIBarrierSync::AllGraphics,
-                           .srcAccess = RHIBarrierAccess::MemoryWrite,
-                           .dstAccess = RHIBarrierAccess::VertexInputRead });
-
-    std::unique_ptr<RHIGraphicsPipelineState> oldPSO;
     RHIGraphicsPipelineState* pipelineState =
-        graphics->psCache->GetGraphicsPipelineState(desc, renderTargetState, oldPSO);
-    if (oldPSO)
-    {
-        temporaryResources.emplace_back(std::move(oldPSO));
-    }
+        graphics->psCache->GetGraphicsPipelineState(desc, renderTargetState, deferredReleases);
     if (!pipelineState)
     {
         return std::nullopt;
     }
 
-    if (!cachedGraphicsPSO || cachedGraphicsPSO != pipelineState)
-    {
-        cmdList->SetPipelineState(*pipelineState);
-        cachedGraphicsPSO = pipelineState;
-    }
+    cmdList->SetPipelineState(*pipelineState);
 
     cmdList->SetBlendConstants(desc.dynamicState.blendConstants);
     cmdList->SetStencilReference(desc.dynamicState.frontStencilReference, desc.dynamicState.backStencilReference);
@@ -1549,6 +1463,42 @@ void CommandContext::SetIndexBuffer(const IndexBufferBinding& indexBuffer) const
 {
     RHIIndexBufferView view = ResourceBindingUtils::GetRHIIndexBufferView(*graphics, indexBuffer);
     cmdList->SetIndexBuffer(view);
+}
+
+void CommandContext::SetDescriptorPool() const
+{
+    if (cmdList->GetQueue() == QueueTypes::Copy)
+    {
+        return;
+    }
+    cmdList->SetDescriptorPool(*graphics->descriptorPool, *graphics->psCache->resourceLayout);
+}
+
+void CommandContext::SetResourceLayout(CommandListBindPoint bindPoint)
+{
+    RHIResourceLayout& resourceLayout = *graphics->psCache->resourceLayout;
+    if (std::optional<u32>& boundVersion = cachedLayoutVersions[std::to_underlying(bindPoint)];
+        boundVersion != resourceLayout.version)
+    {
+        cmdList->SetLayout(bindPoint, resourceLayout);
+        boundVersion = resourceLayout.version;
+    }
+}
+
+void CommandContext::SetConstants(CommandListBindPoint bindPoint, const ConstantBinding& constants) const
+{
+    const Span<const byte> data = constants.GetDataChecked();
+    if (data.size_bytes() % sizeof(u32) == 0)
+    {
+        cmdList->SetConstants(bindPoint, data);
+        return;
+    }
+
+    // Graphics APIs set local constants in 4 byte units, so we pad the data with zeros up to the next multiple of 4.
+    const u64 alignedSize = ByteUtil::AlignUp<u64>(data.size_bytes(), sizeof(u32));
+    std::array<byte, GMaxTheoreticalLocalConstantsByteSize> paddedData{};
+    std::memcpy(paddedData.data(), data.data(), data.size_bytes());
+    cmdList->SetConstants(bindPoint, std::span(paddedData.data(), alignedSize));
 }
 
 } // namespace vex
