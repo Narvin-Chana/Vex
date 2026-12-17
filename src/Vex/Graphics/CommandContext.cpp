@@ -1,0 +1,1504 @@
+#include "CommandContext.h"
+
+#include <algorithm>
+#include <array>
+#include <functional>
+#include <iterator>
+#include <ranges>
+
+#include <Vex/Core/AccelerationStructure.h>
+#include <Vex/Core/DrawHelpers.h>
+#include <Vex/Graphics/Generated/MipGeneration.h>
+#include <Vex/Graphics/Graphics.h>
+#include <Vex/Core/GraphicsPipeline.h>
+#include <Vex/Core/Logger.h>
+#include <Vex/RHI/PhysicalDevice.h>
+#include <Vex/RHI/RHIImpl/RHIAccelerationStructure.h>
+#include <Vex/RHI/RHIImpl/RHICommandList.h>
+#include <Vex/RHI/RHIImpl/RHIPipelineState.h>
+#include <Vex/RHI/RHIImpl/RHIResourceLayout.h>
+#include <Vex/Graphics/ResourceBindingUtils.h>
+#include <Vex/Core/Utility/ByteUtils.h>
+#include <Vex/Core/Utility/Visitor.h>
+#include <VexMacros.h>
+
+#include <Vex/RHI/RHIBarrier.h>
+#include <Vex/RHI/RHIBindings.h>
+#include <Vex/RHI/RHIPhysicalDevice.h>
+
+namespace vex
+{
+
+namespace CommandContext_Internal
+{
+
+static std::vector<BufferTextureCopyDesc> GetBufferTextureCopyDescFromTextureRegions(
+    const TextureDesc& desc, const Span<const TextureRegion> regions)
+{
+    // Otherwise we have to translate the TextureRegions to their equivalent BufferTextureCopyDescs.
+    std::vector<BufferTextureCopyDesc> copyDescs;
+    copyDescs.reserve(regions.size());
+
+    const float bytesPerPixel = TextureUtil::GetPixelByteSizeFromFormat(desc.format);
+    u64 stagingBufferOffset = 0;
+
+    for (const TextureRegion& region : regions)
+    {
+        for (u16 mip = region.subresource.startMip;
+             mip < region.subresource.startMip + region.subresource.GetMipCount(desc);
+             ++mip)
+        {
+            for (u32 slice = region.subresource.startSlice;
+                 slice < region.subresource.startSlice + region.subresource.GetSliceCount(desc);
+                 slice++)
+            {
+                const u32 mipWidth = region.extent.GetWidth(desc, mip);
+                const u32 mipHeight = region.extent.GetHeight(desc, mip);
+                const u32 mipDepth = region.extent.GetDepth(desc, mip);
+
+                // Calculate the size of this region in the staging buffer.
+                const u32 alignedRowPitch =
+                    ByteUtil::AlignUp<u32>(mipWidth * bytesPerPixel, TextureUtil::RowPitchAlignment);
+                const u64 regionStagingSize = static_cast<u64>(alignedRowPitch) * mipHeight * mipDepth;
+
+                BufferTextureCopyDesc copyDesc{
+                    .bufferRegion = { .byteOffset = stagingBufferOffset, .byteSize = regionStagingSize, },
+                    .textureRegion = {
+                        .subresource = {
+                            .startMip = mip,
+                            .mipCount = 1,
+                            .startSlice = slice,
+                            .sliceCount = 1,
+                            .aspect = region.subresource.aspect
+                        },
+                        .offset = region.offset,
+                        .extent = region.extent,
+                    },
+                };
+
+                copyDescs.push_back(std::move(copyDesc));
+
+                stagingBufferOffset += ByteUtil::AlignUp<u64>(regionStagingSize, TextureUtil::SliceAlignment);
+            }
+
+            // Move to next aligned position in staging buffer.
+            stagingBufferOffset = ByteUtil::AlignUp<u64>(stagingBufferOffset, TextureUtil::MipAlignment);
+        }
+    }
+
+    return copyDescs;
+}
+
+static RHIBarrierAccess GetBufferReadAccess(RHIBarrierSync syncStage)
+{
+    switch (syncStage)
+    {
+    case RHIBarrierSync::Copy:
+        return RHIBarrierAccess::CopySource;
+    case RHIBarrierSync::BuildAccelerationStructure:
+        return RHIBarrierAccess::ShaderRead;
+    default:
+        return RHIBarrierAccess::MemoryRead;
+    }
+}
+
+static RenderTargetState CreateRenderTargetState(const RHIDrawResources& rhiDrawRes)
+{
+    RenderTargetState rtState;
+
+    for (const auto& [rhiTexture, view] : rhiDrawRes.renderTargets)
+    {
+        rtState.colorFormats.emplace_back(rhiTexture->GetDesc().format, view.isSRGB);
+    }
+
+    if (rhiDrawRes.depthStencil)
+    {
+        rtState.depthStencilFormat = rhiDrawRes.depthStencil->texture->GetDesc().format;
+    }
+
+    return rtState;
+}
+
+} // namespace CommandContext_Internal
+
+CommandContext::CommandContext(NonNullPtr<Graphics> graphics,
+                               NonNullPtr<RHICommandList> cmdList,
+                               NonNullPtr<RHITimestampQueryPool> queryPool)
+    : graphics(graphics)
+    , cmdList(cmdList)
+{
+    cmdList->Open();
+    cmdList->SetTimestampQueryPool(queryPool);
+    SetDescriptorPool();
+}
+
+CommandContext::~CommandContext()
+{
+    VEX_CHECK(!cmdList || !cmdList->IsOpen(),
+              "A command context was destroyed while still being open for commands, remember to submit your command "
+              "context to the GPU using vex::Graphics::Submit()!");
+}
+
+QueueType CommandContext::GetQueue() const
+{
+    return cmdList->GetQueue();
+}
+
+void CommandContext::SetViewport(float x, float y, float width, float height, float minDepth, float maxDepth)
+{
+    cmdList->SetViewport(x, y, width, height, minDepth, maxDepth);
+    hasInitializedViewport = true;
+}
+
+void CommandContext::SetScissor(i32 x, i32 y, u32 width, u32 height)
+{
+    cmdList->SetScissor(x, y, width, height);
+    hasInitializedScissor = true;
+}
+
+void CommandContext::ClearTexture(const Texture& texture,
+                                  const std::optional<TextureClearValue>& textureClearValue,
+                                  const TextureSubresource& subresource,
+                                  Span<const TextureClearRect> clearRects)
+{
+    TextureUtil::ValidateTextureClear(texture.desc, subresource, clearRects);
+
+    RHITexture& rhiTexture = graphics->GetRHITexture(texture.handle);
+
+    const auto [dstSync, dstAccess, dstLayout] = cmdList->GetClearTextureBarrierState(texture.desc, clearRects);
+    EnqueueTextureBarrier(texture, subresource, dstSync, dstAccess, dstLayout);
+    FlushBarriers();
+
+    TextureClearValue clearValue = textureClearValue.value_or(texture.desc.clearValue);
+    cmdList->ClearTexture(rhiTexture,
+                          subresource,
+                          // This is a safe cast, textures can only contain one of the two usages (RT/DS).
+                          static_cast<TextureUsage>(
+                              (texture.desc.usage & (TextureUsage::RenderTarget | TextureUsage::DepthStencil)).data),
+                          std::move(clearValue),
+                          clearRects);
+}
+
+void CommandContext::Draw(const DrawDesc& drawDesc,
+                          const DrawResourceBinding& drawBindings,
+                          ConstantBinding constants,
+                          Span<const ResourceBinding> trackedResources,
+                          u32 vertexCount,
+                          u32 instanceCount,
+                          u32 vertexOffset,
+                          u32 instanceOffset)
+{
+    CheckViewportAndScissor();
+
+    auto drawResources = PrepareDrawCall(drawDesc, drawBindings, constants, trackedResources);
+    FlushBarriers();
+    if (!drawResources.has_value())
+    {
+        return;
+    }
+
+    cmdList->BeginRendering(*drawResources);
+    // TODO(https://trello.com/c/IGxuLci9): Validate draw vertex count (eg: versus the currently used vertex buffer
+    // size)
+    cmdList->Draw(vertexCount, instanceCount, vertexOffset, instanceOffset);
+    cmdList->EndRendering();
+}
+
+void CommandContext::DrawIndexed(const DrawDesc& drawDesc,
+                                 const DrawIndexedResourceBinding& drawBindings,
+                                 ConstantBinding constants,
+                                 Span<const ResourceBinding> trackedResources,
+                                 u32 indexCount,
+                                 u32 instanceCount,
+                                 u32 indexOffset,
+                                 i32 vertexOffset,
+                                 u32 instanceOffset)
+{
+    BindingUtil::ValidateIndexBufferBinding(drawBindings.indexBuffer);
+    CheckViewportAndScissor();
+
+    DrawResourceBinding bindings = { .renderTargets = drawBindings.renderTargets,
+                                     .depthStencil = drawBindings.depthStencil };
+    auto drawResources =
+        PrepareDrawCall(drawDesc, bindings, constants, trackedResources, drawBindings.indexBuffer.format);
+    FlushBarriers();
+    if (!drawResources.has_value())
+    {
+        return;
+    }
+
+    SetIndexBuffer(drawBindings.indexBuffer);
+
+    cmdList->BeginRendering(*drawResources);
+    // TODO(https://trello.com/c/IGxuLci9): Validate draw index count (eg: versus the currently used index buffer size)
+    cmdList->DrawIndexed(indexCount, instanceCount, indexOffset, vertexOffset, instanceOffset);
+    cmdList->EndRendering();
+}
+
+void CommandContext::DrawIndirect()
+{
+    CheckViewportAndScissor();
+
+    FlushBarriers();
+    VEX_NOT_YET_IMPLEMENTED();
+}
+
+void CommandContext::DrawIndexedIndirect()
+{
+    CheckViewportAndScissor();
+
+    FlushBarriers();
+    VEX_NOT_YET_IMPLEMENTED();
+}
+
+void CommandContext::Dispatch(const ShaderView& computeShader,
+                              const ConstantBinding constants,
+                              const Span<const ResourceBinding> trackedResources,
+                              const std::array<u32, 3> groupCount)
+{
+    using namespace CommandContext_Internal;
+
+    InferResourceBarriers(RHIBarrierSync::ComputeShader, trackedResources);
+    FlushBarriers();
+
+    // Setup the layout for our pass (must be done before PSO handling).
+    SetResourceLayout(CommandListBindPoint::Compute);
+    SetConstants(CommandListBindPoint::Compute, constants);
+
+    // Register shader and get Pipeline if exists (if not we create it).
+    RHIComputePipelineState* pipelineState =
+        graphics->psCache->GetComputePipelineState(computeShader, deferredReleases);
+    if (!pipelineState)
+    {
+        return;
+    }
+
+    cmdList->SetPipelineState(*pipelineState);
+
+    // Validate dispatch (vs platform/api constraints)
+    // graphics->ValidateDispatch(groupCount);
+
+    // Perform dispatch
+    cmdList->Dispatch(groupCount);
+}
+
+void CommandContext::DispatchIndirect()
+{
+    VEX_NOT_YET_IMPLEMENTED();
+}
+void CommandContext::DispatchMesh(const DispatchMeshDesc& drawDesc,
+                                  const DrawResourceBinding& drawBindings,
+                                  const std::array<u32, 3>& groupCount,
+                                  ConstantBinding constants,
+                                  Span<const ResourceBinding> trackedResources)
+{
+    CheckViewportAndScissor();
+    auto drawResources = PrepareDispatchMeshCall(drawDesc, drawBindings, constants, trackedResources);
+    FlushBarriers();
+    if (!drawResources.has_value())
+    {
+        return;
+    }
+
+    cmdList->BeginRendering(*drawResources);
+    cmdList->DispatchMesh(groupCount);
+    cmdList->EndRendering();
+}
+
+void CommandContext::TraceRays(const RayTracingShaderCollection& rayTracingShaderCollection,
+                               ConstantBinding constants,
+                               Span<const ResourceBinding> trackedResources,
+                               const TraceRaysDesc& rayTracingArgs)
+{
+    VEX_CHECK(GPhysicalDevice->IsFeatureSupported(Feature::RayTracing),
+              "Your GPU does not support ray tracing, unable to dispatch rays!");
+
+    InferResourceBarriers(RHIBarrierSync::RayTracing, trackedResources);
+    FlushBarriers();
+
+    // Setup the layout for our pass (must be done before PSO handling).
+    SetResourceLayout(CommandListBindPoint::Compute);
+    SetConstants(CommandListBindPoint::Compute, constants);
+
+    RHIRayTracingPipelineState::ShaderTableBuffers oldSBTs;
+
+    RHIRayTracingPipelineState* pipelineState =
+        graphics->psCache->GetRayTracingPipelineState(rayTracingShaderCollection,
+                                                      *graphics->allocator,
+                                                      deferredReleases,
+                                                      oldSBTs);
+#if __cpp_lib_containers_ranges >= 202202L && __cpp_lib_ranges_as_rvalue >= 202207L
+    temporaryResources.append_range(oldSBTs | std::views::as_rvalue);
+#else
+    temporaryResources.insert(temporaryResources.end(),
+                              std::make_move_iterator(oldSBTs.begin()),
+                              std::make_move_iterator(oldSBTs.end()));
+#endif
+    if (!pipelineState)
+    {
+        return;
+    }
+
+    cmdList->SetPipelineState(*pipelineState);
+
+    // Validate ray trace (vs platform/api constraints)
+    // graphics->ValidateTraceRays(widthHeightDepth);
+
+    cmdList->TraceRays(rayTracingArgs, *pipelineState);
+}
+
+void CommandContext::GenerateMips(const TextureBinding& textureBinding)
+{
+    const Texture& texture = textureBinding.texture;
+
+    VEX_CHECK(textureBinding.subresource.startSlice == 0 &&
+                  textureBinding.subresource.GetSliceCount(texture.desc) == texture.desc.GetSliceCount(),
+              "Mip Generation must take into account all slices.");
+    VEX_CHECK(texture.desc.mips > 1,
+              "The texture must have more than atleast 1 mip in order to have the other mips generated.");
+    VEX_CHECK(textureBinding.subresource.GetMipCount(texture.desc) >= 1, "You must generate at least one mip.");
+    VEX_CHECK(textureBinding.subresource.startMip < texture.desc.mips,
+              "The startMip index must be smaller than the last mip in order to have the other mips generated.");
+
+    u16 sourceMip = textureBinding.subresource.startMip;
+    u16 lastDestMip = sourceMip + textureBinding.subresource.GetMipCount(texture.desc) - 1;
+
+    const bool apiFormatSupportsLinearFiltering =
+        GPhysicalDevice->FormatSupportsLinearFiltering(texture.desc.format, textureBinding.isSRGB);
+    const bool textureFormatSupportsMipGeneration = FormatUtil::SupportsMipGeneration(texture.desc.format);
+    VEX_CHECK(textureFormatSupportsMipGeneration && apiFormatSupportsLinearFiltering,
+              "The texture's format must be a valid format for mip generation. Only uncompressed floating point / "
+              "normalized color formats are supported.");
+
+    VEX_CHECK(cmdList->GetQueue() != QueueType::Copy,
+              "Mip Generation requires a Compute or Graphics command list type.");
+
+    // Built-in mip generation is leveraged if supported (and if we're using a graphics command queue).
+    // If we want to perform SRGB mip generation, we must do it manually.
+    if (GPhysicalDevice->HasCapability(Capability::MipGeneration) && cmdList->GetQueue() == QueueType::Graphics &&
+        !textureBinding.isSRGB)
+    {
+        EnqueueTextureBarrier(texture,
+                              { .startMip = sourceMip, .mipCount = 1 },
+                              RHIBarrierSync::Blit,
+                              RHIBarrierAccess::CopySource,
+                              RHITextureLayout::CopySource);
+        EnqueueTextureBarrier(texture,
+                              { .startMip = static_cast<u16>(sourceMip + 1), .mipCount = GTextureAllMips },
+                              RHIBarrierSync::Blit,
+                              RHIBarrierAccess::CopyDest,
+                              RHITextureLayout::CopyDest);
+        FlushBarriers();
+        cmdList->GenerateMips(graphics->GetRHITexture(texture.handle), textureBinding.subresource);
+        return;
+    }
+
+    // We have to perform manual mip generation if not supported by the graphics API.
+
+    const TextureViewType mipGenViewType =
+        TextureUtil::ResolveViewType(texture.desc,
+                                     TextureSubresource{ .startMip = 0, .mipCount = 1 }.Resolve(texture.desc),
+                                     TextureUsage::ShaderRead);
+    const ShaderView shaderKey =
+#if VEX_DX12
+        dxil::GetMipGenerationShader(mipGenViewType);
+#elif VEX_VULKAN
+        spirv::GetMipGenerationShader(mipGenViewType);
+#endif
+
+    static auto ComputeNPOTFlag = [](u32 srcWidth, u32 srcHeight, u32 srcDepth, bool is3D) -> u32
+    {
+        if (!is3D)
+        {
+            // 2D logic
+            bool xRatio = (srcWidth / std::max(1u, srcWidth >> 1)) > 2;
+            bool yRatio = (srcHeight / std::max(1u, srcHeight >> 1)) > 2;
+            return (xRatio ? 1 : 0) | (yRatio ? 2 : 0);
+        }
+
+        // 3D logic
+        bool xRatio = (srcWidth / std::max(1u, srcWidth >> 1)) > 2;
+        bool yRatio = (srcHeight / std::max(1u, srcHeight >> 1)) > 2;
+        bool zRatio = (srcDepth / std::max(1u, srcDepth >> 1)) > 2;
+        return (xRatio ? 1 : 0) | (yRatio ? 2 : 0) | (zRatio ? 4 : 0);
+    };
+
+    const BindlessHandle linearSamplerHandle =
+        graphics->GetBindlessSampler(BindlessTextureSampler::CreateSampler(FilterMode::Linear, AddressMode::Clamp));
+
+    struct Uniforms
+    {
+        BindlessHandle linearSamplerHandle;
+        std::array<float, 3> texelSize;
+        BindlessHandle sourceMipHandle;
+        u32 sourceMipLevel;
+        u32 numMips;
+        BindlessHandle destinationMip0;
+        BindlessHandle destinationMip1;
+        u32 npotFlag;
+        u32 convertToSRGB;
+        u32 numChannels;
+    };
+
+    EnqueueTextureBarrier(texture,
+                          { .startMip = sourceMip, .mipCount = 1 },
+                          RHIBarrierSync::ComputeShader,
+                          RHIBarrierAccess::ShaderRead,
+                          RHITextureLayout::ShaderRead);
+
+    EnqueueTextureBarrier(texture,
+                          { .startMip = static_cast<u16>(sourceMip + 1), .mipCount = GTextureAllMips },
+                          RHIBarrierSync::ComputeShader,
+                          RHIBarrierAccess::ShaderReadWrite,
+                          RHITextureLayout::ShaderReadWrite);
+
+    auto [width, height, depth] = TextureUtil::GetMipSize(texture.desc, sourceMip);
+    bool isLastIteration = false;
+
+    for (u16 mip = sourceMip + 1; mip <= lastDestMip;)
+    {
+        if (mip >= lastDestMip)
+        {
+            isLastIteration = true;
+        }
+        std::array<ResourceBinding, 3> bindings{
+            TextureBinding{
+                .texture = texture,
+                .usage = TextureBindingUsage::ShaderRead,
+                .isSRGB = textureBinding.isSRGB,
+                .subresource = { .startMip = static_cast<u16>(mip - 1u), .mipCount = 1 },
+            },
+            TextureBinding{
+                .texture = texture,
+                .usage = TextureBindingUsage::ShaderReadWrite,
+                // Cannot have SRGB ShaderReadWrite, we manually perform color space conversion in the shader.
+                .isSRGB = false,
+                .subresource = { .startMip = mip, .mipCount = 1 },
+            },
+            TextureBinding{
+                .texture = texture,
+                .usage = TextureBindingUsage::ShaderReadWrite,
+                .isSRGB = false,
+                .subresource = { .startMip = static_cast<u16>(mip + 1u), .mipCount = 1 },
+            }
+        };
+        const u32 bindingCount = isLastIteration ? 2 : 3;
+        InlineVector<BindlessHandle, 3> handles;
+        handles.resize(bindingCount);
+        const std::span<const ResourceBinding> activeBindings = std::span(bindings).first(bindingCount);
+        graphics->GetBindlessHandles(activeBindings, handles);
+
+        Uniforms uniforms{
+            .linearSamplerHandle = linearSamplerHandle,
+            .texelSize = {
+                2.0f / width,
+                2.0f / height,
+                2.0f / depth,
+            },
+            .sourceMipHandle = handles[0],
+            .sourceMipLevel = mip - 1u,
+            .numMips = 1u + !isLastIteration,
+            .destinationMip0 = handles[1],
+            .destinationMip1 = !isLastIteration ? handles[2] : BindlessHandle{},
+            .npotFlag = ComputeNPOTFlag(width, height, depth, texture.desc.type == TextureType::Texture3D),
+            .convertToSRGB = textureBinding.isSRGB,
+            .numChannels = FormatUtil::GetNumChannels(texture.desc.format),
+        };
+
+        // For 2D: z = 1
+        // For 2DArray: z = number of slices
+        // For Cube: z = 6 * faces
+        // For CubeArray: z = 6 * faces * numCubes
+        // For 3D: z = depth
+        u32 dispatchZ = texture.desc.type == TextureType::Texture3D ? depth : texture.desc.GetSliceCount();
+        std::array dispatchGroupCount{ (width + 7u) / 8u, (height + 7u) / 8u, dispatchZ };
+        Dispatch(shaderKey, ConstantBinding(uniforms), activeBindings, dispatchGroupCount);
+
+        width = std::max(1u, width >> (1 + !isLastIteration));
+        height = std::max(1u, height >> (1 + !isLastIteration));
+        depth = std::max(1u, depth >> (1 + !isLastIteration));
+
+        mip += 1 + !isLastIteration;
+    }
+}
+
+void CommandContext::Copy(const Texture& source, const Texture& destination)
+{
+    VEX_CHECK(source.handle != destination.handle, "Cannot copy a texture entirely to itself!");
+
+    TextureUtil::ValidateCompatibleTextureDescs(source.desc, destination.desc);
+
+    EnqueueTextureBarrier(source,
+                          TextureSubresource{},
+                          RHIBarrierSync::Copy,
+                          RHIBarrierAccess::CopySource,
+                          RHITextureLayout::CopySource);
+    EnqueueTextureBarrier(destination,
+                          TextureSubresource{},
+                          RHIBarrierSync::Copy,
+                          RHIBarrierAccess::CopyDest,
+                          RHITextureLayout::CopyDest);
+    FlushBarriers();
+
+    RHITexture& sourceRHI = graphics->GetRHITexture(source.handle);
+    RHITexture& destinationRHI = graphics->GetRHITexture(destination.handle);
+    cmdList->Copy(sourceRHI, destinationRHI);
+}
+
+void CommandContext::Copy(const Texture& source, const Texture& destination, const TextureCopyDesc& regionMapping)
+{
+    Copy(source, destination, { &regionMapping, 1 });
+}
+
+void CommandContext::Copy(const Texture& source, const Texture& destination, Span<const TextureCopyDesc> regionMappings)
+{
+    for (auto& mapping : regionMappings)
+    {
+        TextureUtil::ValidateCopyDesc(source.desc, destination.desc, mapping);
+        EnqueueTextureBarrier(source,
+                              mapping.srcRegion.subresource,
+                              RHIBarrierSync::Copy,
+                              RHIBarrierAccess::CopySource,
+                              RHITextureLayout::CopySource);
+        EnqueueTextureBarrier(destination,
+                              mapping.dstRegion.subresource,
+                              RHIBarrierSync::Copy,
+                              RHIBarrierAccess::CopyDest,
+                              RHITextureLayout::CopyDest);
+    }
+    FlushBarriers();
+
+    RHITexture& sourceRHI = graphics->GetRHITexture(source.handle);
+    RHITexture& destinationRHI = graphics->GetRHITexture(destination.handle);
+    cmdList->Copy(sourceRHI, destinationRHI, regionMappings);
+}
+
+void CommandContext::Copy(const Buffer& source, const Buffer& destination)
+{
+    VEX_CHECK(source.handle != destination.handle, "Cannot copy a buffer entirely to itself!");
+
+    BufferUtil::ValidateSimpleBufferCopy(source.desc, destination.desc);
+
+    // Waits on previous writes to the source, and previous accesses to the dest.
+    SynchronizeBufferAccesses(RHIBarrierSync::Copy, RHIBarrierAccess::CopyDest);
+    FlushBarriers();
+
+    RHIBuffer& sourceRHI = graphics->GetRHIBuffer(source.handle);
+    RHIBuffer& destinationRHI = graphics->GetRHIBuffer(destination.handle);
+    cmdList->Copy(sourceRHI, destinationRHI);
+}
+
+void CommandContext::Copy(const Buffer& source, const Buffer& destination, const BufferCopyDesc& bufferCopyDesc)
+{
+    BufferUtil::ValidateBufferCopyDesc(source.desc, destination.desc, bufferCopyDesc);
+
+    // Waits on previous writes to the source, and previous accesses to the dest.
+    SynchronizeBufferAccesses(RHIBarrierSync::Copy, RHIBarrierAccess::CopyDest);
+    FlushBarriers();
+
+    RHIBuffer& sourceRHI = graphics->GetRHIBuffer(source.handle);
+    RHIBuffer& destinationRHI = graphics->GetRHIBuffer(destination.handle);
+    cmdList->Copy(sourceRHI, destinationRHI, bufferCopyDesc);
+}
+
+void CommandContext::Copy(const Buffer& source, const Texture& destination)
+{
+    // Waits on previous writes to the source.
+    SynchronizeBufferAccesses(RHIBarrierSync::Copy);
+    // Waits on reads of the dst texture.
+    EnqueueTextureBarrier(destination,
+                          TextureSubresource{},
+                          RHIBarrierSync::Copy,
+                          RHIBarrierAccess::CopyDest,
+                          RHITextureLayout::CopyDest);
+    FlushBarriers();
+
+    RHIBuffer& sourceRHI = graphics->GetRHIBuffer(source.handle);
+    RHITexture& destinationRHI = graphics->GetRHITexture(destination.handle);
+    cmdList->Copy(sourceRHI, destinationRHI);
+}
+
+void CommandContext::Copy(const Buffer& source, const Texture& destination, const BufferTextureCopyDesc& copyDesc)
+{
+    Copy(source, destination, { &copyDesc, 1 });
+}
+
+void CommandContext::Copy(const Buffer& source, const Texture& destination, Span<const BufferTextureCopyDesc> copyDescs)
+{
+    for (const BufferTextureCopyDesc& copyDesc : copyDescs)
+    {
+        TextureCopyUtil::ValidateBufferTextureCopyDesc(source.desc, destination.desc, copyDesc);
+    }
+
+    // Waits on previous writes to the source.
+    SynchronizeBufferAccesses(RHIBarrierSync::Copy);
+    for (const BufferTextureCopyDesc& copyDesc : copyDescs)
+    {
+        // Makes sure that reads of the dest texture subresources are finished.
+        EnqueueTextureBarrier(destination,
+                              copyDesc.textureRegion.subresource,
+                              RHIBarrierSync::Copy,
+                              RHIBarrierAccess::CopyDest,
+                              RHITextureLayout::CopyDest);
+    }
+    FlushBarriers();
+
+    RHIBuffer& sourceRHI = graphics->GetRHIBuffer(source.handle);
+    RHITexture& destinationRHI = graphics->GetRHITexture(destination.handle);
+    cmdList->Copy(sourceRHI, destinationRHI, copyDescs);
+}
+
+void CommandContext::Copy(const Texture& source, const Buffer& destination)
+{
+    Copy(source, destination, BufferTextureCopyDesc::AllMips(source.desc));
+}
+
+void CommandContext::Copy(const Texture& source,
+                          const Buffer& destination,
+                          Span<const BufferTextureCopyDesc> bufferToTextureCopyDescriptions)
+{
+    Flags<TextureAspect> aspects;
+    for (const auto& copyDesc : bufferToTextureCopyDescriptions)
+    {
+        TextureCopyUtil::ValidateBufferTextureCopyDesc(destination.desc, source.desc, copyDesc);
+        aspects |= copyDesc.textureRegion.subresource.GetAspect(source.desc);
+    }
+
+    for (const auto& copyDesc : bufferToTextureCopyDescriptions)
+    {
+        // Make sure that writes to the source texture regions are finished.
+        TextureSubresource regionSubresource = copyDesc.textureRegion.subresource;
+        regionSubresource.aspect = aspects;
+        EnqueueTextureBarrier(source,
+                              regionSubresource,
+                              RHIBarrierSync::Copy,
+                              RHIBarrierAccess::CopySource,
+                              RHITextureLayout::CopySource);
+    }
+
+    // Waits on previous accesses to the dest.
+    SynchronizeBufferAccesses(RHIBarrierSync::Copy, RHIBarrierAccess::CopyDest);
+    FlushBarriers();
+
+    RHITexture& sourceRHI = graphics->GetRHITexture(source.handle);
+    RHIBuffer& destinationRHI = graphics->GetRHIBuffer(destination.handle);
+    cmdList->Copy(sourceRHI, destinationRHI, bufferToTextureCopyDescriptions);
+}
+
+void CommandContext::EnqueueDataUpload(const Buffer& buffer, Span<const byte> data, const BufferRegion& region)
+{
+    if (region == BufferRegion::FullBuffer())
+    {
+        // Error out if data does not have the same byte size as the buffer.
+        // We prefer an explicit subresource for partial uploads to better diagnose mistakes.
+        VEX_CHECK(data.size_bytes() == buffer.desc.byteSize,
+                  "Passing in no subresource indicates that a total upload is desired. This is not possible since the "
+                  "data passed in has a different size to the actual buffer's byteSize.");
+    }
+
+    if (buffer.desc.memoryLocality == ResourceMemoryLocality::CPUWrite)
+    {
+        RHIBuffer& rhiDestBuffer = graphics->GetRHIBuffer(buffer.handle);
+        MappedMemory(rhiDestBuffer).WriteData(data, region.byteOffset);
+        return;
+    }
+
+    BufferUtil::ValidateBufferRegion(buffer.desc, region);
+
+    Buffer stagingBuffer = CreateTemporaryStagingBuffer(buffer.desc.name, region.GetByteSize(buffer.desc));
+
+    RHIBuffer& rhiStagingBuffer = graphics->GetRHIBuffer(stagingBuffer.handle);
+    MappedMemory(rhiStagingBuffer).WriteData({ data.begin(), data.begin() + region.GetByteSize(buffer.desc) });
+
+    Copy(stagingBuffer,
+         buffer,
+         BufferCopyDesc{
+             .srcOffset = 0,
+             .dstOffset = region.byteOffset,
+             .byteSize = region.GetByteSize(buffer.desc),
+         });
+}
+
+BufferReadbackContext CommandContext::EnqueueDataReadback(const Buffer& srcBuffer, const BufferRegion& region)
+{
+    BufferUtil::ValidateBufferRegion(srcBuffer.desc, region);
+
+    // Create packed readback buffer.
+    const BufferDesc readbackBufferDesc =
+        BufferDesc::CreateReadbackBufferDesc(srcBuffer.desc.name + "_readback", region.GetByteSize(srcBuffer.desc));
+    Buffer stagingBuffer = graphics->CreateBuffer(readbackBufferDesc);
+
+    if (srcBuffer.desc.byteSize == region.GetByteSize(srcBuffer.desc))
+    {
+        Copy(srcBuffer, stagingBuffer);
+    }
+    else
+    {
+        Copy(srcBuffer, stagingBuffer, BufferCopyDesc{ region.byteOffset, 0, region.GetByteSize(srcBuffer.desc) });
+    }
+
+    return { stagingBuffer,
+             *graphics,
+             readbackSubmissionTokens.emplace_back(std::make_shared<SyncToken>(GInvalidSyncToken)) };
+}
+
+void CommandContext::EnqueueDataUpload(const Texture& texture,
+                                       Span<const byte> packedData,
+                                       Span<const TextureRegion> textureRegions)
+{
+    for (const auto& region : textureRegions)
+    {
+        TextureUtil::ValidateRegion(texture.desc, region);
+    }
+
+    // Validate that the upload regions match the raw data passed in.
+    u64 packedDataByteSize = TextureUtil::ComputePackedTextureDataByteSize(texture.desc, textureRegions);
+    VEX_CHECK(packedData.size_bytes() == packedDataByteSize,
+              "Cannot enqueue a data upload: The passed in packed data's size ({}) must be equal to the total texture "
+              "size computed from your specified upload regions ({}). Make sure you are correctly uploading the data "
+              "you are specifying in your texture regions and that your data is tightly packed (no alignment "
+              "per-mip/per-slice/...).",
+              packedData.size_bytes(),
+              packedDataByteSize);
+
+    // Create aligned staging buffer.
+    u64 stagingBufferByteSize = TextureUtil::ComputeAlignedUploadBufferByteSize(texture.desc, textureRegions);
+    Buffer stagingBuffer = CreateTemporaryStagingBuffer(texture.desc.name, stagingBufferByteSize);
+    RHIBuffer& rhiStagingBuffer = graphics->GetRHIBuffer(stagingBuffer.handle);
+
+    // The staging buffer has to respect the alignment that which Vex uses for uploads.
+    // We suppose however that user data is tightly packed.
+    Span<byte> stagingBufferData = rhiStagingBuffer.GetMappedData();
+    TextureCopyUtil::WriteTextureDataAligned(texture.desc, textureRegions, packedData, stagingBufferData);
+
+    if (textureRegions.empty())
+    {
+        Copy(stagingBuffer, texture);
+    }
+    else
+    {
+        std::vector<BufferTextureCopyDesc> bufferToTexDescs =
+            CommandContext_Internal::GetBufferTextureCopyDescFromTextureRegions(texture.desc, textureRegions);
+        Copy(stagingBuffer, texture, bufferToTexDescs);
+    }
+}
+
+void CommandContext::EnqueueDataUpload(const Texture& texture,
+                                       Span<const byte> packedData,
+                                       const TextureRegion& textureRegion)
+{
+    EnqueueDataUpload(texture, packedData, { &textureRegion, 1 });
+}
+
+TextureReadbackContext CommandContext::EnqueueDataReadback(const Texture& srcTexture,
+                                                           Span<const TextureRegion> textureRegions)
+{
+    for (const auto& region : textureRegions)
+    {
+        TextureUtil::ValidateRegion(srcTexture.desc, region);
+    }
+
+    // Create packed readback buffer.
+    u64 stagingBufferByteSize = TextureUtil::ComputeAlignedUploadBufferByteSize(srcTexture.desc, textureRegions);
+    const BufferDesc readbackBufferDesc =
+        BufferDesc::CreateReadbackBufferDesc(srcTexture.desc.name + "_readback", stagingBufferByteSize);
+    Buffer stagingBuffer = graphics->CreateBuffer(readbackBufferDesc);
+
+    if (textureRegions.empty())
+    {
+        Copy(srcTexture, stagingBuffer);
+    }
+    else
+    {
+        Copy(srcTexture,
+             stagingBuffer,
+             CommandContext_Internal::GetBufferTextureCopyDescFromTextureRegions(srcTexture.desc, textureRegions));
+    }
+
+    return { stagingBuffer,
+             textureRegions,
+             srcTexture.desc,
+             *graphics,
+             readbackSubmissionTokens.emplace_back(std::make_shared<SyncToken>(GInvalidSyncToken)) };
+}
+
+TextureReadbackContext CommandContext::EnqueueDataReadback(const Texture& srcTexture,
+                                                           const TextureRegion& textureRegion)
+{
+    return EnqueueDataReadback(srcTexture, { &textureRegion, 1 });
+}
+
+void CommandContext::BuildBLAS(const AccelerationStructure& accelerationStructure, const BLASBuildDesc& desc)
+{
+    VEX_CHECK(GPhysicalDevice->IsFeatureSupported(Feature::RayTracing),
+              "Your GPU does not support ray tracing, unable to build BLAS!");
+    VEX_CHECK(accelerationStructure.handle.IsValid(), "Provided acceleration structure must be valid!");
+    VEX_CHECK(accelerationStructure.desc.type == ASType::BottomLevel,
+              "BuildBLAS only accepts bottom level acceleration structures...");
+    VEX_CHECK(!desc.geometry.empty(), "Cannot build an empty BLAS...");
+
+    std::vector<RHIBLASGeometryDesc> rhiBLASGeometryDescs;
+    rhiBLASGeometryDescs.reserve(desc.geometry.size());
+
+    if (desc.type == ASGeometryType::Triangles)
+    {
+        for (const BLASGeometryDesc& geometryDesc : desc.geometry)
+        {
+            if (geometryDesc.indexBufferBinding)
+            {
+                VEX_CHECK(geometryDesc.indexBufferBinding->buffer.desc.usage & BufferUsage::BuildAccelerationStructure,
+                          "Index buffer binding must have the BuildAccelerationStructure usage to be used as source "
+                          "for building a BLAS");
+            }
+            VEX_CHECK(geometryDesc.vertexBufferBinding.buffer.desc.usage & BufferUsage::BuildAccelerationStructure,
+                      "Vertex buffer binding must have the BuildAccelerationStructure usage to be used as source for "
+                      "building a BLAS");
+        }
+
+        // Upload all the transforms into one GPU/ staging buffer.
+        std::vector<std::array<float, 3 * 4>> transformsToUpload;
+        // Conservative allocation.
+        transformsToUpload.reserve(desc.geometry.size());
+        for (const BLASGeometryDesc& blasGeometry : desc.geometry)
+        {
+            if (blasGeometry.transform.has_value())
+            {
+                transformsToUpload.push_back(*blasGeometry.transform);
+            }
+        }
+
+        static constexpr u64 TransformMatrixSize = sizeof(float) * 3 * 4;
+
+        // Upload transform data.
+        Buffer transformBuffer;
+        if (!transformsToUpload.empty())
+        {
+            transformBuffer = CreateTemporaryStagingBuffer(
+                graphics->GetRHIAccelerationStructure(accelerationStructure.handle).GetDesc().name +
+                    "_build_blas_transforms",
+                transformsToUpload.size() * TransformMatrixSize,
+                BufferUsage::BuildAccelerationStructure);
+
+            MappedMemory mappedMemory = graphics->MapResource(transformBuffer);
+            mappedMemory.WriteData(std::as_bytes(std::span(transformsToUpload)));
+        }
+
+        u32 transformIndex = 0;
+        for (const BLASGeometryDesc& blasGeometry : desc.geometry)
+        {
+            // TODO(https://trello.com/c/srGndUSP): Handle other vertex formats, this should be cross-referenced
+            // with Vulkan to make sure only formats supported by both APIs are accepted.
+            static bool warnVertexStride = true;
+            if (warnVertexStride && blasGeometry.vertexBufferBinding.strideByteSize > sizeof(float) * 3)
+            {
+                VEX_LOG(
+                    Warning,
+                    "Vex currently does not support acceleration structure geometry whose vertices have a format "
+                    "different to 12 bytes (RGB32). Your vertex buffer binding has a different stride than this, this "
+                    "is ok as long as the user is aware that elements outside the first 12 bytes will be ignored. This "
+                    "warning will only be logged once.");
+                warnVertexStride = false;
+            }
+
+            VEX_ASSERT(blasGeometry.vertexBufferBinding.strideByteSize >= sizeof(float) * 3,
+                       "Vex currently does not support acceleration structure geometry whose vertices have a stride "
+                       "smaller than 12 bytes.");
+
+            RHIBLASGeometryDesc rhiBLASGeometry{
+                .vertexBufferView = ResourceBindingUtils::GetRHIBufferView(*graphics, blasGeometry.vertexBufferBinding),
+                .flags = blasGeometry.flags,
+            };
+
+            if (blasGeometry.indexBufferBinding.has_value())
+            {
+                VEX_CHECK(blasGeometry.indexBufferBinding->format == IndexFormat::U32,
+                          "Vex only supports 32bit index types (for now)...");
+                rhiBLASGeometry.indexBufferView =
+                    ResourceBindingUtils::GetRHIIndexBufferView(*graphics, *blasGeometry.indexBufferBinding);
+            }
+
+            if (blasGeometry.transform.has_value())
+            {
+                rhiBLASGeometry.transformBufferView = ResourceBindingUtils::GetRHIBufferView(
+                    *graphics,
+                    BufferBinding::CreateStructured(transformBuffer, TransformMatrixSize, transformIndex, 1u));
+                ++transformIndex;
+            }
+
+            rhiBLASGeometryDescs.push_back(std::move(rhiBLASGeometry));
+        }
+    }
+    else if (desc.type == ASGeometryType::AABBs)
+    {
+        // Upload all the AABBs into one GPU/ staging buffer.
+        std::vector<AABB> aabbsToUpload;
+        // Conservative allocation.
+        aabbsToUpload.reserve(desc.geometry.size());
+        for (const BLASGeometryDesc& blasGeometry : desc.geometry)
+        {
+            for (const AABB& aabb : blasGeometry.aabbs)
+            {
+                aabbsToUpload.push_back(aabb);
+            }
+        }
+
+        // Upload AABB data.
+        Buffer aabbBuffer;
+        if (!aabbsToUpload.empty())
+        {
+            aabbBuffer = CreateTemporaryStagingBuffer(
+                graphics->GetRHIAccelerationStructure(accelerationStructure.handle).GetDesc().name + "_build_blas_aabb",
+                aabbsToUpload.size() * sizeof(AABB),
+                BufferUsage::BuildAccelerationStructure);
+
+            MappedMemory mappedMemory = graphics->MapResource(aabbBuffer);
+            mappedMemory.WriteData(std::as_bytes(std::span(aabbsToUpload)));
+        }
+
+        u32 aabbIndex = 0;
+        for (const BLASGeometryDesc& blasGeometry : desc.geometry)
+        {
+            RHIBLASGeometryDesc rhiBLASGeometry{
+                .aabbBufferView = ResourceBindingUtils::GetRHIBufferView(
+                    *graphics,
+                    BufferBinding::CreateStructured<AABB>(aabbBuffer, aabbIndex, blasGeometry.aabbs.size())),
+                .flags = blasGeometry.flags,
+            };
+            aabbIndex += blasGeometry.aabbs.size();
+            rhiBLASGeometryDescs.push_back(std::move(rhiBLASGeometry));
+        }
+    }
+    else
+    {
+        VEX_CHECK(false, "Invalid geometry type passed for BLAS building...You must use either AABB or triangles.");
+    }
+
+    const RHIAccelerationStructureBuildInfo& buildInfo =
+        graphics->GetRHIAccelerationStructure(accelerationStructure.handle)
+            .SetupBLASBuild(*graphics->allocator,
+                            RHIBLASBuildDesc{ .type = desc.type, .geometries = rhiBLASGeometryDescs });
+
+    BufferDesc scratchBufferDesc{
+        .name =
+            graphics->GetRHIAccelerationStructure(accelerationStructure.handle).GetDesc().name + "_build_blas_scratch",
+        .byteSize = buildInfo.scratchByteSize,
+        .usage = BufferUsage::Scratch,
+    };
+    Buffer scratchBuffer = CreateTemporaryBuffer(scratchBufferDesc);
+
+    SynchronizeBufferAccesses(RHIBarrierSync::BuildAccelerationStructure, RHIBarrierAccess::AccelerationStructureWrite);
+    FlushBarriers();
+    cmdList->BuildBLAS(graphics->GetRHIAccelerationStructure(accelerationStructure.handle),
+                       graphics->GetRHIBuffer(scratchBuffer.handle));
+}
+
+void CommandContext::BuildTLAS(const AccelerationStructure& accelerationStructure, const TLASBuildDesc& desc)
+{
+    VEX_CHECK(GPhysicalDevice->IsFeatureSupported(Feature::RayTracing),
+              "Your GPU does not support ray tracing, unable to build TLAS!");
+    VEX_CHECK(accelerationStructure.handle.IsValid(), "Provided acceleration structure must be valid!");
+    VEX_CHECK(accelerationStructure.desc.type == ASType::TopLevel,
+              "BuildTLAS only accepts top level acceleration structures...");
+    VEX_CHECK(!desc.instances.empty(), "Cannot build an empty TLAS...");
+
+    std::vector<NonNullPtr<RHIAccelerationStructure>> perInstanceBLAS;
+    perInstanceBLAS.reserve(desc.instances.size());
+    for (const TLASInstanceDesc& tlasInstanceDesc : desc.instances)
+    {
+        perInstanceBLAS.push_back(graphics->GetRHIAccelerationStructure(tlasInstanceDesc.blas.handle));
+    }
+
+    RHITLASBuildDesc rhiTLASDesc{
+        .instances = desc.instances,
+        .perInstanceBLAS = perInstanceBLAS,
+    };
+
+    RHIAccelerationStructure& accelStruct = graphics->GetRHIAccelerationStructure(accelerationStructure.handle);
+    std::vector<std::byte> instanceData = accelStruct.GetInstanceBufferData(rhiTLASDesc);
+
+    Buffer instanceBuffer = CreateTemporaryBuffer({
+        .name = accelStruct.GetDesc().name + "_build_tlas_instances",
+        .byteSize = instanceData.size(),
+        .usage = BufferUsage::BuildAccelerationStructure,
+    });
+    EnqueueDataUpload(instanceBuffer, instanceData);
+
+    BufferBinding binding = BufferBinding::CreateStructured(instanceBuffer, accelStruct.GetInstanceBufferStride());
+    rhiTLASDesc.instancesView = ResourceBindingUtils::GetRHIBufferView(*graphics, binding);
+
+    const RHIAccelerationStructureBuildInfo& buildInfo = accelStruct.SetupTLASBuild(*graphics->allocator, rhiTLASDesc);
+    Buffer scratchBuffer = CreateTemporaryBuffer({
+        .name = accelStruct.GetDesc().name + "_build_tlas_scratch",
+        .byteSize = buildInfo.scratchByteSize,
+        .usage = BufferUsage::Scratch,
+    });
+
+    SynchronizeBufferAccesses(RHIBarrierSync::BuildAccelerationStructure, RHIBarrierAccess::AccelerationStructureWrite);
+    FlushBarriers();
+    cmdList->BuildTLAS(accelStruct,
+                       graphics->GetRHIBuffer(scratchBuffer.handle),
+                       graphics->GetRHIBuffer(instanceBuffer.handle),
+                       rhiTLASDesc);
+}
+
+void CommandContext::ExecuteInDrawContext(const DrawResourceBinding& drawBindings,
+                                          Span<const ResourceBinding> trackedResources,
+                                          const std::function<void()>& callback)
+{
+    BindingUtil::ValidateDrawResourceBindings(drawBindings, true);
+    InferResourceBarriers(RHIBarrierSync::AllGraphics, trackedResources);
+    BarrierDrawResources(drawBindings, nullptr);
+
+    RHIDrawResources drawResources =
+        ResourceBindingUtils::CollectRHIDrawResources(*graphics, drawBindings.renderTargets, drawBindings.depthStencil);
+    FlushBarriers();
+    cmdList->BeginRendering(drawResources);
+    callback();
+    cmdList->EndRendering();
+
+    // Reset cached states as the callback could have changed the pipeline.
+    cmdList->InvalidatePipelineState();
+    cachedInputAssembly = {};
+    cachedLayoutVersions = {};
+    SetDescriptorPool();
+}
+
+QueryHandle CommandContext::BeginTimestampQuery()
+{
+    return cmdList->BeginTimestampQuery();
+}
+
+void CommandContext::EndTimestampQuery(QueryHandle handle)
+{
+    cmdList->EndTimestampQuery(handle);
+}
+
+ScopedGPUEvent CommandContext::CreateScopedGPUEvent(const char* markerLabel, std::array<float, 3> color)
+{
+    VEX_CHECK(cmdList->IsOpen(), "Cannot create a scoped GPU Event with a closed command context.");
+    return { cmdList->CreateScopedMarker(markerLabel, color) };
+}
+
+void CommandContext::DestroyResourceAfterExecution(const Buffer& buffer)
+{
+    temporaryBuffers.emplace_back(buffer);
+}
+
+void CommandContext::DestroyResourceAfterExecution(const Texture& texture)
+{
+    temporaryTextures.emplace_back(texture);
+}
+
+void CommandContext::DestroyResourceAfterExecution(const AccelerationStructure& as)
+{
+    temporaryAccelerationStructures.emplace_back(as);
+}
+
+void CommandContext::Barrier(const Buffer&, RHIBarrierAccess access)
+{
+    EnqueueGlobalBarrier({
+        .srcSync = RHIBarrierSync::AllCommands,
+        .dstSync = RHIBarrierSync::AllCommands,
+        .srcAccess = RHIBarrierAccess::MemoryWrite,
+        .dstAccess = access,
+    });
+}
+
+void CommandContext::Barrier(const Texture& texture, RHIBarrierAccess access, const TextureSubresource& subresource)
+{
+    EnqueueTextureBarrier(texture, subresource, RHIBarrierSync::AllCommands, access, RHIAccessToRHILayout(access));
+}
+
+void CommandContext::Barrier(const AccelerationStructure& as, RHIBarrierAccess access)
+{
+    VEX_CHECK(
+        access == RHIBarrierAccess::AccelerationStructureRead || access == RHIBarrierAccess::AccelerationStructureWrite,
+        "An acceleration structure can only have Acceleration structure accesses.");
+    EnqueueGlobalBarrier({
+        .srcSync = RHIBarrierSync::BuildAccelerationStructure,
+        .dstSync = RHIBarrierSync::AllCommands,
+        .srcAccess = RHIBarrierAccess::AccelerationStructureWrite,
+        .dstAccess = access,
+    });
+}
+
+RHICommandList& CommandContext::GetRHICommandList() const
+{
+    return *cmdList;
+}
+
+TextureStateMap& CommandContext::GetOrFetchTextureState(TextureHandle handle)
+{
+    auto [it, inserted] = textureStates.try_emplace(handle, TextureStateMap{});
+    if (inserted)
+    {
+        it->second.SetUniform(RHITextureState{ .sync = RHIBarrierSync::None,
+                                               .access = RHIBarrierAccess::NoAccess,
+                                               .layout = RHITextureLayout::Common });
+    }
+    return it->second;
+}
+
+void CommandContext::FlushBarriers()
+{
+    if (pendingBufferBarriers.empty() && pendingTextureBarriers.empty() && pendingGlobalBarriers.empty())
+    {
+        return;
+    }
+
+    cmdList->EmitBarriers(pendingBufferBarriers, pendingTextureBarriers, pendingGlobalBarriers);
+
+    pendingBufferBarriers.clear();
+    pendingTextureBarriers.clear();
+    pendingGlobalBarriers.clear();
+}
+
+void CommandContext::EnqueueTextureBarrier(const Texture& texture,
+                                           const TextureSubresource& subresource,
+                                           RHIBarrierSync dstSync,
+                                           RHIBarrierAccess dstAccess,
+                                           RHITextureLayout dstLayout)
+{
+    TextureStateMap& textureStateMap = GetOrFetchTextureState(texture.handle);
+    RHITexture& rhiTexture = graphics->GetRHITexture(texture.handle);
+    // Iterate on subresource sections which have the same source state.
+    textureStateMap.ForEachStateSection(texture.desc,
+                                        subresource,
+                                        [&](const TextureSubresource& section, RHITextureState srcState)
+                                        {
+                                            RHITextureBarrier barrier{
+                                                .texture = rhiTexture,
+                                                .subresource = section,
+                                                .srcSync = srcState.sync,
+                                                .dstSync = dstSync,
+                                                .srcAccess = srcState.access,
+                                                .dstAccess = dstAccess,
+                                                .srcLayout = srcState.layout,
+                                                .dstLayout = dstLayout,
+                                            };
+
+                                            const bool sameState = srcState.sync == dstSync &&
+                                                                   srcState.access == dstAccess &&
+                                                                   srcState.layout == dstLayout;
+
+                                            const bool isDstWriteAccess = IsWriteAccess(dstAccess);
+
+                                            // Already in the right state, nothing to do. If the dest is a write, we
+                                            // still have to add the barrier though to avoid Write-After-Write hazards.
+                                            if (sameState && !isDstWriteAccess)
+                                            {
+                                                return;
+                                            }
+
+                                            // Have to add all resources to the touched textures list, as DX12 could
+                                            // require a resource layout transition (even when read<->read is
+                                            // occurring).
+                                            touchedTextures.insert(texture);
+
+                                            pendingTextureBarriers.push_back(std::move(barrier));
+                                        });
+
+    // Set the new state in the texture state map, no matter the previous codepath we end up with the entire passed in
+    // subresource in a uniform state.
+    textureStateMap.Set(texture.desc,
+                        subresource,
+                        RHITextureState{
+                            .sync = dstSync,
+                            .access = dstAccess,
+                            .layout = dstLayout,
+                        });
+}
+
+void CommandContext::EnqueueGlobalBarrier(const RHIGlobalBarrier& globalBarrier)
+{
+    pendingGlobalBarriers.push_back(globalBarrier);
+}
+
+void CommandContext::SynchronizeBufferAccesses(RHIBarrierSync syncStage,
+                                               RHIBarrierAccess writeAccess,
+                                               bool readsAccelerationStructure)
+{
+    const u64 stage = std::to_underlying(syncStage);
+    const bool isWrite = writeAccess != RHIBarrierAccess::NoAccess;
+    const bool needsAccelerationStructureSync = readsAccelerationStructure ||
+                                                syncStage == RHIBarrierSync::BuildAccelerationStructure ||
+                                                syncStage == RHIBarrierSync::RayTracing;
+    // Read after write: only the first access from each stage needs to wait.
+    // Operations that write already wait on all previous work (see below), so also make previous writes visible to what
+    // they read. This is required to read back a buffer that was written by an untracked access.
+    if (!bufferWriteSyncedStages.test(stage) || isWrite)
+    {
+        EnqueueGlobalBarrier({
+            .srcSync = RHIBarrierSync::AllCommands,
+            .dstSync = syncStage,
+            .srcAccess = RHIBarrierAccess::MemoryWrite,
+            .dstAccess = CommandContext_Internal::GetBufferReadAccess(syncStage),
+        });
+        bufferWriteSyncedStages.set(stage);
+    }
+    if (needsAccelerationStructureSync && !accelerationStructureSyncedStages.test(stage))
+    {
+        EnqueueGlobalBarrier({
+            .srcSync = RHIBarrierSync::AllCommands,
+            .dstSync = syncStage,
+            .srcAccess = RHIBarrierAccess::AccelerationStructureWrite,
+            .dstAccess = RHIBarrierAccess::AccelerationStructureRead,
+        });
+        accelerationStructureSyncedStages.set(stage);
+    }
+
+    // Write after read/write: always wait on all previous work, then every stage must wait on this new write.
+    if (isWrite)
+    {
+        EnqueueGlobalBarrier({
+            .srcSync = RHIBarrierSync::AllCommands,
+            .dstSync = syncStage,
+            .srcAccess = RHIBarrierAccess::MemoryRead,
+            .dstAccess = writeAccess,
+        });
+        bufferWriteSyncedStages.reset();
+        accelerationStructureSyncedStages.reset();
+    }
+}
+
+void CommandContext::InferResourceBarriers(RHIBarrierSync syncStage, Span<const ResourceBinding> resources)
+{
+    bool writesBuffers = false;
+    bool readsAccelerationStructures = false;
+    for (const auto& rb : resources)
+    {
+        std::visit(
+            Visitor{ [&writesBuffers](const BufferBinding& bufferBinding)
+                     {
+                         using enum BufferBindingUsage;
+                         // Buffer reads need no tracking, only writes have to be synchronized.
+                         writesBuffers |=
+                             bufferBinding.usage == RWStructuredBuffer || bufferBinding.usage == RWByteAddressBuffer;
+                     },
+                     [this, syncStage](const TextureBinding& texBinding)
+                     {
+                         using enum TextureBindingUsage;
+                         RHIBarrierAccess access;
+                         RHITextureLayout layout;
+                         switch (texBinding.usage)
+                         {
+                         case ShaderRead:
+                             access = RHIBarrierAccess::ShaderRead;
+                             layout = RHITextureLayout::ShaderRead;
+                             break;
+                         case ShaderReadWrite:
+                             access = RHIBarrierAccess::ShaderReadWrite;
+                             layout = RHITextureLayout::ShaderReadWrite;
+                             break;
+                         default:
+                             VEX_LOG(Fatal, "Invalid usage for texture binding {}...", texBinding.texture.desc.name);
+                         }
+
+                         EnqueueTextureBarrier(texBinding.texture, texBinding.subresource, syncStage, access, layout);
+                     },
+                     [&readsAccelerationStructures]([[maybe_unused]] const AccelerationStructureBinding& asBinding)
+                     { readsAccelerationStructures = true; } },
+            rb.binding);
+    }
+
+    SynchronizeBufferAccesses(syncStage,
+                              writesBuffers ? RHIBarrierAccess::ShaderReadWrite : RHIBarrierAccess::NoAccess,
+                              readsAccelerationStructures);
+}
+
+Buffer CommandContext::CreateTemporaryStagingBuffer(const std::string& name,
+                                                    u64 byteSize,
+                                                    Flags<BufferUsage> additionalUsages)
+{
+    const Buffer stagingBuffer =
+        graphics->CreateBuffer(BufferDesc::CreateStagingBufferDesc(name + "_staging", byteSize, additionalUsages));
+    // Schedule a cleanup of the staging buffer.
+    temporaryBuffers.push_back(stagingBuffer);
+    return stagingBuffer;
+}
+
+Buffer CommandContext::CreateTemporaryBuffer(const BufferDesc& desc)
+{
+    const Buffer buf = graphics->CreateBuffer(desc);
+    // Schedule a cleanup of the buffer.
+    temporaryBuffers.push_back(buf);
+    return buf;
+}
+
+std::optional<RHIDrawResources> CommandContext::PrepareDrawCall(DrawDesc desc,
+                                                                const DrawResourceBinding& drawBindings,
+                                                                const ConstantBinding constants,
+                                                                Span<const ResourceBinding> trackedResources,
+                                                                std::optional<IndexFormat> indexFormat)
+{
+    BindingUtil::ValidateDrawResourceBindings(drawBindings, desc.pixelShader.has_value());
+    InferResourceBarriers(RHIBarrierSync::AllGraphics, trackedResources);
+    BarrierDrawResources(drawBindings, &desc.depthStencilState);
+
+    RHIDrawResources drawResources =
+        ResourceBindingUtils::CollectRHIDrawResources(*graphics, drawBindings.renderTargets, drawBindings.depthStencil);
+    desc.colorBlendState.attachments.resize(drawResources.renderTargets.size());
+
+    RenderTargetState renderTargetState = CommandContext_Internal::CreateRenderTargetState(drawResources);
+
+    // Setup the layout for our pass (must be done before PSO handling).
+    SetResourceLayout(CommandListBindPoint::Graphics);
+    SetConstants(CommandListBindPoint::Graphics, constants);
+
+    RHIGraphicsPipelineState* pipelineState =
+        graphics->psCache->GetGraphicsPipelineState(desc, renderTargetState, indexFormat, deferredReleases);
+    if (!pipelineState)
+    {
+        return std::nullopt;
+    }
+
+    cmdList->SetPipelineState(*pipelineState);
+
+    if (!cachedInputAssembly || desc.inputAssembly != cachedInputAssembly)
+    {
+        cmdList->SetInputAssembly(desc.inputAssembly);
+        cachedInputAssembly = desc.inputAssembly;
+    }
+
+    cmdList->SetBlendConstants(desc.dynamicState.blendConstants);
+    cmdList->SetStencilReference(desc.dynamicState.frontStencilReference, desc.dynamicState.backStencilReference);
+    if (desc.depthStencilState.depthBoundsTestEnabled)
+    {
+        cmdList->SetDepthBounds(desc.dynamicState.minDepthBounds, desc.dynamicState.maxDepthBounds);
+    }
+
+    return drawResources;
+}
+
+std::optional<RHIDrawResources> CommandContext::PrepareDispatchMeshCall(DispatchMeshDesc desc,
+                                                                        const DrawResourceBinding& drawBindings,
+                                                                        ConstantBinding constants,
+                                                                        Span<const ResourceBinding> trackedResources)
+{
+    BindingUtil::ValidateDrawResourceBindings(drawBindings, desc.pixelShader.has_value());
+    InferResourceBarriers(RHIBarrierSync::AllGraphics, trackedResources);
+    BarrierDrawResources(drawBindings, &desc.depthStencilState);
+
+    RHIDrawResources drawResources =
+        ResourceBindingUtils::CollectRHIDrawResources(*graphics, drawBindings.renderTargets, drawBindings.depthStencil);
+    desc.colorBlendState.attachments.resize(drawResources.renderTargets.size());
+
+    RenderTargetState renderTargetState = CommandContext_Internal::CreateRenderTargetState(drawResources);
+
+    // Setup the layout for our pass (must be done before PSO handling).
+    SetResourceLayout(CommandListBindPoint::Graphics);
+    SetConstants(CommandListBindPoint::Graphics, constants);
+
+    RHIGraphicsPipelineState* pipelineState =
+        graphics->psCache->GetGraphicsPipelineState(desc, renderTargetState, deferredReleases);
+    if (!pipelineState)
+    {
+        return std::nullopt;
+    }
+
+    cmdList->SetPipelineState(*pipelineState);
+
+    cmdList->SetBlendConstants(desc.dynamicState.blendConstants);
+    cmdList->SetStencilReference(desc.dynamicState.frontStencilReference, desc.dynamicState.backStencilReference);
+    if (desc.depthStencilState.depthBoundsTestEnabled)
+    {
+        cmdList->SetDepthBounds(desc.dynamicState.minDepthBounds, desc.dynamicState.maxDepthBounds);
+    }
+
+    return drawResources;
+}
+
+void CommandContext::BarrierDrawResources(const DrawResourceBinding& drawBindings,
+                                          const DepthStencilState* depthStencilState)
+{
+    // Transition RTs/DepthStencil
+    for (const auto& rt : drawBindings.renderTargets)
+    {
+        EnqueueTextureBarrier(rt.texture,
+                              rt.GetSubresourceForBarrier(),
+                              RHIBarrierSync::RenderTarget,
+                              RHIBarrierAccess::RenderTarget,
+                              RHITextureLayout::RenderTarget);
+    }
+    if (drawBindings.depthStencil)
+    {
+        // Use the draw desc (we use it to deduce the strictest access/layout the barrier needs).
+        // If no draw desc was passed, we use the most conservative access/layout.
+        RHIBarrierAccess depthAccess;
+        if (depthStencilState && !depthStencilState->depthWriteEnabled)
+        {
+            depthAccess = RHIBarrierAccess::DepthStencilRead;
+        }
+        else
+        {
+            depthAccess = !depthStencilState || depthStencilState->depthTestEnabled
+                              ? RHIBarrierAccess::DepthStencilReadWrite
+                              : RHIBarrierAccess::DepthStencilWrite;
+        }
+        const RHITextureLayout depthLayout = !depthStencilState || depthStencilState->depthWriteEnabled
+                                                 ? RHITextureLayout::DepthStencilWrite
+                                                 : RHITextureLayout::DepthStencilRead;
+
+        EnqueueTextureBarrier(drawBindings.depthStencil->texture,
+                              drawBindings.depthStencil->GetSubresourceForBarrier(),
+                              RHIBarrierSync::DepthStencil,
+                              depthAccess,
+                              depthLayout);
+    }
+}
+
+void CommandContext::CheckViewportAndScissor() const
+{
+    // Graphics APIs require the viewport and scissor rect to be initialized before performing Graphics-Queue related
+    // operations. Keep track of this so that the user doesn't forget. We do not want to set it automatically since
+    // using the present texture's size is imprecise due to window resize being possible (additionally the user might
+    // not be using a swapchain).
+    VEX_CHECK(hasInitializedViewport,
+              "No viewport was set! Remember to call CommandContext::SetViewport before performing a draw call!");
+    VEX_CHECK(hasInitializedScissor,
+              "No scissor rect was set! Remember to call CommandContext::SetScissor before performing a draw call!");
+}
+
+void CommandContext::SetIndexBuffer(const IndexBufferBinding& indexBuffer) const
+{
+    RHIIndexBufferView view = ResourceBindingUtils::GetRHIIndexBufferView(*graphics, indexBuffer);
+    cmdList->SetIndexBuffer(view);
+}
+
+void CommandContext::SetDescriptorPool() const
+{
+    if (cmdList->GetQueue() == QueueTypes::Copy)
+    {
+        return;
+    }
+    cmdList->SetDescriptorPool(*graphics->descriptorPool, *graphics->psCache->resourceLayout);
+}
+
+void CommandContext::SetResourceLayout(CommandListBindPoint bindPoint)
+{
+    RHIResourceLayout& resourceLayout = *graphics->psCache->resourceLayout;
+    if (std::optional<u32>& boundVersion = cachedLayoutVersions[std::to_underlying(bindPoint)];
+        boundVersion != resourceLayout.version)
+    {
+        cmdList->SetLayout(bindPoint, resourceLayout);
+        boundVersion = resourceLayout.version;
+    }
+}
+
+void CommandContext::SetConstants(CommandListBindPoint bindPoint, const ConstantBinding& constants) const
+{
+    const Span<const byte> data = constants.GetDataChecked();
+    if (data.size_bytes() % sizeof(u32) == 0)
+    {
+        cmdList->SetConstants(bindPoint, data);
+        return;
+    }
+
+    // Graphics APIs set local constants in 4 byte units, so we pad the data with zeros up to the next multiple of 4.
+    const u64 alignedSize = ByteUtil::AlignUp<u64>(data.size_bytes(), sizeof(u32));
+    std::array<byte, GMaxTheoreticalLocalConstantsByteSize> paddedData{};
+    std::memcpy(paddedData.data(), data.data(), data.size_bytes());
+    cmdList->SetConstants(bindPoint, std::span(paddedData.data(), alignedSize));
+}
+
+} // namespace vex

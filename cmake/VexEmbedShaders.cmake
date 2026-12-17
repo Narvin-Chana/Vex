@@ -29,15 +29,15 @@ if (VEX_USE_EMBEDDED_SHADERS)
 
     string(APPEND _vex_embedded_header "} // namespace vex::embedded\n")
 
-    file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/gen/ShaderCompiler/Generated")
-    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/gen/ShaderCompiler/Generated/EmbeddedShaders.h" "${_vex_embedded_header}")
+    file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/gen/Vex/ShaderCompiler/Generated")
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/gen/Vex/ShaderCompiler/Generated/EmbeddedShaders.h" "${_vex_embedded_header}")
 
     target_include_directories(Vex PUBLIC
         "$<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/gen>"
         $<INSTALL_INTERFACE:include>)
 
-    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/gen/ShaderCompiler/Generated/EmbeddedShaders.h"
-        DESTINATION include/ShaderCompiler/Generated)
+    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/gen/Vex/ShaderCompiler/Generated/EmbeddedShaders.h"
+        DESTINATION include/Vex/ShaderCompiler/Generated)
 
     target_compile_definitions(Vex PRIVATE VEX_EMBEDDED_SHADERS=1)
 else()

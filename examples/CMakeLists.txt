@@ -128,7 +128,7 @@ foreach(EXAMPLE_DIR ${EXAMPLE_DIRS})
 
         # Link the example
         target_link_libraries(${EXAMPLE_NAME} PRIVATE ${EXAMPLES_COMMON_LIBS})
-        target_include_directories(${EXAMPLE_NAME} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${EXAMPLE_DIR}" "${CMAKE_SOURCE_DIR}/src")
+        target_include_directories(${EXAMPLE_NAME} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${EXAMPLE_DIR}")
         target_include_directories(${EXAMPLE_NAME} SYSTEM PRIVATE "${stb_SOURCE_DIR}")
     endif()
   endif()
