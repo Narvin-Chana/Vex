@@ -7,6 +7,7 @@ add_library(VexFramework OBJECT
     ResourceCleanup.cpp
     ResourceReadbackContext.cpp
     TextureStateMap.cpp
+    Validation.cpp
 )
 vex_setup_module(VexFramework
     MODULES VexCore VexRHI

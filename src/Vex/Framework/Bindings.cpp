@@ -3,6 +3,7 @@
 #include <Vex/Core/GraphicsPipeline.h>
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Utility/Formattable.h>
+#include <Vex/Framework/Validation.h>
 #include <VexMacros.h>
 
 #include <Vex/RHI/PhysicalDevice.h>
@@ -76,7 +77,7 @@ void ValidateBufferBinding(const BufferBinding& binding, Flags<BufferUsage> vali
     const auto& buffer = binding.buffer;
     const auto& usage = binding.usage;
 
-    BufferUtil::ValidateBufferRegion(buffer.desc, binding.region);
+    ValidateBufferRegion(buffer.desc, binding.region);
 
     VEX_CHECK(buffer.desc.usage & validBufferUsageFlags,
               "Invalid binding for resource \"{}\": The specified buffer cannot be bound for this type of "
@@ -140,7 +141,7 @@ void ValidateIndexBufferBinding(const IndexBufferBinding& binding)
 {
     const auto& buffer = binding.buffer;
 
-    BufferUtil::ValidateBufferRegion(buffer.desc, binding.region);
+    ValidateBufferRegion(buffer.desc, binding.region);
 
     VEX_CHECK(
         buffer.desc.usage.IsSet(BufferUsage::IndexBuffer),
@@ -161,7 +162,7 @@ void ValidateTextureBinding(const TextureBinding& binding, Flags<TextureUsage> v
               "operation. Check the usage flags of your resource at creation.",
               texture.desc.name);
 
-    TextureUtil::ValidateSubresource(texture.desc, binding.subresource);
+    ValidateSubresource(texture.desc, binding.subresource);
 
     if (binding.isSRGB)
     {
@@ -184,7 +185,7 @@ void ValidateTextureBinding(const TextureBinding& binding, Flags<TextureUsage> v
               texture.desc.name,
               texture.desc.format);
 
-    VEX_CHECK(TextureUtil::IsBindingUsageCompatibleWithUsage(texture.desc.usage, binding.usage),
+    VEX_CHECK(IsBindingUsageCompatibleWithUsage(texture.desc.usage, binding.usage),
               "Invalid binding for resource \"{}\": Binding usage must be compatible with texture description's"
               "usage.",
               texture.desc.name);

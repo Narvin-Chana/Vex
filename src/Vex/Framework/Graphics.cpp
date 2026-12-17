@@ -9,6 +9,7 @@
 #include <Vex/Core/Utility/ByteUtils.h>
 #include <Vex/Core/Utility/Visitor.h>
 #include <Vex/Framework/CommandContext.h>
+#include <Vex/Framework/Validation.h>
 #include <Vex/Framework/ResourceBindingUtils.h>
 #include <Vex/Framework/ResourceCleanup.h>
 #include <VexMacros.h>
@@ -270,7 +271,7 @@ CommandContext Graphics::CreateCommandContext(QueueType queueType)
 
 Texture Graphics::CreateTexture(const TextureDesc& textureDesc)
 {
-    TextureUtil::ValidateTextureDescription(textureDesc);
+    ValidateTextureDescription(textureDesc);
     TextureDesc texDesc = textureDesc;
 
     if (textureDesc.mips == 0)
@@ -300,7 +301,7 @@ void Graphics::DestroyTexture(const Texture& texture)
 
 Buffer Graphics::CreateBuffer(const BufferDesc& bufferDesc)
 {
-    BufferUtil::ValidateBufferDesc(bufferDesc);
+    ValidateBufferDesc(bufferDesc);
 
     return Buffer{ .handle = bufferRegistry.AllocateElement(rhi.CreateBuffer(*allocator, bufferDesc)),
                    .desc = std::move(bufferDesc) };
