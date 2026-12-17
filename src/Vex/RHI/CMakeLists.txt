@@ -1,5 +1,4 @@
 add_library(VexRHI OBJECT
-        Bindings.cpp
         MappedMemory.cpp
         PipelineState.cpp
         RHIAccelerationStructure.cpp

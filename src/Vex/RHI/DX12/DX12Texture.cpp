@@ -9,7 +9,6 @@
 #include <Vex/Core/Utility/WString.h>
 #include <Vex/RHI/DX12/DX12Formats.h>
 
-#include <Vex/RHI/Bindings.h>
 #include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/RHI/RHIDescriptorPool.h>
 #include <Vex/RHI/RHIImpl/RHIAllocator.h>
