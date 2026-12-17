@@ -1,7 +1,8 @@
 #include "RHIScopedGPUEvent.h"
 
-#include <Vex/RHI/RHIImpl/RHICommandList.h>
 #include <VexMacros.h>
+
+#include <Vex/RHI/RHIImpl/RHICommandList.h>
 
 namespace vex
 {

@@ -1,8 +1,10 @@
 #include "DX12RHI.h"
 
 #include <Vex/Core/Logger.h>
-#include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/Core/Platform/PlatformWindow.h>
+#include <Vex/Core/Synchronization.h>
+
+#include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/RHI/RHIImpl/RHIAccelerationStructure.h>
 #include <Vex/RHI/RHIImpl/RHIAllocator.h>
 #include <Vex/RHI/RHIImpl/RHIBuffer.h>
@@ -15,7 +17,6 @@
 #include <Vex/RHI/RHIImpl/RHISwapChain.h>
 #include <Vex/RHI/RHIImpl/RHITexture.h>
 #include <Vex/RHI/RHIImpl/RHITimestampQueryPool.h>
-#include <Vex/Core/Synchronization.h>
 
 #include <Vex/RHI/DX12/DX12Debug.h>
 #include <Vex/RHI/DX12/DXGIFactory.h>

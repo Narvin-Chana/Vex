@@ -3,13 +3,14 @@
 #include <algorithm>
 
 #include <Vex/Core/Logger.h>
-#include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 
 #include <Vex/ShaderCompiler/Shader.h>
 #include <Vex/ShaderCompiler/ShaderCompiler.h>
 #include <Vex/ShaderCompiler/ShaderCompilerSettings.h>
 #include <Vex/ShaderCompiler/ShaderKey.h>
+
+#include <Vex/RHI/PhysicalDevice.h>
 
 namespace vex::sc
 {

@@ -1,9 +1,9 @@
 ﻿#include "VkDescriptorSet.h"
 
-#include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/Core/Utility/Formattable.h>
 #include <VexMacros.h>
 
+#include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/RHI/RHIDescriptorPool.h>
 
 #include <Vex/RHI/Vulkan/VkDebug.h>

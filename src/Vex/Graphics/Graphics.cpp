@@ -5,24 +5,24 @@
 #include <functional>
 #include <utility>
 
-#include <Vex/Graphics/CommandContext.h>
 #include <Vex/Core/Logger.h>
+#include <Vex/Core/Utility/ByteUtils.h>
+#include <Vex/Core/Utility/Visitor.h>
+#include <Vex/Graphics/CommandContext.h>
+#include <Vex/Graphics/ResourceBindingUtils.h>
+#include <Vex/Graphics/ResourceCleanup.h>
+#include <VexMacros.h>
+
 #include <Vex/RHI/PhysicalDevice.h>
+#include <Vex/RHI/RHIAccelerationStructure.h>
+#include <Vex/RHI/RHIBarrier.h>
+#include <Vex/RHI/RHIBuffer.h>
 #include <Vex/RHI/RHIImpl/RHI.h>
 #include <Vex/RHI/RHIImpl/RHIAccelerationStructure.h>
 #include <Vex/RHI/RHIImpl/RHIBuffer.h>
 #include <Vex/RHI/RHIImpl/RHICommandList.h>
 #include <Vex/RHI/RHIImpl/RHIResourceLayout.h>
 #include <Vex/RHI/RHIImpl/RHITexture.h>
-#include <Vex/Graphics/ResourceBindingUtils.h>
-#include <Vex/Graphics/ResourceCleanup.h>
-#include <Vex/Core/Utility/ByteUtils.h>
-#include <Vex/Core/Utility/Visitor.h>
-#include <VexMacros.h>
-
-#include <Vex/RHI/RHIAccelerationStructure.h>
-#include <Vex/RHI/RHIBarrier.h>
-#include <Vex/RHI/RHIBuffer.h>
 #include <Vex/RHI/RHIPhysicalDevice.h>
 #include <Vex/RHI/RHIScopedGPUEvent.h>
 

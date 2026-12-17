@@ -4,11 +4,11 @@
 #include <vector>
 
 #include <Vex/Core/Containers/InlineVector.h>
-#include <Vex/RHI/PipelineState.h>
 #include <Vex/Core/ShaderView.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/MaybeUninitialized.h>
 
+#include <Vex/RHI/PipelineState.h>
 #include <Vex/RHI/RHIFwd.h>
 
 namespace vex

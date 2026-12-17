@@ -1,9 +1,10 @@
 ﻿#include "VkBuffer.h"
 
-#include <Vex/RHI/Bindings.h>
 #include <Vex/Core/Buffer.h>
-#include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/Core/Utility/Formattable.h>
+
+#include <Vex/RHI/Bindings.h>
+#include <Vex/RHI/PhysicalDevice.h>
 
 #include <Vex/RHI/Vulkan/RHI/VkAllocator.h>
 #include <Vex/RHI/Vulkan/VkCommandQueue.h>

@@ -3,8 +3,9 @@
 #include <utility>
 
 #include <Vex/Core/Logger.h>
-#include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/Core/Platform/Windows/HResult.h>
+
+#include <Vex/RHI/PhysicalDevice.h>
 
 #include <Vex/RHI/DX12/DX12Sampler.h>
 #include <Vex/RHI/DX12/HRChecker.h>

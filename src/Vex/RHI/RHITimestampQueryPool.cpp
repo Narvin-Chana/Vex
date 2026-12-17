@@ -1,9 +1,10 @@
 ﻿#include "RHITimestampQueryPool.h"
 
+#include <VexMacros.h>
+
 #include <Vex/RHI/MappedMemory.h>
 #include <Vex/RHI/RHIImpl/RHI.h>
 #include <Vex/RHI/RHIImpl/RHICommandList.h>
-#include <VexMacros.h>
 
 namespace vex
 {

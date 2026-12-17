@@ -3,13 +3,13 @@
 #include <optional>
 
 #include <Vex/Core/AccelerationStructure.h>
-#include <Vex/RHI/BuildAccelerationStructure.h>
-#include <Vex/RHI/RHIImpl/RHIBuffer.h>
 #include <Vex/Core/Utility/MaybeUninitialized.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 
+#include <Vex/RHI/BuildAccelerationStructure.h>
 #include <Vex/RHI/RHIBindings.h>
 #include <Vex/RHI/RHIFwd.h>
+#include <Vex/RHI/RHIImpl/RHIBuffer.h>
 
 namespace vex
 {

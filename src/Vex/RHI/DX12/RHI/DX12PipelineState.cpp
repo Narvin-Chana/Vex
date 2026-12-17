@@ -2,11 +2,12 @@
 
 #include <Vex/Core/GraphicsPipeline.h>
 #include <Vex/Core/Logger.h>
+#include <Vex/Core/ShaderView.h>
+
 #include <Vex/RHI/RHIImpl/RHIAccelerationStructure.h>
 #include <Vex/RHI/RHIImpl/RHIPipelineState.h>
 #include <Vex/RHI/RHIImpl/RHIResourceLayout.h>
 #include <Vex/RHI/RHIImpl/RHITexture.h>
-#include <Vex/Core/ShaderView.h>
 
 #include <Vex/RHI/DX12/DX12Formats.h>
 #include <Vex/RHI/DX12/DX12GraphicsPipeline.h>
@@ -483,8 +484,7 @@ void DX12RayTracingPipelineState::GenerateIdentifiers(const RayTracingShaderColl
     }
 }
 
-DX12RayTracingPipelineState::ShaderTableBuffers DX12RayTracingPipelineState::CreateShaderTables(
-    RHIAllocator& allocator)
+DX12RayTracingPipelineState::ShaderTableBuffers DX12RayTracingPipelineState::CreateShaderTables(RHIAllocator& allocator)
 {
     ShaderTableBuffers oldBuffers;
     if (rayGenerationShaderTable.has_value())

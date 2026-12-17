@@ -40,13 +40,15 @@ VEX_VK_ENUM_MAPPING_ENTRY(TransparentBlackFloat, eFloatTransparentBlack)
 VEX_VK_ENUM_MAPPING_ENTRY(TransparentBlackInt, eIntTransparentBlack)
 VEX_VK_END_ENUM_MAPPING
 
-// clang-format on
+    // clang-format on
 
-namespace GraphicsPipeline
+    namespace GraphicsPipeline
 {
 
-::vk::SamplerCreateInfo GetVkSamplerCreateInfoFromStaticTextureSampler(const StaticTextureSampler& sampler);
-::vk::SamplerCreateInfo GetVkSamplerCreateInfoFromBindlessTextureSampler(const BindlessTextureSampler& sampler, ::vk::SamplerCustomBorderColorCreateInfoEXT& customBorder);
+    ::vk::SamplerCreateInfo GetVkSamplerCreateInfoFromStaticTextureSampler(const StaticTextureSampler& sampler);
+    ::vk::SamplerCreateInfo GetVkSamplerCreateInfoFromBindlessTextureSampler(
+        const BindlessTextureSampler& sampler,
+        ::vk::SamplerCustomBorderColorCreateInfoEXT& customBorder);
 
 } // namespace GraphicsPipeline
 

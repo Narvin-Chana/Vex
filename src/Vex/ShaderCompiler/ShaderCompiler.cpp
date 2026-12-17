@@ -6,8 +6,8 @@
 
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/RayTracing.h>
-#include <Vex/Core/Utility/Hash.h>
 #include <Vex/Core/Utility/Formattable.h>
+#include <Vex/Core/Utility/Hash.h>
 #include <Vex/Core/Utility/MagicEnum.h>
 #include <VexMacros.h>
 

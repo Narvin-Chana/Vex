@@ -1,9 +1,9 @@
 #pragma once
 
-#include <Vex/RHI/RHIImpl/RHITexture.h>
 #include <Vex/Core/Texture.h>
 
 #include <Vex/RHI/RHIBarrier.h>
+#include <Vex/RHI/RHIImpl/RHITexture.h>
 
 #include <Vex/RHI/Vulkan/VkHeaders.h>
 

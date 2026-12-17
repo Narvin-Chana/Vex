@@ -197,7 +197,7 @@ std::string_view FormatUtil::GetHLSLType(TextureFormat format)
 
 u8 FormatUtil::GetNumChannels(TextureFormat format)
 {
-switch (format)
+    switch (format)
     {
     // 8-bit single channel
     case TextureFormat::R8_UNORM:

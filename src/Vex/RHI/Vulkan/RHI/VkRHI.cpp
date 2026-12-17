@@ -8,8 +8,15 @@
 #include <Vex/Core/AccelerationStructure.h>
 #include <Vex/Core/Buffer.h>
 #include <Vex/Core/Logger.h>
-#include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/Core/Platform/PlatformWindow.h>
+#include <Vex/Core/Synchronization.h>
+#include <Vex/Core/Texture.h>
+#include <Vex/Core/Types.h>
+#include <Vex/Core/Utility/Visitor.h>
+#include <VexMacros.h>
+
+#include <Vex/RHI/PhysicalDevice.h>
+#include <Vex/RHI/RHICommandList.h>
 #include <Vex/RHI/RHIImpl/RHIAccelerationStructure.h>
 #include <Vex/RHI/RHIImpl/RHIAllocator.h>
 #include <Vex/RHI/RHIImpl/RHIBuffer.h>
@@ -22,13 +29,6 @@
 #include <Vex/RHI/RHIImpl/RHISwapChain.h>
 #include <Vex/RHI/RHIImpl/RHITexture.h>
 #include <Vex/RHI/RHIImpl/RHITimestampQueryPool.h>
-#include <Vex/Core/Synchronization.h>
-#include <Vex/Core/Texture.h>
-#include <Vex/Core/Types.h>
-#include <Vex/Core/Utility/Visitor.h>
-#include <VexMacros.h>
-
-#include <Vex/RHI/RHICommandList.h>
 #include <Vex/RHI/RHIPhysicalDevice.h>
 #include <Vex/RHI/RHIPipelineState.h>
 
@@ -157,19 +157,17 @@ VkRHI::VkRHI(const PlatformWindowHandle& windowHandle, bool enableGPUDebugLayer,
         ::vk::ValidationFeatureEnableEXT::eSynchronizationValidation,
     };
 
-    ::vk::StructureChain instanceCreateInfoChain{
-        ::vk::InstanceCreateInfo{
-            .pApplicationInfo = &appInfo,
-            .enabledLayerCount = static_cast<u32>(layers.size()),
-            .ppEnabledLayerNames = layers.data(),
-            .enabledExtensionCount = static_cast<u32>(extensions.size()),
-            .ppEnabledExtensionNames = extensions.data(),
-        },
-        ::vk::ValidationFeaturesEXT{
-            .enabledValidationFeatureCount = enabledValidationFeature.size(),
-            .pEnabledValidationFeatures = enabledValidationFeature.data(),
-        }
-    };
+    ::vk::StructureChain instanceCreateInfoChain{ ::vk::InstanceCreateInfo{
+                                                      .pApplicationInfo = &appInfo,
+                                                      .enabledLayerCount = static_cast<u32>(layers.size()),
+                                                      .ppEnabledLayerNames = layers.data(),
+                                                      .enabledExtensionCount = static_cast<u32>(extensions.size()),
+                                                      .ppEnabledExtensionNames = extensions.data(),
+                                                  },
+                                                  ::vk::ValidationFeaturesEXT{
+                                                      .enabledValidationFeatureCount = enabledValidationFeature.size(),
+                                                      .pEnabledValidationFeatures = enabledValidationFeature.data(),
+                                                  } };
 
     if (!enableGPUBasedValidation)
     {
@@ -196,8 +194,10 @@ VkRHI::VkRHI(const PlatformWindowHandle& windowHandle, bool enableGPUDebugLayer,
         ::vk::DebugUtilsMessengerCreateInfoEXT debugCreateInfo;
         using VkSeverity = ::vk::DebugUtilsMessageSeverityFlagBitsEXT;
         using VkMessageType = ::vk::DebugUtilsMessageTypeFlagBitsEXT;
-        debugCreateInfo.messageSeverity = VkSeverity::eVerbose | VkSeverity::eInfo | VkSeverity::eWarning | VkSeverity::eError;
-        debugCreateInfo.messageType = VkMessageType::eGeneral | VkMessageType::eValidation | VkMessageType::ePerformance;
+        debugCreateInfo.messageSeverity =
+            VkSeverity::eVerbose | VkSeverity::eInfo | VkSeverity::eWarning | VkSeverity::eError;
+        debugCreateInfo.messageType =
+            VkMessageType::eGeneral | VkMessageType::eValidation | VkMessageType::ePerformance;
         debugCreateInfo.pfnUserCallback = debugCallback;
         debugUtilsMessenger = VEX_VK_CHECK <<= instance->createDebugUtilsMessengerEXTUnique(debugCreateInfo);
     }
@@ -369,14 +369,12 @@ void VkRHI::Init()
     physDeviceFeatures.geometryShader = true;
 
     ::vk::StructureChain deviceCreateInfoChain{
-        ::vk::DeviceCreateInfo{
-             .queueCreateInfoCount = static_cast<u32>(queueCreateInfos.size()),
-             .pQueueCreateInfos = queueCreateInfos.data(),
-             .enabledExtensionCount = static_cast<u32>(extensions.size()),
-             .ppEnabledExtensionNames = extensions.data(),
-             .pEnabledFeatures = &physDeviceFeatures
-        },
-        ::vk::PhysicalDeviceVulkan11Features {
+        ::vk::DeviceCreateInfo{ .queueCreateInfoCount = static_cast<u32>(queueCreateInfos.size()),
+                                .pQueueCreateInfos = queueCreateInfos.data(),
+                                .enabledExtensionCount = static_cast<u32>(extensions.size()),
+                                .ppEnabledExtensionNames = extensions.data(),
+                                .pEnabledFeatures = &physDeviceFeatures },
+        ::vk::PhysicalDeviceVulkan11Features{
             // Compatibility built-in shader variables for DX12: BaseInstance, BaseVertex and DrawIndex.
             // Required for certain HLSL/Slang SV_ intrinsics to work.
             .storageBuffer16BitAccess = true,
@@ -399,7 +397,7 @@ void VkRHI::Init()
             .vulkanMemoryModel = true,
             .vulkanMemoryModelDeviceScope = true,
         },
-        ::vk::PhysicalDeviceVulkan13Features {
+        ::vk::PhysicalDeviceVulkan13Features{
             // Allows for the use of "discard" in shaders.
             .shaderDemoteToHelperInvocation = true,
             .synchronization2 = true,
@@ -440,12 +438,8 @@ void VkRHI::Init()
             .accelerationStructure = true,
             .descriptorBindingAccelerationStructureUpdateAfterBind = true,
         },
-        ::vk::PhysicalDeviceRayTracingPipelineFeaturesKHR{
-            .rayTracingPipeline = true
-        },
-        ::vk::PhysicalDeviceRayQueryFeaturesKHR{
-            .rayQuery = true
-        }
+        ::vk::PhysicalDeviceRayTracingPipelineFeaturesKHR{ .rayTracingPipeline = true },
+        ::vk::PhysicalDeviceRayQueryFeaturesKHR{ .rayQuery = true }
     };
 
     if (!GPhysicalDevice->IsFeatureSupported(Feature::RayTracing))

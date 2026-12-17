@@ -28,7 +28,7 @@ enum class GPUDeviceType : u8
 {
     Discrete,   // A dedicated video card, i.e. NVIDIA RTX 3080.
     Integrated, // An integrated video card, i.e. AMD Radeon Graphics.
-    Other, // Other unknown device types (ie virtual video cards or other).
+    Other,      // Other unknown device types (ie virtual video cards or other).
 };
 
 // IMPORTANT:

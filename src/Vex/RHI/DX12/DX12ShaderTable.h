@@ -3,8 +3,9 @@
 #include <string_view>
 
 #include <Vex/Core/Containers/Span.h>
-#include <Vex/RHI/RHIImpl/RHIBuffer.h>
 #include <Vex/Core/Utility/MaybeUninitialized.h>
+
+#include <Vex/RHI/RHIImpl/RHIBuffer.h>
 
 namespace vex::dx12
 {

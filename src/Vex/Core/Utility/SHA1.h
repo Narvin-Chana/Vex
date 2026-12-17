@@ -2,8 +2,8 @@
 
 #pragma once
 #include <array>
-#include <string>
 #include <cstdint>
+#include <string>
 
 class SHA1
 {

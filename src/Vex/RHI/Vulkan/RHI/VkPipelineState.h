@@ -75,7 +75,10 @@ private:
 class VkRayTracingPipelineState final : public RHIRayTracingPipelineStateBase
 {
 public:
-    VkRayTracingPipelineState(std::string name, const Key& key, NonNullPtr<VkGPUContext> ctx, ::vk::PipelineCache psoCache);
+    VkRayTracingPipelineState(std::string name,
+                              const Key& key,
+                              NonNullPtr<VkGPUContext> ctx,
+                              ::vk::PipelineCache psoCache);
     VkRayTracingPipelineState(VkRayTracingPipelineState&&) = default;
     VkRayTracingPipelineState& operator=(VkRayTracingPipelineState&&) = default;
     virtual ShaderTableBuffers Compile(const RayTracingShaderCollection& shaderCollection,

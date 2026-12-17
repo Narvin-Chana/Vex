@@ -342,8 +342,7 @@ constexpr DXGI_FORMAT GetTypelessFormatForDepthStencilCompatibleDX12Format(DXGI_
     }
 }
 
-constexpr DXGI_FORMAT GetDX12FormatForShaderResourceViewFormat(DXGI_FORMAT typelessFormat,
-                                                                      TextureAspect aspect)
+constexpr DXGI_FORMAT GetDX12FormatForShaderResourceViewFormat(DXGI_FORMAT typelessFormat, TextureAspect aspect)
 {
     switch (typelessFormat)
     {

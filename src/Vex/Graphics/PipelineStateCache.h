@@ -2,10 +2,9 @@
 
 #include <unordered_map>
 
+#include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHIImpl/RHIPipelineState.h>
 #include <Vex/RHI/RHIImpl/RHIResourceLayout.h>
-
-#include <Vex/RHI/RHIFwd.h>
 
 namespace vex
 {
