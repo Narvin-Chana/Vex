@@ -5,7 +5,6 @@
 namespace vex::vk
 {
 
-class VkAllocator;
 class VkCommandList;
 class VkCommandPool;
 class VkDescriptorPool;
@@ -31,7 +30,6 @@ namespace vex
 // Vulkan better with DX12.
 inline constexpr u64 GMaxTheoreticalLocalConstantsByteSize = 256;
 
-using RHIAllocator = vk::VkAllocator;
 using RHICommandList = vk::VkCommandList;
 using RHICommandPool = vk::VkCommandPool;
 using RHIDescriptorPool = vk::VkDescriptorPool;

@@ -16,7 +16,7 @@ struct DX12GPUContext;
 
 using HeapType = ResourceMemoryLocality;
 
-class DX12Allocator final : public RHIAllocatorBase
+class DX12Allocator final : public RHIAllocator
 {
 public:
     explicit DX12Allocator(NonNullPtr<DX12GPUContext> ctx);
@@ -27,13 +27,7 @@ public:
                                 u64 forcedAlignment = 0,
                                 D3D12_BARRIER_LAYOUT initialLayout = D3D12_BARRIER_LAYOUT_UNDEFINED,
                                 const std::optional<D3D12_CLEAR_VALUE>& optionalClearValue = std::nullopt);
-    void FreeResource(const Allocation& allocation);
 
-protected:
-    virtual void OnPageAllocated(PageHandle pageHandle, u32 heapIndex) override;
-    virtual void OnPageFreed(PageHandle pageHandle, u32 heapIndex) override;
-
-private:
     NonNullPtr<DX12GPUContext> ctx;
 
     // Contains all API-specific data for a specific freeList handle.
@@ -44,3 +38,9 @@ private:
 };
 
 } // namespace vex::dx12
+
+template <>
+struct vex::RHIImplType<vex::RHIAllocator>
+{
+    using Type = dx12::DX12Allocator;
+};

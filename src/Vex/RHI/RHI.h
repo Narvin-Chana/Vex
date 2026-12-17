@@ -79,7 +79,7 @@ public:
 
     RHIDescriptorPool CreateDescriptorPool();
 
-    RHIAllocator CreateAllocator();
+    std::unique_ptr<RHIAllocator> CreateAllocator();
 
     RHITimestampQueryPool CreateTimestampQueryPool(RHIAllocator& allocator);
 

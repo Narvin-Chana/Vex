@@ -4,7 +4,6 @@
 #include <Vex/Core/Platform/PlatformWindow.h>
 #include <Vex/Core/Platform/Windows/HRChecker.h>
 
-#include <Vex/RHI/RHIImpl/RHIAllocator.h>
 #include <Vex/RHI/RHIImpl/RHICommandPool.h>
 #include <Vex/RHI/RHIImpl/RHIDescriptorPool.h>
 #include <Vex/RHI/RHIImpl/RHIFence.h>
@@ -15,6 +14,7 @@
 #include <Vex/RHI/Synchronization.h>
 
 #include <Vex/RHI/DX12/DX12AccelerationStructure.h>
+#include <Vex/RHI/DX12/DX12Allocator.h>
 #include <Vex/RHI/DX12/DX12Buffer.h>
 #include <Vex/RHI/DX12/DX12Debug.h>
 #include <Vex/RHI/DX12/DX12PhysicalDevice.h>
@@ -232,9 +232,9 @@ RHIDescriptorPool RHI::CreateDescriptorPool()
     return dx12::DX12DescriptorPool(Impl().ctx);
 }
 
-RHIAllocator RHI::CreateAllocator()
+std::unique_ptr<RHIAllocator> RHI::CreateAllocator()
 {
-    return dx12::DX12Allocator(Impl().ctx);
+    return std::make_unique<dx12::DX12Allocator>(Impl().ctx);
 }
 
 RHITimestampQueryPool RHI::CreateTimestampQueryPool(RHIAllocator& allocator)

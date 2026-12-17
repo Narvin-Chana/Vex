@@ -336,7 +336,7 @@ void VkTexture::CreateImage(RHIAllocator& allocator)
     ::vk::MemoryRequirements imageMemoryReq = ctx->device->getImageMemoryRequirements(*imageTmp);
 
 #if VEX_USE_CUSTOM_RESOURCE_ALLOCATOR
-    auto [memory, newAllocation] = allocator.AllocateResource(desc.memoryLocality, imageMemoryReq);
+    auto [memory, newAllocation] = allocator.Impl().AllocateResource(desc.memoryLocality, imageMemoryReq);
     allocation = newAllocation;
     VEX_VK_CHECK << ctx->device->bindImageMemory(*imageTmp, memory, allocation.memoryRange.offset);
 #else

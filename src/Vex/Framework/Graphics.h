@@ -21,8 +21,8 @@
 #include <Vex/RHI/MappedMemory.h>
 #include <Vex/RHI/QueueType.h>
 #include <Vex/RHI/RHI.h>
+#include <Vex/RHI/RHIAllocator.h>
 #include <Vex/RHI/RHIFwd.h>
-#include <Vex/RHI/RHIImpl/RHIAllocator.h>
 #include <Vex/RHI/RHIImpl/RHICommandPool.h>
 #include <Vex/RHI/RHIImpl/RHIDescriptorPool.h>
 #include <Vex/RHI/RHIImpl/RHISwapChain.h>
@@ -238,7 +238,7 @@ private:
 
     MaybeUninitialized<PipelineStateCache> psCache;
 
-    MaybeUninitialized<RHIAllocator> allocator;
+    std::unique_ptr<RHIAllocator> allocator;
 
     MaybeUninitialized<RHISwapChain> swapChain;
 
