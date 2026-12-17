@@ -44,53 +44,11 @@ VULKAN_HPP_DEFAULT_DISPATCH_LOADER_DYNAMIC_STORAGE
 namespace vex::vk
 {
 
-struct DispatcherLifetime
-{
-    ::vk::Instance rhiInstance;
-    ::vk::UniqueInstance tmpInstance;
-
-    DispatcherLifetime()
-    {
-        VULKAN_HPP_DEFAULT_DISPATCHER = {};
-        VULKAN_HPP_DEFAULT_DISPATCHER.init();
-        tmpInstance = VEX_VK_CHECK <<= ::vk::createInstanceUnique({});
-        VULKAN_HPP_DEFAULT_DISPATCHER.init(*tmpInstance);
-    }
-
-    ::vk::Instance GetInstance()
-    {
-        if (rhiInstance)
-        {
-            return rhiInstance;
-        }
-
-        if (!tmpInstance)
-        {
-            tmpInstance = VEX_VK_CHECK <<= ::vk::createInstanceUnique({});
-            VULKAN_HPP_DEFAULT_DISPATCHER.init(*tmpInstance);
-        }
-
-        return *tmpInstance;
-    }
-
-    void SetInstance(::vk::Instance instance)
-    {
-        VULKAN_HPP_DEFAULT_DISPATCHER.init(instance);
-        rhiInstance = instance;
-        tmpInstance.reset();
-    }
-
-    void SetDevice(::vk::Device device)
-    {
-        VULKAN_HPP_DEFAULT_DISPATCHER.init(device);
-    }
-};
-
-static DispatcherLifetime GDispatcherLifetime{};
-
 VkRHI::VkRHI(const PlatformWindowHandle& windowHandle, bool enableGPUDebugLayer, bool enableGPUBasedValidation)
 {
     // Reset global dispatcher, avoids potentially using stale pointers if a VulkanRHI was created previously.
+    VULKAN_HPP_DEFAULT_DISPATCHER.init();
+
     ::vk::ApplicationInfo appInfo{
         .pApplicationName = "Vex Vulkan App",
         .applicationVersion = VK_MAKE_VERSION(1, 0, 0),
@@ -175,7 +133,7 @@ VkRHI::VkRHI(const PlatformWindowHandle& windowHandle, bool enableGPUDebugLayer,
     }
 
     instance = VEX_VK_CHECK <<= ::vk::createInstanceUnique(instanceCreateInfoChain.get<::vk::InstanceCreateInfo>());
-    GDispatcherLifetime.SetInstance(*instance);
+    VULKAN_HPP_DEFAULT_DISPATCHER.init(*instance);
 
     VEX_LOG(Info, "Created VK instance with layers:");
     for (auto layer : layers)
@@ -302,11 +260,6 @@ SyncToken VkRHI::SubmitToQueue(QueueType queueType,
     return SyncToken{ queueType, signalValue };
 }
 
-VkRHI::DispatchRHILifetime::~DispatchRHILifetime()
-{
-    GDispatcherLifetime.SetInstance(nullptr);
-}
-
 NonNullPtr<VkGPUContext> VkRHI::GetGPUContext()
 {
     if (!ctx)
@@ -330,9 +283,7 @@ std::vector<std::unique_ptr<RHIPhysicalDevice>> RHI::EnumeratePhysicalDevices()
 {
     std::vector<std::unique_ptr<RHIPhysicalDevice>> physicalDevices;
 
-    ::vk::Instance instance = vk::GDispatcherLifetime.GetInstance();
-
-    std::vector<::vk::PhysicalDevice> vkPhysicalDevices = VEX_VK_CHECK <<= instance.enumeratePhysicalDevices();
+    std::vector<::vk::PhysicalDevice> vkPhysicalDevices = VEX_VK_CHECK <<= Impl().instance->enumeratePhysicalDevices();
     if (vkPhysicalDevices.empty())
     {
         VEX_LOG(Fatal, "No physical devices compatible with Vulkan were found!");
@@ -341,7 +292,8 @@ std::vector<std::unique_ptr<RHIPhysicalDevice>> RHI::EnumeratePhysicalDevices()
     physicalDevices.reserve(vkPhysicalDevices.size());
     for (const ::vk::PhysicalDevice& dev : vkPhysicalDevices)
     {
-        std::unique_ptr<vk::VkPhysicalDevice> newDevice = std::make_unique<vk::VkPhysicalDevice>(dev);
+        std::unique_ptr<vk::VkPhysicalDevice> newDevice =
+            std::make_unique<vk::VkPhysicalDevice>(dev, VULKAN_HPP_DEFAULT_DISPATCHER);
         if (newDevice->SupportsMinimalRequirements())
         {
             physicalDevices.push_back(std::move(newDevice));
@@ -539,7 +491,7 @@ void RHI::InitDevice()
     }
 
     device = VEX_VK_CHECK <<= physDevice.createDeviceUnique(deviceCreateInfoChain.get<::vk::DeviceCreateInfo>());
-    vk::GDispatcherLifetime.SetDevice(*device);
+    VULKAN_HPP_DEFAULT_DISPATCHER.init(*device);
 
     VEX_LOG(Info, "Created VK device with extensions:");
     for (auto deviceExtension : extensions)
@@ -792,6 +744,28 @@ void RHI::FlushGPU()
         // Now wait for the semaphore itself to be done signaling.
         VEX_VK_CHECK << queue.queue.waitIdle();
     }
+}
+
+std::vector<PhysicalDeviceInfo> GetSupportedDevices()
+{
+    ::vk::detail::DispatchLoaderDynamic dispatcher;
+    dispatcher.init();
+    ::vk::UniqueInstance instance = VEX_VK_CHECK <<= ::vk::createInstanceUnique({}, nullptr, dispatcher);
+    dispatcher.init(*instance);
+
+    std::vector<::vk::PhysicalDevice> vkPhysicalDevices = VEX_VK_CHECK <<=
+        instance->enumeratePhysicalDevices(dispatcher);
+
+    std::vector<PhysicalDeviceInfo> infos;
+    for (const ::vk::PhysicalDevice& dev : vkPhysicalDevices)
+    {
+        vk::VkPhysicalDevice device(dev, dispatcher);
+        if (device.SupportsMinimalRequirements())
+        {
+            infos.push_back(device.info);
+        }
+    }
+    return infos;
 }
 
 } // namespace vex

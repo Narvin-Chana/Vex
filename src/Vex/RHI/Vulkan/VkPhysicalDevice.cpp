@@ -8,50 +8,52 @@
 namespace vex::vk
 {
 
-VkPhysicalDevice::VkPhysicalDevice(const ::vk::PhysicalDevice& dev)
+VkPhysicalDevice::VkPhysicalDevice(const ::vk::PhysicalDevice& dev,
+                                   const ::vk::detail::DispatchLoaderDynamic& dispatcher)
     : physicalDevice(dev)
 {
-    info.deviceName = dev.getProperties().deviceName.data();
-    info.videoMemoryMB = GetDeviceVRAMSize(dev);
+    info.deviceName = dev.getProperties(dispatcher).deviceName.data();
+    info.videoMemoryMB = GetDeviceVRAMSize(dev, dispatcher);
 
-    deviceProperties = physicalDevice.getProperties();
-    deviceFeatures = physicalDevice.getFeatures();
+    deviceProperties = physicalDevice.getProperties(dispatcher);
+    deviceFeatures = physicalDevice.getFeatures(dispatcher);
     info.deviceType = GetDeviceType();
 
     // Get vk 1.2 features
     ::vk::PhysicalDeviceFeatures2 features2_vk12;
     features2_vk12.setPNext(&vulkan12Features);
-    physicalDevice.getFeatures2(&features2_vk12);
+    physicalDevice.getFeatures2(&features2_vk12, dispatcher);
 
     // Get vk 1.3 features
     ::vk::PhysicalDeviceFeatures2 features2_vk13;
     features2_vk13.setPNext(&vulkan13Features);
-    physicalDevice.getFeatures2(&features2_vk13);
+    physicalDevice.getFeatures2(&features2_vk13, dispatcher);
 
     // Get mesh shader features
     ::vk::PhysicalDeviceFeatures2 meshShaderFeatures2;
     meshShaderFeatures2.setPNext(&meshShaderFeatures);
-    physicalDevice.getFeatures2(&meshShaderFeatures2);
+    physicalDevice.getFeatures2(&meshShaderFeatures2, dispatcher);
 
     // Get ray tracing features
     ::vk::PhysicalDeviceFeatures2 rayTracingFeatures2;
     rayTracingFeatures2.setPNext(&rayTracingFeatures);
-    physicalDevice.getFeatures2(&rayTracingFeatures2);
+    physicalDevice.getFeatures2(&rayTracingFeatures2, dispatcher);
 
     // Get descriptor indexing features
     ::vk::PhysicalDeviceFeatures2 descriptorIndexingFeatures2;
     descriptorIndexingFeatures2.setPNext(&descriptorIndexingFeatures);
-    physicalDevice.getFeatures2(&descriptorIndexingFeatures2);
+    physicalDevice.getFeatures2(&descriptorIndexingFeatures2, dispatcher);
 
     // Get acceleration structure properties
     ::vk::PhysicalDeviceProperties2 accelerationStructureProperties2;
     accelerationStructureProperties2.pNext = &accelerationStructureProperties;
-    physicalDevice.getProperties2(&accelerationStructureProperties2);
+    physicalDevice.getProperties2(&accelerationStructureProperties2, dispatcher);
 }
 
-double VkPhysicalDevice::GetDeviceVRAMSize(const ::vk::PhysicalDevice& physicalDevice)
+double VkPhysicalDevice::GetDeviceVRAMSize(const ::vk::PhysicalDevice& physicalDevice,
+                                           const ::vk::detail::DispatchLoaderDynamic& dispatcher)
 {
-    ::vk::PhysicalDeviceMemoryProperties memoryProperties = physicalDevice.getMemoryProperties();
+    ::vk::PhysicalDeviceMemoryProperties memoryProperties = physicalDevice.getMemoryProperties(dispatcher);
 
     double totalDeviceLocalMemoryMB = 0;
     for (u32 i = 0; i < memoryProperties.memoryHeapCount; ++i)

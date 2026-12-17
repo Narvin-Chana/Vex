@@ -18,7 +18,7 @@ std::unique_ptr<RHI> CreateRHI(const CreateRHIDesc& desc)
 
     std::unique_ptr<RHI> rhi = RHI::CreateBackend(desc);
 
-    std::vector<std::unique_ptr<RHIPhysicalDevice>> physicalDevices = RHI::EnumeratePhysicalDevices();
+    std::vector<std::unique_ptr<RHIPhysicalDevice>> physicalDevices = rhi->EnumeratePhysicalDevices();
     if (physicalDevices.empty())
     {
         VEX_LOG(Fatal,
@@ -58,17 +58,6 @@ std::unique_ptr<RHI> CreateRHI(const CreateRHIDesc& desc)
     rhi->InitDevice();
 
     return rhi;
-}
-
-std::vector<PhysicalDeviceInfo> GetSupportedDevices()
-{
-    std::vector<std::unique_ptr<RHIPhysicalDevice>> devices = RHI::EnumeratePhysicalDevices();
-
-    std::vector<PhysicalDeviceInfo> infos(devices.size());
-    std::ranges::transform(devices,
-                           infos.begin(),
-                           [](const std::unique_ptr<RHIPhysicalDevice>& device) { return device->info; });
-    return infos;
 }
 
 } // namespace vex
