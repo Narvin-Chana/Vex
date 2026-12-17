@@ -186,9 +186,6 @@ public:
     // Returns Query or status if query is not yet ready
     [[nodiscard]] std::expected<Query, QueryStatus> GetTimestampValue(QueryHandle handle);
 
-    // Returns the Vex supported physical devices
-    static std::vector<PhysicalDeviceInfo> GetSupportedDevices();
-
 private:
     void EnqueueCPUWork(CPUCallback&& callback, Span<const SyncToken> tokens);
     void ExecuteCPUWork();

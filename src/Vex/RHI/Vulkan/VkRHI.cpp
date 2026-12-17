@@ -321,11 +321,9 @@ NonNullPtr<VkGPUContext> VkRHI::GetGPUContext()
 namespace vex
 {
 
-std::unique_ptr<RHI> CreateRHI(const PlatformWindowHandle& windowHandle,
-                               bool enableGPUDebugLayer,
-                               bool enableGPUBasedValidation)
+std::unique_ptr<RHI> RHI::CreateBackend(const CreateRHIDesc& desc)
 {
-    return std::make_unique<vk::VkRHI>(windowHandle, enableGPUDebugLayer, enableGPUBasedValidation);
+    return std::make_unique<vk::VkRHI>(desc.windowHandle, desc.enableGPUDebugLayer, desc.enableGPUBasedValidation);
 }
 
 std::vector<std::unique_ptr<RHIPhysicalDevice>> RHI::EnumeratePhysicalDevices()
@@ -353,7 +351,7 @@ std::vector<std::unique_ptr<RHIPhysicalDevice>> RHI::EnumeratePhysicalDevices()
     return physicalDevices;
 }
 
-void RHI::Init()
+void RHI::InitDevice()
 {
     auto& self = Impl();
     auto& physDevice = self.physDevice;

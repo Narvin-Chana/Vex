@@ -3,6 +3,7 @@ add_library(VexRHI OBJECT
         Formats.cpp
         MappedMemory.cpp
         PipelineState.cpp
+        RHI.cpp
         RHIAccelerationStructure.cpp
         RHIAllocator.cpp
         RHIBuffer.cpp
