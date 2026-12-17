@@ -92,7 +92,7 @@ const RHIAccelerationStructureBuildInfo& VkAccelerationStructure::SetupBLASBuild
             u32 triangleCount = vertexCount / 3;
             if (geom.indexBufferView)
             {
-                switch (geom.indexBufferView->format)
+                switch (geom.indexBufferView->view.format)
                 {
                 case IndexFormat::U16:
                     indexType = ::vk::IndexType::eUint16;
@@ -104,8 +104,8 @@ const RHIAccelerationStructureBuildInfo& VkAccelerationStructure::SetupBLASBuild
                     VEX_ASSERT(false, "Unsupported index format");
                 }
                 const u32 indexCount =
-                    geom.indexBufferView->region.GetByteSize(geom.indexBufferView->buffer->GetDesc()) /
-                    (std::to_underlying(geom.indexBufferView->format) / 8);
+                    geom.indexBufferView->view.region.GetByteSize(geom.indexBufferView->buffer->GetDesc()) /
+                    (std::to_underlying(geom.indexBufferView->view.format) / 8);
                 triangleCount = indexCount / 3;
             }
 
@@ -128,7 +128,8 @@ const RHIAccelerationStructureBuildInfo& VkAccelerationStructure::SetupBLASBuild
 
             ranges.push_back(::vk::AccelerationStructureBuildRangeInfoKHR{
                 .primitiveCount = triangleCount,
-                .primitiveOffset = static_cast<u32>(geom.indexBufferView ? geom.indexBufferView->region.byteOffset : 0),
+                .primitiveOffset =
+                    static_cast<u32>(geom.indexBufferView ? geom.indexBufferView->view.region.byteOffset : 0),
                 .firstVertex = 0,
                 .transformOffset =
                     geom.transformBufferView ? static_cast<u32>(geom.transformBufferView->view.region.byteOffset) : 0,
@@ -199,10 +200,10 @@ const RHIAccelerationStructureBuildInfo& VkAccelerationStructure::SetupTLASBuild
 std::vector<std::byte> VkAccelerationStructure::GetInstanceBufferData(const RHITLASBuildDesc& desc)
 {
     std::vector<::vk::AccelerationStructureInstanceKHR> instances;
-    for (u32 i = 0; i < desc.instances.size(); i++)
+    for (const RHITLASInstanceDesc& tlasDesc : desc.instances)
     {
-        const TLASInstanceDesc& instance = desc.instances[i];
-        const NonNullPtr<RHIAccelerationStructure> as = desc.perInstanceBLAS[i];
+        const TLASInstance& instance = tlasDesc.instance;
+        const NonNullPtr<RHIAccelerationStructure> as = tlasDesc.blas;
 
         instances.push_back(::vk::AccelerationStructureInstanceKHR{
             .transform = VkAccelerationStructure_Internal::GetVkTransformMatrix(instance.transform),

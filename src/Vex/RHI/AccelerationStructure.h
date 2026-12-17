@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <string>
 
 #include <Vex/Core/Types.h>
@@ -72,6 +73,27 @@ enum class ASInstance : u8
 VEX_ENUM_FLAG_BITS(ASInstance);
 
 // clang-format on
+
+struct TLASInstance
+{
+    // 3x4 row-major transform matrix.
+    std::array<float, 3 * 4> transform{
+        // clang-format off
+        1, 0, 0, 0,
+        0, 1, 0, 0,
+        0, 0, 1, 0,
+        // clang-format on
+    };
+
+    // Custom InstanceID for user usage in RT shaders.
+    u32 instanceID : 24 = 0;
+    // Custom InstanceMask for user usage in RT shaders.
+    u32 instanceMask : 8 = 0xFF;
+    // Shader Binding Table (SBT) offset.
+    u32 instanceContributionToHitGroupIndex = 0;
+    // Flags for the instance.
+    Flags<ASInstance> instanceFlags = ASInstance::ForceOpaque;
+};
 
 struct AccelerationStructureDesc
 {

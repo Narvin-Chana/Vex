@@ -9,9 +9,9 @@
 #include <Vex/Core/Utility/ByteUtils.h>
 #include <Vex/Core/Utility/Visitor.h>
 #include <Vex/Framework/CommandContext.h>
-#include <Vex/Framework/Validation.h>
 #include <Vex/Framework/ResourceBindingUtils.h>
 #include <Vex/Framework/ResourceCleanup.h>
+#include <Vex/Framework/Validation.h>
 #include <VexMacros.h>
 
 #include <Vex/RHI/PhysicalDevice.h>
@@ -173,9 +173,9 @@ void Graphics::Present(Span<const SyncToken> dependencies)
         NonNullPtr<RHICommandList> cmdList = commandPool->GetOrCreateCommandList(QueueType::Graphics);
         cmdList->Open();
 
-        RHIBarrierSync srcSync = RHIBarrierSync::None;
-        RHIBarrierAccess srcAccess = RHIBarrierAccess::NoAccess;
-        RHITextureLayout srcLayout = RHITextureLayout::Common;
+        BarrierSync srcSync = BarrierSync::None;
+        BarrierAccess srcAccess = BarrierAccess::NoAccess;
+        TextureLayout srcLayout = TextureLayout::Common;
         const auto [bbSrcSync, bbSrcAccess, bbSrcLayout] =
             backBufferState.Get(backBuffer->GetDesc(), TextureSubresource{});
 
@@ -183,22 +183,22 @@ void Graphics::Present(Span<const SyncToken> dependencies)
             RHITextureBarrier{
                 .texture = presentTexture,
                 .subresource = TextureSubresource{},
-                .srcSync = srcSync,
-                .dstSync = RHIBarrierSync::Copy,
-                .srcAccess = srcAccess,
-                .dstAccess = RHIBarrierAccess::CopySource,
+                .barrier = { .srcSync = srcSync,
+                             .dstSync = BarrierSync::Copy,
+                             .srcAccess = srcAccess,
+                             .dstAccess = BarrierAccess::CopySource },
                 .srcLayout = srcLayout,
-                .dstLayout = RHITextureLayout::CopySource,
+                .dstLayout = TextureLayout::CopySource,
             },
             RHITextureBarrier{
                 .texture = *backBuffer,
                 .subresource = TextureSubresource{},
-                .srcSync = bbSrcSync,
-                .dstSync = RHIBarrierSync::Copy,
-                .srcAccess = bbSrcAccess,
-                .dstAccess = RHIBarrierAccess::CopyDest,
+                .barrier = { .srcSync = bbSrcSync,
+                             .dstSync = BarrierSync::Copy,
+                             .srcAccess = bbSrcAccess,
+                             .dstAccess = BarrierAccess::CopyDest },
                 .srcLayout = bbSrcLayout,
-                .dstLayout = RHITextureLayout::CopyDest,
+                .dstLayout = TextureLayout::CopyDest,
             },
         };
         cmdList->EmitBarriers({}, barriers, {});
@@ -206,22 +206,22 @@ void Graphics::Present(Span<const SyncToken> dependencies)
         RHITextureBarrier backBufferBarrier{
             .texture = *backBuffer,
             .subresource = {},
-            .srcSync = RHIBarrierSync::Copy,
-            .dstSync = RHIBarrierSync::AllGraphics,
-            .srcAccess = RHIBarrierAccess::CopyDest,
-            .dstAccess = RHIBarrierAccess::NoAccess,
-            .srcLayout = RHITextureLayout::CopyDest,
-            .dstLayout = RHITextureLayout::Present,
+            .barrier = { .srcSync = BarrierSync::Copy,
+                         .dstSync = BarrierSync::AllGraphics,
+                         .srcAccess = BarrierAccess::CopyDest,
+                         .dstAccess = BarrierAccess::NoAccess },
+            .srcLayout = TextureLayout::CopyDest,
+            .dstLayout = TextureLayout::Present,
         };
         RHITextureBarrier presentTextureBarrier{
             .texture = presentTexture,
             .subresource = {},
-            .srcSync = RHIBarrierSync::Copy,
-            .dstSync = RHIBarrierSync::None,
-            .srcAccess = RHIBarrierAccess::CopySource,
-            .dstAccess = RHIBarrierAccess::NoAccess,
-            .srcLayout = RHITextureLayout::CopySource,
-            .dstLayout = RHITextureLayout::Common,
+            .barrier = { .srcSync = BarrierSync::Copy,
+                         .dstSync = BarrierSync::None,
+                         .srcAccess = BarrierAccess::CopySource,
+                         .dstAccess = BarrierAccess::NoAccess },
+            .srcLayout = TextureLayout::CopySource,
+            .dstLayout = TextureLayout::Common,
         };
         cmdList->EmitBarriers({}, { backBufferBarrier, presentTextureBarrier }, {});
         cmdList->Close();
@@ -232,13 +232,11 @@ void Graphics::Present(Span<const SyncToken> dependencies)
         // Certain swapchains reset the state of the backbuffer to Undefined after presenting.
         if (GPhysicalDevice->HasCapability(Capability::PresentResetsBackBufferToUndefined))
         {
-            backBufferState.SetUniform(
-                { RHIBarrierSync::None, RHIBarrierAccess::NoAccess, RHITextureLayout::Undefined });
+            backBufferState.SetUniform({ BarrierSync::None, BarrierAccess::NoAccess, TextureLayout::Undefined });
         }
         else
         {
-            backBufferState.SetUniform(
-                { RHIBarrierSync::AllGraphics, RHIBarrierAccess::NoAccess, RHITextureLayout::Present });
+            backBufferState.SetUniform({ BarrierSync::AllGraphics, BarrierAccess::NoAccess, TextureLayout::Present });
         }
     }
 
@@ -696,12 +694,12 @@ std::optional<SyncToken> Graphics::FlushPendingInitializations(Span<const Comman
         RHITextureBarrier barrier{
             .texture = GetRHITexture(texture.handle),
             .subresource = TextureSubresource{},
-            .srcSync = RHIBarrierSync::None,
-            .dstSync = RHIBarrierSync::None,
-            .srcAccess = RHIBarrierAccess::NoAccess,
-            .dstAccess = RHIBarrierAccess::NoAccess,
-            .srcLayout = RHITextureLayout::Undefined,
-            .dstLayout = RHITextureLayout::Common,
+            .barrier = { .srcSync = BarrierSync::None,
+                         .dstSync = BarrierSync::None,
+                         .srcAccess = BarrierAccess::NoAccess,
+                         .dstAccess = BarrierAccess::NoAccess },
+            .srcLayout = TextureLayout::Undefined,
+            .dstLayout = TextureLayout::Common,
         };
 
         // A clear is needed for RT/DS-compatible textures before first use, as per DX12/Vulkan API requirements.
@@ -713,7 +711,7 @@ std::optional<SyncToken> Graphics::FlushPendingInitializations(Span<const Comman
             ctx.textureStates[texture.handle].Set(texture.desc,
                                                   {},
                                                   RHITextureState{
-                                                      .layout = RHITextureLayout::Undefined,
+                                                      .layout = TextureLayout::Undefined,
                                                   });
 
             ctx.ClearTexture(texture);
@@ -722,8 +720,8 @@ std::optional<SyncToken> Graphics::FlushPendingInitializations(Span<const Comman
             // since we just called ClearTexture.
             const auto& textureStatesMap = ctx.textureStates[texture.handle];
             const auto& states = textureStatesMap.Get(texture.desc, {});
-            barrier.srcSync = states.sync;
-            barrier.srcAccess = states.access;
+            barrier.barrier.srcSync = states.sync;
+            barrier.barrier.srcAccess = states.access;
             barrier.srcLayout = states.layout;
         }
 
@@ -758,18 +756,18 @@ void Graphics::PrepareCommandContextForSubmission(CommandContext& ctx)
 
         ctx.EnqueueTextureBarrier(touchedTex,
                                   TextureSubresource{},
-                                  RHIBarrierSync::None,
-                                  RHIBarrierAccess::NoAccess,
-                                  RHITextureLayout::Common);
+                                  BarrierSync::None,
+                                  BarrierAccess::NoAccess,
+                                  TextureLayout::Common);
     }
 
     // Flush all resource writes using global barriers, for the reads and writes of the next contexts.
-    for (const RHIBarrierAccess dstAccess : { RHIBarrierAccess::MemoryRead, RHIBarrierAccess::MemoryWrite })
+    for (const BarrierAccess dstAccess : { BarrierAccess::MemoryRead, BarrierAccess::MemoryWrite })
     {
         ctx.EnqueueGlobalBarrier({
-            .srcSync = RHIBarrierSync::AllCommands,
-            .dstSync = RHIBarrierSync::AllCommands,
-            .srcAccess = RHIBarrierAccess::MemoryWrite,
+            .srcSync = BarrierSync::AllCommands,
+            .dstSync = BarrierSync::AllCommands,
+            .srcAccess = BarrierAccess::MemoryWrite,
             .dstAccess = dstAccess,
         });
     }

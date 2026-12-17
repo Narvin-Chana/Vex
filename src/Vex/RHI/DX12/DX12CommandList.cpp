@@ -296,9 +296,9 @@ RHITextureState DX12CommandList::GetClearTextureBarrierState(const TextureDesc& 
 {
     const bool isDS = desc.usage & TextureUsage::DepthStencil;
     return {
-        isDS ? RHIBarrierSync::DepthStencil : RHIBarrierSync::RenderTarget,
-        isDS ? RHIBarrierAccess::DepthStencilReadWrite : RHIBarrierAccess::RenderTarget,
-        isDS ? RHITextureLayout::DepthStencilWrite : RHITextureLayout::RenderTarget,
+        isDS ? BarrierSync::DepthStencil : BarrierSync::RenderTarget,
+        isDS ? BarrierAccess::DepthStencilReadWrite : BarrierAccess::RenderTarget,
+        isDS ? TextureLayout::DepthStencilWrite : TextureLayout::RenderTarget,
     };
 }
 
@@ -395,7 +395,7 @@ void DX12CommandList::ClearTexture(RHITexture& texture,
 
 void DX12CommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
                                    Span<const RHITextureBarrier> textureBarriers,
-                                   Span<const RHIGlobalBarrier> globalBarriers)
+                                   Span<const GlobalBarrier> globalBarriers)
 {
     scratchBufferBarriers.clear();
     scratchBufferBarriers.reserve(bufferBarriers.size());
@@ -406,10 +406,10 @@ void DX12CommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
             (BufferUsage::ShaderReadWrite | BufferUsage::AccelerationStructure | BufferUsage::Scratch);
 
         D3D12_BUFFER_BARRIER dx12Barrier = {};
-        dx12Barrier.SyncBefore = RHIBarrierSyncToDX12(bb.srcSync);
-        dx12Barrier.SyncAfter = RHIBarrierSyncToDX12(bb.dstSync);
-        dx12Barrier.AccessBefore = RHIBarrierAccessToDX12(bb.srcAccess, type, false, bufferAllowsUnorderedAccess);
-        dx12Barrier.AccessAfter = RHIBarrierAccessToDX12(bb.dstAccess, type, false, bufferAllowsUnorderedAccess);
+        dx12Barrier.SyncBefore = BarrierSyncToDX12(bb.barrier.srcSync);
+        dx12Barrier.SyncAfter = BarrierSyncToDX12(bb.barrier.dstSync);
+        dx12Barrier.AccessBefore = BarrierAccessToDX12(bb.barrier.srcAccess, type, false, bufferAllowsUnorderedAccess);
+        dx12Barrier.AccessAfter = BarrierAccessToDX12(bb.barrier.dstAccess, type, false, bufferAllowsUnorderedAccess);
         dx12Barrier.pResource = bb.buffer->Impl().GetNativeBuffer();
         // Buffer range - for now, barrier entire buffer.
         dx12Barrier.Offset = 0;
@@ -425,12 +425,12 @@ void DX12CommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
 
         // Check if we can use the fast-path.
         D3D12_TEXTURE_BARRIER dx12Barrier = {};
-        dx12Barrier.SyncBefore = RHIBarrierSyncToDX12(tb.srcSync);
-        dx12Barrier.SyncAfter = RHIBarrierSyncToDX12(tb.dstSync);
-        dx12Barrier.AccessBefore = RHIBarrierAccessToDX12(tb.srcAccess, type, true, textureAllowsUnorderedAccess);
-        dx12Barrier.AccessAfter = RHIBarrierAccessToDX12(tb.dstAccess, type, true, textureAllowsUnorderedAccess);
-        dx12Barrier.LayoutBefore = RHITextureLayoutToDX12(tb.srcLayout);
-        dx12Barrier.LayoutAfter = RHITextureLayoutToDX12(tb.dstLayout);
+        dx12Barrier.SyncBefore = BarrierSyncToDX12(tb.barrier.srcSync);
+        dx12Barrier.SyncAfter = BarrierSyncToDX12(tb.barrier.dstSync);
+        dx12Barrier.AccessBefore = BarrierAccessToDX12(tb.barrier.srcAccess, type, true, textureAllowsUnorderedAccess);
+        dx12Barrier.AccessAfter = BarrierAccessToDX12(tb.barrier.dstAccess, type, true, textureAllowsUnorderedAccess);
+        dx12Barrier.LayoutBefore = TextureLayoutToDX12(tb.srcLayout);
+        dx12Barrier.LayoutAfter = TextureLayoutToDX12(tb.dstLayout);
         dx12Barrier.pResource = tb.texture->GetRawTexture();
 
         // Copy queues only support UNDEFINED and COMMON layouts.
@@ -481,10 +481,10 @@ void DX12CommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
     bool allowsAnyAccessAfter = false;
     for (const auto& gb : globalBarriers)
     {
-        const D3D12_BARRIER_ACCESS accessAfter = RHIBarrierAccessToDX12(gb.dstAccess, type, false, true);
-        dx12GlobalBarrier.SyncBefore |= RHIBarrierSyncToDX12(gb.srcSync);
-        dx12GlobalBarrier.SyncAfter |= RHIBarrierSyncToDX12(gb.dstSync);
-        dx12GlobalBarrier.AccessBefore |= RHIBarrierAccessToDX12(gb.srcAccess, type, false, true);
+        const D3D12_BARRIER_ACCESS accessAfter = BarrierAccessToDX12(gb.dstAccess, type, false, true);
+        dx12GlobalBarrier.SyncBefore |= BarrierSyncToDX12(gb.srcSync);
+        dx12GlobalBarrier.SyncAfter |= BarrierSyncToDX12(gb.dstSync);
+        dx12GlobalBarrier.AccessBefore |= BarrierAccessToDX12(gb.srcAccess, type, false, true);
         dx12GlobalBarrier.AccessAfter |= accessAfter;
         allowsAnyAccessAfter |= accessAfter == D3D12_BARRIER_ACCESS_COMMON;
     }
@@ -616,7 +616,7 @@ void DX12CommandList::SetIndexBuffer(const RHIIndexBufferView& indexBuffer)
         VEX_LOG(Fatal, "Cannot use draw calls with a non-graphics command queue.");
     }
 
-    D3D12_INDEX_BUFFER_VIEW indexBufferView = indexBuffer.buffer->Impl().GetIndexBufferView(indexBuffer);
+    D3D12_INDEX_BUFFER_VIEW indexBufferView = indexBuffer.buffer->Impl().GetIndexBufferView(indexBuffer.view);
     commandList->IASetIndexBuffer(&indexBufferView);
 }
 

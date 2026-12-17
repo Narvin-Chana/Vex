@@ -43,9 +43,9 @@ protected:
 
 struct RHITextureState
 {
-    RHIBarrierSync sync = RHIBarrierSync::None;
-    RHIBarrierAccess access = RHIBarrierAccess::NoAccess;
-    RHITextureLayout layout = RHITextureLayout::Undefined;
+    BarrierSync sync = BarrierSync::None;
+    BarrierAccess access = BarrierAccess::NoAccess;
+    TextureLayout layout = TextureLayout::Undefined;
 
     constexpr bool operator==(const RHITextureState&) const = default;
 };

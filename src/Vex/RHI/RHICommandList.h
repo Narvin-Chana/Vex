@@ -71,7 +71,7 @@ public:
 
     virtual void EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
                               Span<const RHITextureBarrier> textureBarriers,
-                              Span<const RHIGlobalBarrier> globalBarriers) = 0;
+                              Span<const GlobalBarrier> globalBarriers) = 0;
 
     // Need to be called before and after all draw commands with the same DrawBinding
     virtual void BeginRendering(const RHIDrawResources& resources) = 0;

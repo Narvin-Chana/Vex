@@ -65,12 +65,15 @@ RHIIndexBufferView ResourceBindingUtils::GetRHIIndexBufferView(Graphics& graphic
     RHIBuffer& buffer = graphics.GetRHIBuffer(indexBufferBinding.buffer.handle);
     return RHIIndexBufferView{
         .buffer = buffer,
-        .region =
-            BufferRegion{
-                .byteOffset = indexBufferBinding.region.byteOffset,
-                .byteSize = indexBufferBinding.region.GetByteSize(buffer.GetDesc()),
+        .view =
+            IndexBufferViewDesc{
+                .region =
+                    BufferRegion{
+                        .byteOffset = indexBufferBinding.region.byteOffset,
+                        .byteSize = indexBufferBinding.region.GetByteSize(buffer.GetDesc()),
+                    },
+                .format = indexBufferBinding.format,
             },
-        .format = indexBufferBinding.format,
     };
 }
 

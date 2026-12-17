@@ -13,12 +13,6 @@ namespace vex
 namespace Texture_Internal
 {
 
-static bool IsWholeCubeRange(const TextureSubresource& sub)
-{
-    return sub.sliceCount > 0 && sub.startSlice % GTextureCubeFaceCount == 0 &&
-           sub.sliceCount % GTextureCubeFaceCount == 0;
-}
-
 static TextureViewType GetDefaultViewType(const TextureDesc& desc, const TextureSubresource& sub, TextureUsage usage)
 {
     const bool isArrayTexture = desc.depthOrSliceCount > 1; // For cubes: more than one cube.
@@ -27,7 +21,7 @@ static TextureViewType GetDefaultViewType(const TextureDesc& desc, const Texture
     case TextureType::Texture2D:
         return isArrayTexture ? TextureViewType::Texture2DArray : TextureViewType::Texture2D;
     case TextureType::TextureCube:
-        if (usage == TextureUsage::ShaderRead && IsWholeCubeRange(sub))
+        if (usage == TextureUsage::ShaderRead && TextureUtil::IsWholeCubeRange(sub))
         {
             return isArrayTexture ? TextureViewType::TextureCubeArray : TextureViewType::TextureCube;
         }
@@ -40,45 +34,13 @@ static TextureViewType GetDefaultViewType(const TextureDesc& desc, const Texture
     std::unreachable();
 }
 
-static void ValidateViewTypeOverride(const TextureDesc& desc,
-                                     const TextureSubresource& sub,
-                                     TextureUsage usage,
-                                     TextureViewType viewTypeOverride)
-{
-    const bool isShaderRead = usage == TextureUsage::ShaderRead;
-    switch (viewTypeOverride)
-    {
-    case TextureViewType::Texture2D:
-        // DX12 Texture2D views cannot address an array slice.
-        VEX_CHECK(desc.type != TextureType::Texture3D && sub.startSlice == 0 && sub.sliceCount == 1,
-                  "Texture \"{}\": a Texture2D view must cover exactly slice 0.",
-                  desc.name);
-        break;
-    case TextureViewType::Texture2DArray:
-        VEX_CHECK(desc.type != TextureType::Texture3D,
-                  "Texture \"{}\": a 3D texture cannot be viewed as a Texture2DArray.",
-                  desc.name);
-        break;
-    case TextureViewType::TextureCube:
-        // DX12 TextureCube views cannot address a cube other than the first.
-        VEX_CHECK(desc.type == TextureType::TextureCube && isShaderRead && sub.startSlice == 0 &&
-                      sub.sliceCount == GTextureCubeFaceCount,
-                  "Texture \"{}\": a TextureCube view must be a ShaderRead of the first cube's 6 faces.",
-                  desc.name);
-        break;
-    case TextureViewType::TextureCubeArray:
-        VEX_CHECK(desc.type == TextureType::TextureCube && isShaderRead && IsWholeCubeRange(sub),
-                  "Texture \"{}\": a TextureCubeArray view must be a ShaderRead of whole, cube-aligned faces.",
-                  desc.name);
-        break;
-    case TextureViewType::Texture3D:
-        VEX_CHECK(desc.type == TextureType::Texture3D,
-                  "Texture \"{}\": only 3D textures can be viewed as Texture3D.",
-                  desc.name);
-        break;
-    }
-}
 } // namespace Texture_Internal
+
+bool TextureUtil::IsWholeCubeRange(const TextureSubresource& subresource)
+{
+    return subresource.sliceCount > 0 && subresource.startSlice % GTextureCubeFaceCount == 0 &&
+           subresource.sliceCount % GTextureCubeFaceCount == 0;
+}
 
 u32 TextureUtil::GetSubresourceIndex(const TextureDesc& desc, u16 mip, u32 slice, u32 plane)
 {
@@ -104,7 +66,6 @@ TextureViewType TextureUtil::ResolveViewType(const TextureDesc& desc,
     {
         VEX_ASSERT(usage == TextureUsage::ShaderRead || usage == TextureUsage::ShaderReadWrite,
                    "View type overrides are only meaningful for shader views.");
-        Texture_Internal::ValidateViewTypeOverride(desc, resolvedSubresource, usage, *viewTypeOverride);
         return *viewTypeOverride;
     }
     return Texture_Internal::GetDefaultViewType(desc, resolvedSubresource, usage);

@@ -11,7 +11,7 @@ namespace vex
 {
 
 // Maps to VkPipelineStageFlags and D3D12_BARRIER_SYNC
-enum class RHIBarrierSync : u8
+enum class BarrierSync : u8
 {
     None,
     VertexInput,
@@ -40,7 +40,7 @@ enum class RHIBarrierSync : u8
 };
 
 // Maps to VkAccessFlags and D3D12_BARRIER_ACCESS
-enum class RHIBarrierAccess : u8
+enum class BarrierAccess : u8
 {
     NoAccess,
     IndirectCommandRead,
@@ -63,7 +63,7 @@ enum class RHIBarrierAccess : u8
 };
 
 // Maps to VkImageLayout and D3D12_BARRIER_LAYOUT
-enum class RHITextureLayout : u8
+enum class TextureLayout : u8
 {
     Undefined,
     Common,            // General purpose (maps to VK_GENERAL, D3D12_COMMON)
@@ -77,70 +77,59 @@ enum class RHITextureLayout : u8
     Present,           // Presentation
 };
 
-struct RHIGlobalBarrier
+struct GlobalBarrier
 {
-    RHIBarrierSync srcSync;
-    RHIBarrierSync dstSync;
+    BarrierSync srcSync;
+    BarrierSync dstSync;
 
-    RHIBarrierAccess srcAccess;
-    RHIBarrierAccess dstAccess;
+    BarrierAccess srcAccess;
+    BarrierAccess dstAccess;
 };
 
 struct RHITextureBarrier
 {
     NonNullPtr<RHITexture> texture;
     TextureSubresource subresource;
-
-    RHIBarrierSync srcSync;
-    RHIBarrierSync dstSync;
-
-    RHIBarrierAccess srcAccess;
-    RHIBarrierAccess dstAccess;
-
-    RHITextureLayout srcLayout;
-    RHITextureLayout dstLayout;
+    GlobalBarrier barrier;
+    TextureLayout srcLayout;
+    TextureLayout dstLayout;
 };
 
 struct RHIBufferBarrier
 {
     NonNullPtr<RHIBuffer> buffer;
-
-    RHIBarrierSync srcSync;
-    RHIBarrierSync dstSync;
-
-    RHIBarrierAccess srcAccess;
-    RHIBarrierAccess dstAccess;
+    GlobalBarrier barrier;
 };
 
 // Layout can be interpreted from certain access values.
-inline RHITextureLayout RHIAccessToRHILayout(RHIBarrierAccess access)
+inline TextureLayout AccessToTextureLayout(BarrierAccess access)
 {
     switch (access)
     {
-    case RHIBarrierAccess::ShaderRead:
-        return RHITextureLayout::ShaderRead;
-    case RHIBarrierAccess::ShaderReadWrite:
-        return RHITextureLayout::ShaderReadWrite;
-    case RHIBarrierAccess::RenderTarget:
-        return RHITextureLayout::RenderTarget;
-    case RHIBarrierAccess::DepthStencilRead:
-        return RHITextureLayout::DepthStencilRead;
-    case RHIBarrierAccess::DepthStencilWrite:
-    case RHIBarrierAccess::DepthStencilReadWrite:
-        return RHITextureLayout::DepthStencilWrite;
-    case RHIBarrierAccess::CopySource:
-        return RHITextureLayout::CopySource;
-    case RHIBarrierAccess::CopyDest:
-        return RHITextureLayout::CopyDest;
+    case BarrierAccess::ShaderRead:
+        return TextureLayout::ShaderRead;
+    case BarrierAccess::ShaderReadWrite:
+        return TextureLayout::ShaderReadWrite;
+    case BarrierAccess::RenderTarget:
+        return TextureLayout::RenderTarget;
+    case BarrierAccess::DepthStencilRead:
+        return TextureLayout::DepthStencilRead;
+    case BarrierAccess::DepthStencilWrite:
+    case BarrierAccess::DepthStencilReadWrite:
+        return TextureLayout::DepthStencilWrite;
+    case BarrierAccess::CopySource:
+        return TextureLayout::CopySource;
+    case BarrierAccess::CopyDest:
+        return TextureLayout::CopyDest;
     default:
         VEX_LOG(Fatal, "Cannot deduce the texture layout from your provided access: {}", access);
         std::unreachable();
     }
 }
 
-inline bool IsWriteAccess(RHIBarrierAccess access)
+inline bool IsWriteAccess(BarrierAccess access)
 {
-    using enum RHIBarrierAccess;
+    using enum BarrierAccess;
     switch (access)
     {
     case ShaderReadWrite:

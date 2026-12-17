@@ -28,7 +28,7 @@ public:
     }
 
     D3D12_VERTEX_BUFFER_VIEW GetVertexBufferView(const BufferViewDesc& view) const;
-    D3D12_INDEX_BUFFER_VIEW GetIndexBufferView(const RHIIndexBufferView& view) const;
+    D3D12_INDEX_BUFFER_VIEW GetIndexBufferView(const IndexBufferViewDesc& view) const;
 
     ComPtr<DX12Device> device;
     ComPtr<ID3D12Resource> buffer;

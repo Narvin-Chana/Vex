@@ -7,9 +7,9 @@
 namespace vex::vk
 {
 
-::vk::PipelineStageFlags2 RHIBarrierSyncToVulkan(RHIBarrierSync barrierSync)
+::vk::PipelineStageFlags2 BarrierSyncToVulkan(BarrierSync barrierSync)
 {
-    using enum RHIBarrierSync;
+    using enum BarrierSync;
     using enum ::vk::PipelineStageFlagBits2;
 
     switch (barrierSync)
@@ -55,14 +55,14 @@ namespace vex::vk
     case Clear:
         return eClear;
     default:
-        VEX_LOG(Fatal, "Unsupported RHIBarrierSync!");
+        VEX_LOG(Fatal, "Unsupported BarrierSync!");
         std::unreachable();
     }
 }
 
-::vk::AccessFlags2 RHIBarrierAccessToVulkan(RHIBarrierAccess barrierAccess)
+::vk::AccessFlags2 BarrierAccessToVulkan(BarrierAccess barrierAccess)
 {
-    using enum RHIBarrierAccess;
+    using enum BarrierAccess;
     using enum ::vk::AccessFlagBits2;
 
     switch (barrierAccess)
@@ -100,14 +100,14 @@ namespace vex::vk
     case MemoryWrite:
         return eMemoryWrite;
     default:
-        VEX_LOG(Fatal, "Unsupported RHIBarrierAccess type.");
+        VEX_LOG(Fatal, "Unsupported BarrierAccess type.");
         std::unreachable();
     }
 }
 
-::vk::ImageLayout RHITextureLayoutToVulkan(RHITextureLayout textureLayout)
+::vk::ImageLayout TextureLayoutToVulkan(TextureLayout textureLayout)
 {
-    using enum RHITextureLayout;
+    using enum TextureLayout;
     using enum ::vk::ImageLayout;
 
     switch (textureLayout)
