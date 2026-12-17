@@ -3,18 +3,18 @@
 #include <array>
 #include <vector>
 
+#include <Vex/Core/Barrier.h>
 #include <Vex/Core/Containers/Span.h>
+#include <Vex/Core/Query.h>
+#include <Vex/Core/QueueType.h>
+#include <Vex/Core/ResourceCopy.h>
+#include <Vex/Core/Synchronization.h>
+#include <Vex/Core/Texture.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 
-#include <Vex/RHI/Barrier.h>
-#include <Vex/RHI/Query.h>
-#include <Vex/RHI/QueueType.h>
 #include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHIObject.h>
-#include <Vex/RHI/ResourceCopy.h>
-#include <Vex/RHI/Synchronization.h>
-#include <Vex/RHI/Texture.h>
 
 namespace vex
 {
@@ -64,7 +64,7 @@ public:
     void SetStencilReference(u8 frontStencilReference, u8 backStencilReference);
     void SetDepthBounds(float minDepthBounds, float maxDepthBounds);
 
-    RHITextureState GetClearTextureBarrierState(const TextureDesc& desc, Span<const TextureClearRect> clearRects);
+    TextureState GetClearTextureBarrierState(const TextureDesc& desc, Span<const TextureClearRect> clearRects);
     void ClearTexture(RHITexture& texture,
                       const TextureSubresource& subresource,
                       TextureUsage usage,

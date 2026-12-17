@@ -7,21 +7,21 @@
 namespace vex
 {
 
-RHITextureState TextureStateMap::Get(const TextureDesc& desc, const TextureSubresource& subresource) const
+TextureState TextureStateMap::Get(const TextureDesc& desc, const TextureSubresource& subresource) const
 {
     if (IsUniform())
     {
         return uniformState;
     }
 
-    std::optional<RHITextureState> state;
+    std::optional<TextureState> state;
     TextureUtil::ForEachSubresourceIndices(
         subresource,
         desc,
         [this, &desc, &state](u16 mip, u32 slice, u32 plane)
         {
             const u32 key = TextureUtil::GetSubresourceIndex(desc, mip, slice, plane);
-            const RHITextureState subresourceState = (*perSubresourceState)[key];
+            const TextureState subresourceState = (*perSubresourceState)[key];
             if (!state)
             {
                 state = subresourceState;
@@ -35,7 +35,7 @@ RHITextureState TextureStateMap::Get(const TextureDesc& desc, const TextureSubre
     return state.value();
 }
 
-void TextureStateMap::Set(const TextureDesc& desc, const TextureSubresource& subresource, RHITextureState newState)
+void TextureStateMap::Set(const TextureDesc& desc, const TextureSubresource& subresource, TextureState newState)
 {
     if (subresource.IsFullResource(desc))
     {
@@ -72,7 +72,7 @@ void TextureStateMap::Set(const TextureDesc& desc, const TextureSubresource& sub
     DetectUniformity();
 }
 
-void TextureStateMap::SetUniform(RHITextureState newState)
+void TextureStateMap::SetUniform(TextureState newState)
 {
     uniformState = newState;
     perSubresourceState.reset();
@@ -86,10 +86,10 @@ void TextureStateMap::DetectUniformity()
         return;
     }
 
-    const RHITextureState firstState = perSubresourceState->front();
+    const TextureState firstState = perSubresourceState->front();
     const bool allSame = std::all_of(perSubresourceState->begin(),
                                      perSubresourceState->end(),
-                                     [&firstState](const RHITextureState& state) { return state == firstState; });
+                                     [&firstState](const TextureState& state) { return state == firstState; });
 
     if (allSame)
     {

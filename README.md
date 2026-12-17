@@ -166,6 +166,27 @@ TODO, for now we suggest looking at
 the [hello_cube example](https://github.com/Narvin-Chana/Vex/tree/main/examples/hello_cube) as it provides most of the
 tools needed to get started.
 
+## Native API Access
+
+For interop with libraries such as ImGui, Vex gives access to the native objects of the backend it was built with.
+
+Include `<Vex/Native/VexNative.h>`, or `import Vex.Native;` when using C++20 modules, in addition to Vex.
+
+The functions it declares depend on the backend, so code which calls them checks `VEX_DX12` or `VEX_VULKAN`:
+
+```cpp
+#include <Vex.h>
+#include <Vex/Native/VexNative.h>
+
+#if VEX_DX12
+ID3D12GraphicsCommandList* commandList = vex::GetNativeCommandList(ctx);
+#elif VEX_VULKAN
+::vk::CommandBuffer commandBuffer = vex::GetNativeCommandBuffer(ctx);
+#endif
+```
+
+See the [ImGui example](examples/imgui/VexImgui.h) for how they are used.
+
 ## About us
 
 Vex is being worked on with love by (in order of last name):
