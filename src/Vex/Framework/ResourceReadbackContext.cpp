@@ -3,7 +3,7 @@
 #include <utility>
 
 #include <Vex/Core/ResourceCopy.h>
-#include <Vex/Graphics/Graphics.h>
+#include <Vex/Framework/Graphics.h>
 #include <VexMacros.h>
 
 namespace vex

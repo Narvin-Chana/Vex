@@ -1,7 +1,7 @@
 #pragma once
 
-#include <Vex/Graphics/CommandContext.h>
-#include <Vex/Graphics/Graphics.h>
+#include <Vex/Framework/CommandContext.h>
+#include <Vex/Framework/Graphics.h>
 
 namespace vex
 {

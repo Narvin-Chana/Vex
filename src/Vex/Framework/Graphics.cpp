@@ -8,9 +8,9 @@
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Utility/ByteUtils.h>
 #include <Vex/Core/Utility/Visitor.h>
-#include <Vex/Graphics/CommandContext.h>
-#include <Vex/Graphics/ResourceBindingUtils.h>
-#include <Vex/Graphics/ResourceCleanup.h>
+#include <Vex/Framework/CommandContext.h>
+#include <Vex/Framework/ResourceBindingUtils.h>
+#include <Vex/Framework/ResourceCleanup.h>
 #include <VexMacros.h>
 
 #include <Vex/RHI/PhysicalDevice.h>

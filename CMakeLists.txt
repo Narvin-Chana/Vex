@@ -165,7 +165,7 @@ target_include_directories(Vex PUBLIC
 include(VexModule)
 add_subdirectory(src/Vex/Core)
 add_subdirectory(src/Vex/RHI)
-add_subdirectory(src/Vex/Graphics)
+add_subdirectory(src/Vex/Framework)
 if(VEX_ENABLE_SHADER_COMPILER)
     add_subdirectory(src/Vex/ShaderCompiler)
 endif()
