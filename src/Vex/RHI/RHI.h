@@ -44,7 +44,7 @@ struct RHIBase
 
     virtual RHITimestampQueryPool CreateTimestampQueryPool(RHIAllocator& allocator) = 0;
 
-    virtual RHIAccelerationStructure CreateAS(const AccelerationStructureDesc& desc) = 0;
+    virtual std::unique_ptr<RHIAccelerationStructure> CreateAS(const AccelerationStructureDesc& desc) = 0;
 
     virtual void WaitForTokenOnCPU(const SyncToken& syncToken) = 0;
     virtual bool IsTokenComplete(const SyncToken& syncToken) const = 0;

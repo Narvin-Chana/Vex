@@ -5,7 +5,6 @@
 #include <Vex/Core/Platform/Windows/HRChecker.h>
 
 #include <Vex/RHI/PhysicalDevice.h>
-#include <Vex/RHI/RHIImpl/RHIAccelerationStructure.h>
 #include <Vex/RHI/RHIImpl/RHIAllocator.h>
 #include <Vex/RHI/RHIImpl/RHICommandPool.h>
 #include <Vex/RHI/RHIImpl/RHIDescriptorPool.h>
@@ -17,6 +16,7 @@
 #include <Vex/RHI/RHIImpl/RHITimestampQueryPool.h>
 #include <Vex/RHI/Synchronization.h>
 
+#include <Vex/RHI/DX12/DX12AccelerationStructure.h>
 #include <Vex/RHI/DX12/DX12Buffer.h>
 #include <Vex/RHI/DX12/DX12Debug.h>
 #include <Vex/RHI/DX12/DX12Texture.h>
@@ -197,9 +197,9 @@ RHITimestampQueryPool DX12RHI::CreateTimestampQueryPool(RHIAllocator& allocator)
     return RHITimestampQueryPool{ *this, allocator };
 }
 
-RHIAccelerationStructure DX12RHI::CreateAS(const AccelerationStructureDesc& desc)
+std::unique_ptr<RHIAccelerationStructure> DX12RHI::CreateAS(const AccelerationStructureDesc& desc)
 {
-    return RHIAccelerationStructure(device, desc);
+    return std::make_unique<DX12AccelerationStructure>(device, desc);
 }
 
 void DX12RHI::WaitForTokenOnCPU(const SyncToken& syncToken)

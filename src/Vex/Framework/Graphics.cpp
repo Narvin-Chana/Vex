@@ -19,7 +19,6 @@
 #include <Vex/RHI/RHIBarrier.h>
 #include <Vex/RHI/RHIBuffer.h>
 #include <Vex/RHI/RHIImpl/RHI.h>
-#include <Vex/RHI/RHIImpl/RHIAccelerationStructure.h>
 #include <Vex/RHI/RHIImpl/RHICommandList.h>
 #include <Vex/RHI/RHIImpl/RHIResourceLayout.h>
 #include <Vex/RHI/RHIPhysicalDevice.h>
@@ -321,8 +320,7 @@ AccelerationStructure Graphics::CreateAccelerationStructure(const AccelerationSt
     VEX_CHECK(GPhysicalDevice->IsFeatureSupported(Feature::RayTracing),
               "Your GPU does not support ray tracing, unable to create an acceleration structure!");
     return {
-        .handle = accelerationStructureRegistry.AllocateElement(
-            std::make_unique<RHIAccelerationStructure>(rhi.CreateAS(asDesc))),
+        .handle = accelerationStructureRegistry.AllocateElement(rhi.CreateAS(asDesc)),
         .desc = asDesc,
     };
 }

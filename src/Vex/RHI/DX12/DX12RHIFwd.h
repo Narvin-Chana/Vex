@@ -18,7 +18,6 @@ class DX12RHI;
 class DX12Fence;
 class DX12ScopedGPUEvent;
 class DX12TimestampQueryPool;
-class DX12AccelerationStructure;
 class DX12PhysicalDevice;
 class DX12DeferredRelease;
 
@@ -43,7 +42,6 @@ using RHI = dx12::DX12RHI;
 using RHIFence = dx12::DX12Fence;
 using RHITimestampQueryPool = dx12::DX12TimestampQueryPool;
 using RHIScopedGPUEvent = dx12::DX12ScopedGPUEvent;
-using RHIAccelerationStructure = dx12::DX12AccelerationStructure;
 using RHIPhysicalDevice = dx12::DX12PhysicalDevice;
 using RHIDeferredRelease = dx12::DX12DeferredRelease;
 
