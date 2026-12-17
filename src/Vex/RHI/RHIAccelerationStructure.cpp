@@ -15,11 +15,11 @@ void RHIAccelerationStructureBase::FreeBindlessHandles(RHIDescriptorPool& descri
     }
 }
 
-void RHIAccelerationStructureBase::FreeAllocation(RHIAllocator& allocator)
+void RHIAccelerationStructureBase::FreeAllocation()
 {
     if (accelerationStructure)
     {
-        accelerationStructure->FreeAllocation(allocator);
+        accelerationStructure->FreeAllocation();
     }
 }
 

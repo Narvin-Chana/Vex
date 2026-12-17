@@ -95,7 +95,7 @@ public:
     virtual u32 GetInstanceBufferStride() = 0;
 
     void FreeBindlessHandles(RHIDescriptorPool& descriptorPool);
-    void FreeAllocation(RHIAllocator& allocator);
+    void FreeAllocation();
 
 protected:
     AccelerationStructureDesc desc;

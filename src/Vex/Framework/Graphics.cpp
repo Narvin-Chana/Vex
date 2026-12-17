@@ -293,7 +293,7 @@ void Graphics::DestroyTexture(const Texture& texture)
         return;
     }
     EnqueueCPUWork([&, rhiTexture = *textureRegistry.ExtractElement(texture.handle)]() mutable
-                   { CleanupResource(std::move(rhiTexture), *descriptorPool, *allocator); },
+                   { CleanupResource(std::move(rhiTexture), *descriptorPool); },
                    rhi.GetMostRecentSyncTokenPerQueue());
 }
 
@@ -312,7 +312,7 @@ void Graphics::DestroyBuffer(const Buffer& buffer)
         return;
     }
     EnqueueCPUWork([&, rhiBuffer = *bufferRegistry.ExtractElement(buffer.handle)]() mutable
-                   { CleanupResource(std::move(rhiBuffer), *descriptorPool, *allocator); },
+                   { CleanupResource(std::move(rhiBuffer), *descriptorPool); },
                    rhi.GetMostRecentSyncTokenPerQueue());
 }
 
@@ -334,7 +334,7 @@ void Graphics::DestroyAccelerationStructure(const AccelerationStructure& acceler
         return;
     }
     EnqueueCPUWork([&, rhiAS = *accelerationStructureRegistry.ExtractElement(accelerationStructure.handle)]() mutable
-                   { CleanupResource(std::move(rhiAS), *descriptorPool, *allocator); },
+                   { CleanupResource(std::move(rhiAS), *descriptorPool); },
                    rhi.GetMostRecentSyncTokenPerQueue());
 }
 
@@ -505,7 +505,7 @@ std::vector<SyncToken> Graphics::Submit(Span<CommandContext> commandContexts, Sp
             {
                 for (auto& resource : resources)
                 {
-                    CleanupResource(std::move(resource), *descriptorPool, *allocator);
+                    CleanupResource(std::move(resource), *descriptorPool);
                 }
             },
             tokens);
