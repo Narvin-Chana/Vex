@@ -4,13 +4,13 @@
 #include <Vex/Core/Platform/PlatformWindow.h>
 #include <Vex/Core/Platform/Windows/HRChecker.h>
 #include <Vex/Core/Synchronization.h>
+#include <Vex/DX12/DX12Buffer.h>
 #include <Vex/DX12/DX12Debug.h>
 #include <Vex/DX12/DXGIFactory.h>
 
 #include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/RHI/RHIImpl/RHIAccelerationStructure.h>
 #include <Vex/RHI/RHIImpl/RHIAllocator.h>
-#include <Vex/RHI/RHIImpl/RHIBuffer.h>
 #include <Vex/RHI/RHIImpl/RHICommandPool.h>
 #include <Vex/RHI/RHIImpl/RHIDescriptorPool.h>
 #include <Vex/RHI/RHIImpl/RHIFence.h>
@@ -176,9 +176,9 @@ RHITexture DX12RHI::CreateTexture(RHIAllocator& allocator, const TextureDesc& de
     return DX12Texture(device, allocator, desc);
 }
 
-RHIBuffer DX12RHI::CreateBuffer(RHIAllocator& allocator, const BufferDesc& desc)
+std::unique_ptr<RHIBuffer> DX12RHI::CreateBuffer(RHIAllocator& allocator, const BufferDesc& desc)
 {
-    return DX12Buffer(device, allocator, desc);
+    return std::make_unique<DX12Buffer>(device, allocator, desc);
 }
 
 RHIDescriptorPool DX12RHI::CreateDescriptorPool()

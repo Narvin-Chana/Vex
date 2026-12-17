@@ -13,6 +13,7 @@
 #include <Vex/Core/Texture.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/Visitor.h>
+#include <Vex/Vulkan/VkBuffer.h>
 #include <Vex/Vulkan/VkCommandQueue.h>
 #include <Vex/Vulkan/VkDebug.h>
 #include <Vex/Vulkan/VkErrorHandler.h>
@@ -25,7 +26,6 @@
 #include <Vex/RHI/RHICommandList.h>
 #include <Vex/RHI/RHIImpl/RHIAccelerationStructure.h>
 #include <Vex/RHI/RHIImpl/RHIAllocator.h>
-#include <Vex/RHI/RHIImpl/RHIBuffer.h>
 #include <Vex/RHI/RHIImpl/RHICommandList.h>
 #include <Vex/RHI/RHIImpl/RHICommandPool.h>
 #include <Vex/RHI/RHIImpl/RHIDescriptorPool.h>
@@ -554,9 +554,9 @@ RHITexture VkRHI::CreateTexture(RHIAllocator& allocator, const TextureDesc& desc
     return { GetGPUContext(), allocator, TextureDesc(desc) };
 }
 
-RHIBuffer VkRHI::CreateBuffer(RHIAllocator& allocator, const BufferDesc& desc)
+std::unique_ptr<RHIBuffer> VkRHI::CreateBuffer(RHIAllocator& allocator, const BufferDesc& desc)
 {
-    return { GetGPUContext(), allocator, desc };
+    return std::make_unique<VkBuffer>(GetGPUContext(), allocator, desc);
 }
 
 RHIDescriptorPool VkRHI::CreateDescriptorPool()

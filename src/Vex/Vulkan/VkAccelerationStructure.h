@@ -1,5 +1,8 @@
 #pragma once
 
+#include <Vex/Vulkan/VkGPUContext.h>
+#include <Vex/Vulkan/VkHeaders.h>
+
 #include <Vex/RHI/RHIAccelerationStructure.h>
 
 namespace vex::vk

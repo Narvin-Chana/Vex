@@ -1,5 +1,6 @@
 #include "VkAccelerationStructure.h"
 
+#include <Vex/Vulkan/VkBuffer.h>
 #include <Vex/Vulkan/VkErrorHandler.h>
 #include <Vex/Vulkan/VkGPUContext.h>
 
@@ -115,12 +116,12 @@ const RHIAccelerationStructureBuildInfo& VkAccelerationStructure::SetupBLASBuild
                 .geometry = {
                     .triangles = {
                         .vertexFormat = ::vk::Format::eR32G32B32Sfloat,
-                        .vertexData = { geom.vertexBufferView->buffer->GetDeviceAddress() + geom.vertexBufferView->view.region.byteOffset },
+                        .vertexData = { geom.vertexBufferView->buffer->Impl().GetDeviceAddress() + geom.vertexBufferView->view.region.byteOffset },
                         .vertexStride = geom.vertexBufferView->view.strideByteSize,
                         .maxVertex = vertexCount - 1,
                         .indexType = indexType,
-                        .indexData = { geom.indexBufferView ? geom.indexBufferView->buffer->GetDeviceAddress(): ::vk::DeviceAddress{} },
-                        .transformData = { geom.transformBufferView ? geom.transformBufferView->buffer->GetDeviceAddress() : ::vk::DeviceAddress{} },
+                        .indexData = { geom.indexBufferView ? geom.indexBufferView->buffer->Impl().GetDeviceAddress(): ::vk::DeviceAddress{} },
+                        .transformData = { geom.transformBufferView ? geom.transformBufferView->buffer->Impl().GetDeviceAddress() : ::vk::DeviceAddress{} },
                     },
                 },
             };
@@ -141,7 +142,7 @@ const RHIAccelerationStructureBuildInfo& VkAccelerationStructure::SetupBLASBuild
                 .geometryType = ::vk::GeometryTypeKHR::eAabbs,
                 .geometry = {
                     .aabbs = {
-                        .data = { geom.aabbBufferView->buffer->GetDeviceAddress() },
+                        .data = { geom.aabbBufferView->buffer->Impl().GetDeviceAddress() },
                         .stride = sizeof(VkAabbPositionsKHR),
                     },
                 },
@@ -178,7 +179,7 @@ const RHIAccelerationStructureBuildInfo& VkAccelerationStructure::SetupTLASBuild
         .geometryType = ::vk::GeometryTypeKHR::eInstances,
         .geometry = {
             .instances = {
-                .data = { desc.instancesView->buffer->GetDeviceAddress() }
+                .data = { desc.instancesView->buffer->Impl().GetDeviceAddress() }
             },
         },
     });
@@ -259,10 +260,10 @@ void VkAccelerationStructure::BuildAccelerationStructure(::vk::AccelerationStruc
         .usage = BufferUsage::AccelerationStructure,
         .memoryLocality = ResourceMemoryLocality::GPUOnly,
     };
-    accelerationStructure = RHIBuffer(ctx, allocator, asBufferDesc);
+    accelerationStructure = std::make_unique<VkBuffer>(ctx, allocator, asBufferDesc);
 
     ::vk::AccelerationStructureCreateInfoKHR asCreateInfo{
-        .buffer = accelerationStructure->GetNativeBuffer(),
+        .buffer = accelerationStructure->Impl().GetNativeBuffer(),
         .size = asBuildSize.accelerationStructureSize,
         .type = type,
     };

@@ -13,32 +13,27 @@ struct BufferDesc;
 
 namespace vex::vk
 {
-struct VkStagingBuffer;
 struct VkGPUContext;
-struct VkDirectBufferMemory;
 
-class VkBuffer final : public RHIBufferBase
+class VkBuffer final : public RHIBuffer
 {
 public:
     VkBuffer(NonNullPtr<VkGPUContext> ctx, VkAllocator& allocator, const BufferDesc& desc);
 
-    void AllocateBindlessHandle(RHIDescriptorPool& descriptorPool,
-                                BindlessHandle handle,
-                                const BufferViewDesc& viewDesc) override;
-    ::vk::Buffer GetNativeBuffer();
+    ::vk::Buffer GetNativeBuffer() const;
     ::vk::DeviceAddress GetDeviceAddress() const;
 
-private:
     NonNullPtr<VkGPUContext> ctx;
-
     ::vk::UniqueBuffer buffer;
-
 #if !VEX_USE_CUSTOM_RESOURCE_ALLOCATOR
     ::vk::UniqueDeviceMemory memory;
 #endif
-
-    friend struct VkStagedBufferMemory;
-    friend struct VkDirectBufferMemory;
 };
 
 } // namespace vex::vk
+
+template <>
+struct vex::RHIImplType<vex::RHIBuffer>
+{
+    using Type = vk::VkBuffer;
+};

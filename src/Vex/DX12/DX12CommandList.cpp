@@ -44,7 +44,7 @@ static DX12BufferTextureCopyDesc GetCopyLocationsFromCopyDesc(RHIBuffer& buffer,
               "Source offset should be aligned to 512 bytes!");
 
     D3D12_TEXTURE_COPY_LOCATION bufferLoc = {};
-    bufferLoc.pResource = buffer.GetRawBuffer();
+    bufferLoc.pResource = buffer.Impl().GetNativeBuffer();
     bufferLoc.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
 
     TextureFormat format = texture.GetDesc().format;
@@ -409,7 +409,7 @@ void DX12CommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
         dx12Barrier.SyncAfter = RHIBarrierSyncToDX12(bb.dstSync);
         dx12Barrier.AccessBefore = RHIBarrierAccessToDX12(bb.srcAccess, type, false, bufferAllowsUnorderedAccess);
         dx12Barrier.AccessAfter = RHIBarrierAccessToDX12(bb.dstAccess, type, false, bufferAllowsUnorderedAccess);
-        dx12Barrier.pResource = bb.buffer->GetRawBuffer();
+        dx12Barrier.pResource = bb.buffer->Impl().GetNativeBuffer();
         // Buffer range - for now, barrier entire buffer.
         dx12Barrier.Offset = 0;
         dx12Barrier.Size = std::numeric_limits<u64>::max();
@@ -583,7 +583,7 @@ void DX12CommandList::SetVertexBuffers(u32 startSlot, Span<const RHIBufferView> 
     views.reserve(vertexBuffers.size());
     for (auto& [buffer, view] : vertexBuffers)
     {
-        views.push_back(buffer->GetVertexBufferView(view));
+        views.push_back(buffer->Impl().GetVertexBufferView(view));
     }
     commandList->IASetVertexBuffers(startSlot, views.size(), views.data());
 }
@@ -595,7 +595,7 @@ void DX12CommandList::SetIndexBuffer(const RHIIndexBufferView& indexBuffer)
         VEX_LOG(Fatal, "Cannot use draw calls with a non-graphics command queue.");
     }
 
-    D3D12_INDEX_BUFFER_VIEW indexBufferView = indexBuffer.buffer->GetIndexBufferView(indexBuffer);
+    D3D12_INDEX_BUFFER_VIEW indexBufferView = indexBuffer.buffer->Impl().GetIndexBufferView(indexBuffer);
     commandList->IASetIndexBuffer(&indexBufferView);
 }
 
@@ -711,9 +711,9 @@ void DX12CommandList::Copy(RHITexture& src, RHITexture& dst, Span<const TextureC
 
 void DX12CommandList::Copy(RHIBuffer& src, RHIBuffer& dst, const BufferCopyDesc& bufferCopyDescription)
 {
-    commandList->CopyBufferRegion(dst.GetRawBuffer(),
+    commandList->CopyBufferRegion(dst.Impl().GetNativeBuffer(),
                                   bufferCopyDescription.dstOffset,
-                                  src.GetRawBuffer(),
+                                  src.Impl().GetNativeBuffer(),
                                   bufferCopyDescription.srcOffset,
                                   bufferCopyDescription.GetByteSize(src.GetDesc()));
 }
@@ -761,7 +761,7 @@ void DX12CommandList::ResolveTimestampQueries(u32 firstQuery, u32 queryCount)
                                   D3D12_QUERY_TYPE_TIMESTAMP,
                                   firstQuery,
                                   queryCount,
-                                  queryPool->GetTimestampBuffer().GetRawBuffer(),
+                                  queryPool->GetTimestampBuffer().Impl().GetNativeBuffer(),
                                   firstQuery * sizeof(u64));
 }
 
@@ -778,8 +778,8 @@ void DX12CommandList::BuildBLAS(RHIAccelerationStructure& as, RHIBuffer& scratch
         .pGeometryDescs = as.GetGeometryDescs().data(),
         // TODO(https://trello.com/c/YPn5ypzR): handle opacity micromaps
     };
-    buildDesc.ScratchAccelerationStructureData = scratchBuffer.GetGPUVirtualAddress();
-    buildDesc.DestAccelerationStructureData = as.GetRHIBuffer().GetGPUVirtualAddress();
+    buildDesc.ScratchAccelerationStructureData = scratchBuffer.Impl().GetGPUVirtualAddress();
+    buildDesc.DestAccelerationStructureData = as.GetRHIBuffer().Impl().GetGPUVirtualAddress();
     // TODO(https://trello.com/c/LIEtASpP): handle BLAS update.
     buildDesc.SourceAccelerationStructureData = NULL;
     commandList->BuildRaytracingAccelerationStructure(&buildDesc, 0, nullptr);
@@ -798,10 +798,10 @@ void DX12CommandList::BuildTLAS(RHIAccelerationStructure& as,
         .Flags = ASBuildFlagsToDX12ASBuildFlags(as.GetDesc().buildFlags),
         .NumDescs = static_cast<u32>(desc.instances.size()),
         .DescsLayout = D3D12_ELEMENTS_LAYOUT_ARRAY,
-        .InstanceDescs = uploadBuffer.GetGPUVirtualAddress(),
+        .InstanceDescs = uploadBuffer.Impl().GetGPUVirtualAddress(),
     };
-    buildDesc.ScratchAccelerationStructureData = scratchBuffer.GetGPUVirtualAddress();
-    buildDesc.DestAccelerationStructureData = as.GetRHIBuffer().GetGPUVirtualAddress();
+    buildDesc.ScratchAccelerationStructureData = scratchBuffer.Impl().GetGPUVirtualAddress();
+    buildDesc.DestAccelerationStructureData = as.GetRHIBuffer().Impl().GetGPUVirtualAddress();
     // TODO(https://trello.com/c/LIEtASpP): handle TLAS update.
     buildDesc.SourceAccelerationStructureData = NULL;
     commandList->BuildRaytracingAccelerationStructure(&buildDesc, 0, nullptr);
