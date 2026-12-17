@@ -1,10 +1,11 @@
 #pragma once
 
 #include <Vex/Core/Types.h>
-#include <Vex/DX12/DX12Headers.h>
 
 #include <Vex/RHI/Formats.h>
 #include <Vex/RHI/RHIPhysicalDevice.h>
+
+#include <Vex/DX12/DX12Headers.h>
 
 namespace vex::dx12
 {

@@ -1,13 +1,14 @@
 ﻿#include "VkCommandPool.h"
 
 #include <Vex/Core/Utility/Formattable.h>
-#include <Vex/Vulkan/VkCommandQueue.h>
-#include <Vex/Vulkan/VkErrorHandler.h>
-#include <Vex/Vulkan/VkGPUContext.h>
 
 #include <Vex/RHI/RHIImpl/RHI.h>
 #include <Vex/RHI/RHIImpl/RHICommandList.h>
 #include <Vex/RHI/RHIImpl/RHIFence.h>
+
+#include <Vex/Vulkan/VkCommandQueue.h>
+#include <Vex/Vulkan/VkErrorHandler.h>
+#include <Vex/Vulkan/VkGPUContext.h>
 
 namespace vex::vk
 {

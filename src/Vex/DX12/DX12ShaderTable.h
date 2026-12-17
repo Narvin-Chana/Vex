@@ -4,9 +4,10 @@
 
 #include <Vex/Core/Containers/Span.h>
 #include <Vex/Core/Utility/MaybeUninitialized.h>
-#include <Vex/DX12/DX12Headers.h>
 
 #include <Vex/RHI/RHIBuffer.h>
+
+#include <Vex/DX12/DX12Headers.h>
 
 namespace vex::dx12
 {

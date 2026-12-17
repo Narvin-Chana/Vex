@@ -1,13 +1,14 @@
 ﻿#include "VkDescriptorSet.h"
 
 #include <Vex/Core/Utility/Formattable.h>
-#include <Vex/Vulkan/VkDebug.h>
-#include <Vex/Vulkan/VkErrorHandler.h>
-#include <Vex/Vulkan/VkGPUContext.h>
 #include <VexMacros.h>
 
 #include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/RHI/RHIDescriptorPool.h>
+
+#include <Vex/Vulkan/VkDebug.h>
+#include <Vex/Vulkan/VkErrorHandler.h>
+#include <Vex/Vulkan/VkGPUContext.h>
 
 namespace vex::vk
 {

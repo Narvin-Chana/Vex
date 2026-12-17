@@ -1,9 +1,10 @@
 #pragma once
 
 #include <Vex/Core/Types.h>
-#include <Vex/DX12/DX12Headers.h>
 
 #include <Vex/RHI/RHIFence.h>
+
+#include <Vex/DX12/DX12Headers.h>
 
 namespace vex::dx12
 {

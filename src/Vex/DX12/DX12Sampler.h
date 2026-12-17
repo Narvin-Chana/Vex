@@ -3,9 +3,10 @@
 #include <vector>
 
 #include <Vex/Core/Containers/Span.h>
-#include <Vex/DX12/DX12Headers.h>
 
 #include <Vex/RHI/TextureSampler.h>
+
+#include <Vex/DX12/DX12Headers.h>
 
 namespace vex::dx12
 {

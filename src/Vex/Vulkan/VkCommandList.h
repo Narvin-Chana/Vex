@@ -1,11 +1,12 @@
 ﻿#pragma once
 
 #include <Vex/Core/Utility/NonNullPtr.h>
-#include <Vex/Vulkan/VkHeaders.h>
 
 #include <Vex/RHI/RHIBarrier.h>
 #include <Vex/RHI/RHICommandList.h>
 #include <Vex/RHI/RHITimestampQueryPool.h>
+
+#include <Vex/Vulkan/VkHeaders.h>
 
 namespace vex
 {

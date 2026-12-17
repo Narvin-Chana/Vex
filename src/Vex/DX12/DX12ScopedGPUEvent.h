@@ -2,10 +2,10 @@
 
 #include <array>
 
-#include <Vex/DX12/DX12Headers.h>
-
 #include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHIScopedGPUEvent.h>
+
+#include <Vex/DX12/DX12Headers.h>
 
 namespace vex::dx12
 {

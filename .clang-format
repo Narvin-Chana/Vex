@@ -152,13 +152,13 @@ IncludeCategories:
       Priority: 4
       SortPriority: 4
       CaseSensitive: true
-    # Vex/RHI/DX12/ headers
-    - Regex: '^<Vex/RHI/DX12/.*>$'
+    # Vex/DX12/ headers
+    - Regex: '^<Vex/DX12/.*>$'
       Priority: 6
       SortPriority: 6
       CaseSensitive: true
-    # Vex/RHI/Vulkan/ headers
-    - Regex: '^<Vex/RHI/Vulkan/.*>$'
+    # Vex/Vulkan/ headers
+    - Regex: '^<Vex/Vulkan/.*>$'
       Priority: 7
       SortPriority: 7
       CaseSensitive: true

@@ -1,8 +1,8 @@
 #pragma once
 
-#include <Vex/Vulkan/VkHeaders.h>
-
 #include <Vex/RHI/Formats.h>
+
+#include <Vex/Vulkan/VkHeaders.h>
 
 namespace vex::vk
 {

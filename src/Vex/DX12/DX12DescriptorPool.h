@@ -1,9 +1,9 @@
 #pragma once
 
+#include <Vex/RHI/RHIDescriptorPool.h>
+
 #include <Vex/DX12/DX12DescriptorHeap.h>
 #include <Vex/DX12/DX12Headers.h>
-
-#include <Vex/RHI/RHIDescriptorPool.h>
 
 namespace vex::dx12
 {

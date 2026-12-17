@@ -1,10 +1,11 @@
 #pragma once
 
 #include <Vex/Core/Types.h>
-#include <Vex/Vulkan/VkHeaders.h>
 
 #include <Vex/RHI/Formats.h>
 #include <Vex/RHI/RHIPhysicalDevice.h>
+
+#include <Vex/Vulkan/VkHeaders.h>
 
 namespace vex::vk
 {

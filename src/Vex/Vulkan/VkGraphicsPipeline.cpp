@@ -1,6 +1,7 @@
 ﻿#include "VkGraphicsPipeline.h"
 
 #include <Vex/Core/Logger.h>
+
 #include <Vex/Vulkan/VkFormats.h>
 #include <Vex/Vulkan/VkMacros.h>
 #include <Vex/Vulkan/VkPipelineState.h>

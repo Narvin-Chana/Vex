@@ -2,10 +2,10 @@
 
 #include <array>
 
-#include <Vex/Vulkan/VkHeaders.h>
-
 #include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHIScopedGPUEvent.h>
+
+#include <Vex/Vulkan/VkHeaders.h>
 
 namespace vex::vk
 {

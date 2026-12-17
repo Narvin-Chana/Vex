@@ -1,11 +1,12 @@
 #pragma once
 
 #include <Vex/Core/Utility/NonNullPtr.h>
-#include <Vex/Vulkan/VkGPUContext.h>
-#include <Vex/Vulkan/VkHeaders.h>
 
 #include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHISwapChain.h>
+
+#include <Vex/Vulkan/VkGPUContext.h>
+#include <Vex/Vulkan/VkHeaders.h>
 
 namespace vex
 {

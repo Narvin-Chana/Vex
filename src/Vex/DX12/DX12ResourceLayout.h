@@ -1,8 +1,8 @@
 #pragma once
 
-#include <Vex/DX12/DX12Headers.h>
-
 #include <Vex/RHI/RHIResourceLayout.h>
+
+#include <Vex/DX12/DX12Headers.h>
 
 namespace vex::dx12
 {

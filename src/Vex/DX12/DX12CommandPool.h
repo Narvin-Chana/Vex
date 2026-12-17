@@ -4,10 +4,10 @@
 #include <mutex>
 #include <vector>
 
-#include <Vex/DX12/DX12CommandList.h>
-
 #include <Vex/RHI/RHI.h>
 #include <Vex/RHI/RHICommandPool.h>
+
+#include <Vex/DX12/DX12CommandList.h>
 
 namespace vex::dx12
 {

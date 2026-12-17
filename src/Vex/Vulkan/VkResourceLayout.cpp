@@ -1,14 +1,15 @@
 #include "VkResourceLayout.h"
 
+#include <VexMacros.h>
+
+#include <Vex/RHI/PhysicalDevice.h>
+
 #include <Vex/Vulkan/VkBuffer.h>
 #include <Vex/Vulkan/VkDeferredRelease.h>
 #include <Vex/Vulkan/VkDescriptorPool.h>
 #include <Vex/Vulkan/VkErrorHandler.h>
 #include <Vex/Vulkan/VkGPUContext.h>
 #include <Vex/Vulkan/VkSampler.h>
-#include <VexMacros.h>
-
-#include <Vex/RHI/PhysicalDevice.h>
 
 namespace vex::vk
 {

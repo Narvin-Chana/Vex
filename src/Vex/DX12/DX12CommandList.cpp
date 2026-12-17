@@ -6,6 +6,12 @@
 #include <Vex/Core/Platform/Windows/HRChecker.h>
 #include <Vex/Core/Utility/Algorithms.h>
 #include <Vex/Core/Utility/ByteUtils.h>
+#include <VexMacros.h>
+
+#include <Vex/RHI/PhysicalDevice.h>
+#include <Vex/RHI/RHIBindings.h>
+#include <Vex/RHI/Texture.h>
+
 #include <Vex/DX12/DX12AccelerationStructure.h>
 #include <Vex/DX12/DX12Barrier.h>
 #include <Vex/DX12/DX12Buffer.h>
@@ -17,11 +23,6 @@
 #include <Vex/DX12/DX12ScopedGPUEvent.h>
 #include <Vex/DX12/DX12Texture.h>
 #include <Vex/DX12/DX12TimestampQueryPool.h>
-#include <VexMacros.h>
-
-#include <Vex/RHI/PhysicalDevice.h>
-#include <Vex/RHI/RHIBindings.h>
-#include <Vex/RHI/Texture.h>
 
 namespace vex::dx12
 {

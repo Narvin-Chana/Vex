@@ -2,10 +2,11 @@
 
 #include <Vex/Core/Utility/MaybeUninitialized.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
-#include <Vex/Vulkan/VkDescriptorSet.h>
-#include <Vex/Vulkan/VkHeaders.h>
 
 #include <Vex/RHI/RHIResourceLayout.h>
+
+#include <Vex/Vulkan/VkDescriptorSet.h>
+#include <Vex/Vulkan/VkHeaders.h>
 
 namespace vex::vk
 {

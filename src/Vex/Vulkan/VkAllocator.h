@@ -4,9 +4,10 @@
 
 #include <Vex/Core/Containers/Span.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
-#include <Vex/Vulkan/VkHeaders.h>
 
 #include <Vex/RHI/RHIAllocator.h>
+
+#include <Vex/Vulkan/VkHeaders.h>
 
 namespace vex
 {

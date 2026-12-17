@@ -1,9 +1,10 @@
 #include "DX12GraphicsPipeline.h"
 
 #include <Vex/Core/Logger.h>
-#include <Vex/DX12/DX12Formats.h>
 
 #include <Vex/RHI/PhysicalDevice.h>
+
+#include <Vex/DX12/DX12Formats.h>
 
 namespace vex::dx12
 {

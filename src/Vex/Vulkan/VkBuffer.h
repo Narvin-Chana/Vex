@@ -1,10 +1,11 @@
 ﻿#pragma once
 
 #include <Vex/Core/Utility/NonNullPtr.h>
-#include <Vex/Vulkan/VkDescriptorPool.h>
-#include <Vex/Vulkan/VkHeaders.h>
 
 #include <Vex/RHI/RHIBuffer.h>
+
+#include <Vex/Vulkan/VkDescriptorPool.h>
+#include <Vex/Vulkan/VkHeaders.h>
 
 namespace vex
 {

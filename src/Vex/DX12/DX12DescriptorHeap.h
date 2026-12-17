@@ -7,8 +7,9 @@
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/Formattable.h>
 #include <Vex/Core/Utility/WString.h>
-#include <Vex/DX12/DX12Headers.h>
 #include <VexMacros.h>
+
+#include <Vex/DX12/DX12Headers.h>
 
 namespace vex::dx12
 {
