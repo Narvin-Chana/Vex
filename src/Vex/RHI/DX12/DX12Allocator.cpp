@@ -1,18 +1,19 @@
 #include "DX12Allocator.h"
 
 #include <Vex/Core/Logger.h>
+#include <Vex/Core/Platform/Windows/HRChecker.h>
 #include <Vex/Core/Utility/ByteUtils.h>
-#include <Vex/Core/Utility/Formattable.h>
 #include <Vex/Core/Utility/WString.h>
 
-#include <Vex/Core/Platform/Windows/HRChecker.h>
+#include <Vex/RHI/DX12/DX12GPUContext.h>
+#include <Vex/RHI/DX12/DX12PhysicalDevice.h>
 
 namespace vex::dx12
 {
 
-DX12Allocator::DX12Allocator(const ComPtr<DX12Device>& device)
+DX12Allocator::DX12Allocator(NonNullPtr<DX12GPUContext> ctx)
     : RHIAllocatorBase(magic_enum::enum_count<HeapType>())
-    , device(device)
+    , ctx(ctx)
 {
 }
 
@@ -21,12 +22,12 @@ Allocation DX12Allocator::AllocateResource(ComPtr<ID3D12Resource>& resource,
                                            HeapType heapType,
                                            u64 forcedAlignment,
                                            D3D12_BARRIER_LAYOUT initialLayout,
-                                           std::optional<D3D12_CLEAR_VALUE> optionalClearValue)
+                                           const std::optional<D3D12_CLEAR_VALUE>& optionalClearValue)
 {
     // Query device for the byte size and alignment of the resource.
     // We cannot compute this ourselves as this depends on hardware/vendors.
     D3D12_RESOURCE_ALLOCATION_INFO allocInfo =
-        device->GetResourceAllocationInfo3(0, 1, &resourceDesc, nullptr, nullptr, nullptr);
+        ctx->device->GetResourceAllocationInfo3(0, 1, &resourceDesc, nullptr, nullptr, nullptr);
 
     // If the caller has requested a forced alignment, take this into account.
     if (forcedAlignment != 0)
@@ -81,14 +82,14 @@ Allocation DX12Allocator::AllocateResource(ComPtr<ID3D12Resource>& resource,
 
     auto& heapList = heaps[std::to_underlying(heapType)];
 
-    chk << device->CreatePlacedResource2(heapList[allocation.pageHandle].Get(),
-                                         allocation.memoryRange.offset,
-                                         &resourceDesc,
-                                         initialLayout,
-                                         optionalClearValue.has_value() ? &optionalClearValue.value() : nullptr,
-                                         0,
-                                         nullptr,
-                                         IID_PPV_ARGS(&resource));
+    chk << ctx->device->CreatePlacedResource2(heapList[allocation.pageHandle].Get(),
+                                              allocation.memoryRange.offset,
+                                              &resourceDesc,
+                                              initialLayout,
+                                              optionalClearValue.has_value() ? &optionalClearValue.value() : nullptr,
+                                              0,
+                                              nullptr,
+                                              IID_PPV_ARGS(&resource));
 
     return allocation;
 }
@@ -128,10 +129,9 @@ void DX12Allocator::OnPageAllocated(PageHandle pageHandle, u32 heapIndex)
         break;
     default:
         VEX_LOG(Fatal, "Unsupported heapType!");
-        break;
     }
 
-    chk << device->CreateHeap(&heapDesc, IID_PPV_ARGS(&heapList[pageHandle]));
+    chk << ctx->device->CreateHeap(&heapDesc, IID_PPV_ARGS(&heapList[pageHandle]));
 #if !VEX_SHIPPING
     chk << heapList[pageHandle]->SetName(
         PlatformUtil::StringToWString(

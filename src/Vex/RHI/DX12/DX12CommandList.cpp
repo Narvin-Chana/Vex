@@ -8,7 +8,6 @@
 #include <Vex/Core/Utility/ByteUtils.h>
 #include <VexMacros.h>
 
-#include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/RHI/RHIBindings.h>
 #include <Vex/RHI/Texture.h>
 
@@ -18,6 +17,7 @@
 #include <Vex/RHI/DX12/DX12DescriptorPool.h>
 #include <Vex/RHI/DX12/DX12Formats.h>
 #include <Vex/RHI/DX12/DX12GraphicsPipeline.h>
+#include <Vex/RHI/DX12/DX12PhysicalDevice.h>
 #include <Vex/RHI/DX12/DX12PipelineState.h>
 #include <Vex/RHI/DX12/DX12ResourceLayout.h>
 #include <Vex/RHI/DX12/DX12ScopedGPUEvent.h>
@@ -96,9 +96,9 @@ static DX12BufferTextureCopyDesc GetCopyLocationsFromCopyDesc(RHIBuffer& buffer,
 
 } // namespace CommandList_Internal
 
-DX12CommandList::DX12CommandList(const ComPtr<DX12Device>& device, QueueType type)
+DX12CommandList::DX12CommandList(NonNullPtr<DX12GPUContext> ctx, QueueType type)
     : RHICommandListBase{ type }
-    , device{ device }
+    , ctx{ ctx }
 {
     D3D12_COMMAND_LIST_TYPE d3dType;
     switch (type)
@@ -118,12 +118,13 @@ DX12CommandList::DX12CommandList(const ComPtr<DX12Device>& device, QueueType typ
     }
 
     // Create CommandList1 creates the command list closed by default.
-    chk << device->CreateCommandList1(0, d3dType, D3D12_COMMAND_LIST_FLAG_NONE, IID_PPV_ARGS(&commandList));
-    chk << device->CreateCommandAllocator(d3dType, IID_PPV_ARGS(&commandAllocator));
+    chk << ctx->device->CreateCommandList1(0, d3dType, D3D12_COMMAND_LIST_FLAG_NONE, IID_PPV_ARGS(&commandList));
+    chk << ctx->device->CreateCommandAllocator(d3dType, IID_PPV_ARGS(&commandAllocator));
 }
 
 void DX12CommandList::Open()
 {
+    emitGPUScopedEvents = ctx->emitGPUScopedEvents;
     chk << commandAllocator->Reset();
     chk << commandList->Reset(commandAllocator.Get(), nullptr);
     InvalidatePipelineState();
@@ -280,7 +281,7 @@ void DX12CommandList::SetStencilReference(u8 frontStencilReference, u8 backStenc
         return;
     }
 
-    VEX_CHECK(GPhysicalDevice->SupportsIndependentFrontAndBackStencilRef(),
+    VEX_CHECK(ctx->physicalDevice->SupportsIndependentFrontAndBackStencilRef(),
               "Your GPU does not support independent front and back stencil references, both references must be "
               "equal.");
     commandList->OMSetFrontAndBackStencilRef(frontStencilReference, backStencilReference);
@@ -830,7 +831,7 @@ void DX12CommandList::BuildTLAS(RHIAccelerationStructure& as,
 
 RHIScopedGPUEvent DX12CommandList::CreateScopedMarker(const char* label, std::array<float, 3> labelColor)
 {
-    return { *this, label, labelColor };
+    return { *this, emitGPUScopedEvents, label, labelColor };
 }
 
 } // namespace vex::dx12

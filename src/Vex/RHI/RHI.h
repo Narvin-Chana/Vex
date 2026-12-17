@@ -42,11 +42,17 @@ public:
     RHI& operator=(const RHI&) = delete;
     RHI(RHI&&) = delete;
     RHI& operator=(RHI&&) = delete;
+    ~RHI() override;
 
     static std::unique_ptr<RHI> CreateBackend(const CreateRHIDesc& desc);
     std::vector<std::unique_ptr<RHIPhysicalDevice>> EnumeratePhysicalDevices();
 
-    void InitDevice();
+    void InitDevice(std::unique_ptr<RHIPhysicalDevice> selectedDevice);
+
+    const RHIPhysicalDevice& GetPhysicalDevice() const
+    {
+        return *physicalDevice;
+    }
 
     RHISwapChain CreateSwapChain(SwapChainDesc& desc, const PlatformWindow& platformWindow);
 
@@ -79,8 +85,12 @@ public:
 
     void FlushGPU();
 
+    void SetGPUScopedEventsEnabled(bool enabled);
+
 protected:
     RHI() = default;
+
+    std::unique_ptr<RHIPhysicalDevice> physicalDevice;
 };
 
 std::unique_ptr<RHI> CreateRHI(const CreateRHIDesc& desc);

@@ -6,16 +6,16 @@
 #include <Vex/Core/Platform/Windows/HRChecker.h>
 #include <Vex/Core/Platform/Windows/HResult.h>
 
-#include <Vex/RHI/PhysicalDevice.h>
-
 #include <Vex/RHI/DX12/DX12DeferredRelease.h>
+#include <Vex/RHI/DX12/DX12GPUContext.h>
+#include <Vex/RHI/DX12/DX12PhysicalDevice.h>
 #include <Vex/RHI/DX12/DX12Sampler.h>
 
 namespace vex::dx12
 {
 
-DX12ResourceLayout::DX12ResourceLayout(ComPtr<DX12Device>& device)
-    : device(device)
+DX12ResourceLayout::DX12ResourceLayout(NonNullPtr<DX12GPUContext> ctx)
+    : ctx(ctx)
 {
     Rebuild();
 }
@@ -37,7 +37,7 @@ void DX12ResourceLayout::Cleanup(std::vector<RHIDeferredRelease>& deferredReleas
 
 void DX12ResourceLayout::Compile()
 {
-    const u32 rootSignatureDWORDCount = GPhysicalDevice->GetMaxLocalConstantsByteSize() / sizeof(DWORD);
+    const u32 rootSignatureDWORDCount = ctx->physicalDevice->GetMaxLocalConstantsByteSize() / sizeof(DWORD);
 
     std::vector<CD3DX12_ROOT_PARAMETER> rootParameters;
     CD3DX12_ROOT_PARAMETER rootConstants{};
@@ -65,18 +65,19 @@ void DX12ResourceLayout::Compile()
                                              error.GetAddressOf());
     if (error)
     {
-        const char* errorMessage = static_cast<const char*>(error->GetBufferPointer());
+        auto errorMessage = static_cast<const char*>(error->GetBufferPointer());
         VEX_LOG(Fatal, "Error serializing root signature: {}", errorMessage);
     }
-    else if (FAILED(hr))
+
+    if (FAILED(hr))
     {
         VEX_LOG(Fatal, "Unspecified error serializing root signature: {}", HRToError(hr));
     }
 
-    chk << device->CreateRootSignature(0,
-                                       signature->GetBufferPointer(),
-                                       signature->GetBufferSize(),
-                                       IID_PPV_ARGS(&rootSignature));
+    chk << ctx->device->CreateRootSignature(0,
+                                            signature->GetBufferPointer(),
+                                            signature->GetBufferSize(),
+                                            IID_PPV_ARGS(&rootSignature));
 }
 
 } // namespace vex::dx12

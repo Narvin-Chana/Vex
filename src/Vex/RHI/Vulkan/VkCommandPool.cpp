@@ -41,11 +41,11 @@ NonNullPtr<RHICommandList> VkCommandPool::GetOrCreateCommandList(QueueType queue
     }
     else
     {
-        ::vk::UniqueCommandPool commandPool = VEX_VK_CHECK <<= ctx->device.createCommandPoolUnique({
+        ::vk::UniqueCommandPool commandPool = VEX_VK_CHECK <<= ctx->device->createCommandPoolUnique({
             .flags = ::vk::CommandPoolCreateFlagBits::eResetCommandBuffer,
             .queueFamilyIndex = queueFamilies[queueType],
         });
-        auto allocatedBuffers = VEX_VK_CHECK <<= ctx->device.allocateCommandBuffersUnique({
+        auto allocatedBuffers = VEX_VK_CHECK <<= ctx->device->allocateCommandBuffersUnique({
             .commandPool = *commandPool,
             .level = ::vk::CommandBufferLevel::ePrimary,
             .commandBufferCount = 1,

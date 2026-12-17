@@ -15,6 +15,7 @@
 #include <Vex/RHI/Vulkan/VkFormats.h>
 #include <Vex/RHI/Vulkan/VkGPUContext.h>
 #include <Vex/RHI/Vulkan/VkHeaders.h>
+#include <Vex/RHI/Vulkan/VkPhysicalDevice.h>
 #include <Vex/RHI/Vulkan/VkRHI.h>
 #include <Vex/RHI/Vulkan/VkTexture.h>
 
@@ -72,7 +73,7 @@ VkSwapChain::VkSwapChain(NonNullPtr<VkGPUContext> ctx, SwapChainDesc& desc, cons
     : ctx{ ctx }
     , desc{ desc }
 {
-    VEX_ASSERT(IsSwapChainSupported(ctx->physDevice, ctx->surface));
+    VEX_ASSERT(IsSwapChainSupported(ctx->physicalDevice->physicalDevice, ctx->surface));
     RecreateSwapChain(platformWindow.width, platformWindow.height);
 
     const u32 maxSupportedImageCount =
@@ -87,7 +88,7 @@ VkSwapChain::VkSwapChain(NonNullPtr<VkGPUContext> ctx, SwapChainDesc& desc, cons
     auto BinarySemaphoreCreator = [&ctx]
     {
         ::vk::SemaphoreTypeCreateInfoKHR createInfo{ .semaphoreType = ::vk::SemaphoreType::eBinary };
-        auto semaphore = VEX_VK_CHECK <<= ctx->device.createSemaphoreUnique(::vk::SemaphoreCreateInfo{
+        auto semaphore = VEX_VK_CHECK <<= ctx->device->createSemaphoreUnique(::vk::SemaphoreCreateInfo{
             .pNext = &createInfo,
         });
         return semaphore;
@@ -100,7 +101,7 @@ VkSwapChain::VkSwapChain(NonNullPtr<VkGPUContext> ctx, SwapChainDesc& desc, cons
 void VkSwapChain::RecreateSwapChain(u32 width, u32 height)
 {
     VEX_ASSERT(width != 0 && height != 0);
-    supportDetails = GetSwapChainSupportDetails(ctx->physDevice, ctx->surface);
+    supportDetails = GetSwapChainSupportDetails(ctx->physicalDevice->physicalDevice, ctx->surface);
     currentColorSpace = GetValidColorSpace(desc->preferredColorSpace);
     surfaceFormat = GetBestSurfaceFormat(supportDetails);
 
@@ -141,7 +142,7 @@ bool VkSwapChain::NeedsRecreation() const
 
 bool VkSwapChain::CanRecreate()
 {
-    supportDetails = GetSwapChainSupportDetails(ctx->physDevice, ctx->surface);
+    supportDetails = GetSwapChainSupportDetails(ctx->physicalDevice->physicalDevice, ctx->surface);
 
     return NeedsRecreation() && supportDetails.capabilities.currentExtent.width != 0 &&
            supportDetails.capabilities.currentExtent.height != 0;
@@ -169,7 +170,7 @@ ColorSpace VkSwapChain::GetValidColorSpace(ColorSpace preferredColorSpace) const
     }
 
     // Query current surface formats to see what's actually supported
-    auto surfaceFormats = VEX_VK_CHECK <<= ctx->physDevice.getSurfaceFormatsKHR(ctx->surface);
+    auto surfaceFormats = VEX_VK_CHECK <<= ctx->physicalDevice->physicalDevice.getSurfaceFormatsKHR(ctx->surface);
 
     // Helper to check if a specific color space is supported
     auto IsColorSpaceSupported = [&surfaceFormats](::vk::ColorSpaceKHR colorSpace) -> bool
@@ -218,11 +219,11 @@ ColorSpace VkSwapChain::GetValidColorSpace(ColorSpace preferredColorSpace) const
 std::unique_ptr<RHITexture> VkSwapChain::AcquireBackBuffer(u8 frameIndex)
 {
     // Acquire the next backbuffer image.
-    auto res = ctx->device.acquireNextImageKHR(*swapchain,
-                                               std::numeric_limits<u64>::max(),
-                                               *backbufferAcquisition[frameIndex],
-                                               VK_NULL_HANDLE,
-                                               &currentBackbufferId);
+    auto res = ctx->device->acquireNextImageKHR(*swapchain,
+                                                std::numeric_limits<u64>::max(),
+                                                *backbufferAcquisition[frameIndex],
+                                                VK_NULL_HANDLE,
+                                                &currentBackbufferId);
     if (res == ::vk::Result::eErrorOutOfDateKHR || res == ::vk::Result::eSuboptimalKHR)
     {
         swapchainIsInErrorState = true;
@@ -232,7 +233,7 @@ std::unique_ptr<RHITexture> VkSwapChain::AcquireBackBuffer(u8 frameIndex)
     VEX_VK_CHECK << res;
 
     // Return the acquired backbuffer.
-    auto backbufferImages = VEX_VK_CHECK <<= ctx->device.getSwapchainImagesKHR(*swapchain);
+    auto backbufferImages = VEX_VK_CHECK <<= ctx->device->getSwapchainImagesKHR(*swapchain);
 
     TextureDesc textureDesc = GetBackBufferTextureDescription();
     textureDesc.name = std::format("backbuffer_{}", currentBackbufferId);
@@ -278,7 +279,7 @@ SyncToken VkSwapChain::Present(u8 frameIndex,
         .pImageIndices = &currentBackbufferId,
     };
 
-    auto res = ctx->graphicsPresentQueue.queue.presentKHR(presentInfo);
+    auto res = ctx->graphicsPresentQueue->queue.presentKHR(presentInfo);
     if (res == ::vk::Result::eErrorOutOfDateKHR || res == ::vk::Result::eSuboptimalKHR)
     {
         swapchainIsInErrorState = true;
@@ -317,9 +318,9 @@ void VkSwapChain::InitSwapchainResource(u32 inWidth, u32 inHeight)
         .oldSwapchain = swapchain ? *swapchain : nullptr,
     };
 
-    swapchain = VEX_VK_CHECK <<= ctx->device.createSwapchainKHRUnique(swapChainCreateInfo);
+    swapchain = VEX_VK_CHECK <<= ctx->device->createSwapchainKHRUnique(swapChainCreateInfo);
 
-    auto newImages = VEX_VK_CHECK <<= ctx->device.getSwapchainImagesKHR(*swapchain);
+    auto newImages = VEX_VK_CHECK <<= ctx->device->getSwapchainImagesKHR(*swapchain);
     if (newImages.size() != swapChainCreateInfo.minImageCount)
     {
         VEX_LOG(Warning, "Swapchain returned more images than requested for. This might cause instabilities");

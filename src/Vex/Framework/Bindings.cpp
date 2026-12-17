@@ -6,7 +6,6 @@
 #include <VexMacros.h>
 
 #include <Vex/RHI/GraphicsPipeline.h>
-#include <Vex/RHI/PhysicalDevice.h>
 
 namespace vex
 {
@@ -286,9 +285,8 @@ void ValidateDrawResourceBindings(const DrawResourceBinding& binding, bool hasPi
 
 } // namespace BindingUtil
 
-Span<const byte> ConstantBinding::GetDataChecked() const
+Span<const byte> ConstantBinding::GetDataChecked(u32 maxLocalConstantsByteSize) const
 {
-    const u32 maxLocalConstantsByteSize = GPhysicalDevice->GetMaxLocalConstantsByteSize();
     VEX_CHECK(data.size_bytes() <= maxLocalConstantsByteSize,
               "Cannot pass in more bytes as local constants versus what your platform allows. You passed in {} "
               "bytes, your graphics API allows for {} bytes.",

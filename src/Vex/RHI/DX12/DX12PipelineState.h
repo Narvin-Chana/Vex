@@ -13,6 +13,7 @@
 
 namespace vex::dx12
 {
+struct DX12GPUContext;
 
 class DX12GraphicsPipelineState final : public RHIGraphicsPipelineStateBase
 {
@@ -33,9 +34,9 @@ public:
         return seed;
     });
 
-    DX12GraphicsPipelineState(const ComPtr<DX12Device>& device, std::string name, const Key& key);
+    DX12GraphicsPipelineState(NonNullPtr<DX12GPUContext> ctx, std::string name, const Key& key);
 
-    virtual void Compile(const ShaderView& vertexOrMeshShader,
+    virtual void Compile(const ShaderView& vertexShader,
                          const ShaderView* pixelShader,
                          RHIResourceLayout& resourceLayout) override;
     virtual void Compile(const ShaderView& meshShader,
@@ -48,16 +49,16 @@ public:
     ComPtr<ID3D12PipelineState> graphicsPSO;
 
 private:
-    CD3DX12_PIPELINE_STATE_STREAM6 CreatePipelineStateStream(RHIResourceLayout& resourceLayout) const;
+    CD3DX12_PIPELINE_STATE_STREAM6 CreatePipelineStateStream(const RHIResourceLayout& resourceLayout) const;
     void CreatePipelineState(CD3DX12_PIPELINE_STATE_STREAM6& stream, const RHIResourceLayout& resourceLayout);
 
-    ComPtr<DX12Device> device;
+    NonNullPtr<DX12GPUContext> ctx;
 };
 
 class DX12ComputePipelineState final : public RHIComputePipelineStateBase
 {
 public:
-    DX12ComputePipelineState(const ComPtr<DX12Device>& device, std::string name, const Key& key);
+    DX12ComputePipelineState(NonNullPtr<DX12GPUContext> ctx, std::string name, const Key& key);
 
     virtual void Compile(const ShaderView& computeShader, RHIResourceLayout& resourceLayout) override;
     virtual void Cleanup(std::vector<RHIDeferredRelease>& deferredReleases) override;
@@ -65,13 +66,13 @@ public:
     ComPtr<ID3D12PipelineState> computePSO;
 
 private:
-    ComPtr<DX12Device> device;
+    NonNullPtr<DX12GPUContext> ctx;
 };
 
 class DX12RayTracingPipelineState final : public RHIRayTracingPipelineStateBase
 {
 public:
-    DX12RayTracingPipelineState(const ComPtr<DX12Device>& device, std::string name, const Key& key);
+    DX12RayTracingPipelineState(NonNullPtr<DX12GPUContext> ctx, std::string name, const Key& key);
 
     virtual ShaderTableBuffers Compile(const RayTracingShaderCollection& shaderCollection,
                                        RHIResourceLayout& resourceLayout,
@@ -86,7 +87,7 @@ private:
     void GenerateIdentifiers(const RayTracingShaderCollection& shaderCollection);
     ShaderTableBuffers CreateShaderTables(RHIAllocator& allocator);
 
-    ComPtr<DX12Device> device;
+    NonNullPtr<DX12GPUContext> ctx;
 
     std::vector<void*> rayGenerationIdentifiers;
     std::vector<void*> rayMissIdentifiers;

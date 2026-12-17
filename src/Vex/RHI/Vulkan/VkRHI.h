@@ -30,22 +30,18 @@ public:
     ::vk::Instance GetNativeInstance();
     ::vk::Device GetNativeDevice()
     {
-        return *device;
+        return *ctx->device;
     }
     const VkCommandQueue& GetCommandQueue(QueueType queueType)
     {
         return queues[std::to_underlying(queueType)];
     }
-    ::vk::PhysicalDevice GetNativePhysicalDevice() const
-    {
-        return physDevice;
-    }
+    ::vk::PhysicalDevice GetNativePhysicalDevice() const;
     ::vk::PipelineCache GetNativePSOCache()
     {
         return *PSOCache;
     }
 
-    NonNullPtr<VkGPUContext> GetGPUContext();
     void InitWindow(const PlatformWindowHandle& windowHandle);
 
     void AddDependencyWait(std::vector<::vk::SemaphoreSubmitInfo>& waitSemaphores, SyncToken syncToken);
@@ -54,16 +50,10 @@ public:
                             Span<const ::vk::SemaphoreSubmitInfo> waitSemaphores,
                             std::vector<::vk::SemaphoreSubmitInfo> signalSemaphores = {});
 
-    // TODO: Can't use maybe uninitialized since VkGPUContext has deleted move constructor (which in effect removes
-    // VkRHI's defaulted move constructor). Would require using NonNullPtr in VkGPUContext, which causes changes in a
-    // lot of places.
-    std::unique_ptr<VkGPUContext> ctx;
-
     ::vk::UniqueInstance instance;
     ::vk::UniqueDebugUtilsMessengerEXT debugUtilsMessenger;
     ::vk::UniqueSurfaceKHR surface;
-    ::vk::UniqueDevice device;
-    ::vk::PhysicalDevice physDevice;
+    std::unique_ptr<VkGPUContext> ctx;
     ::vk::UniquePipelineCache PSOCache;
 
     std::array<VkCommandQueue, QueueTypes::Count> queues;

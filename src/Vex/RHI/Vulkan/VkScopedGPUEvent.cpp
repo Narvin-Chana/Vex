@@ -6,10 +6,14 @@
 namespace vex::vk
 {
 
-VkScopedGPUEvent::VkScopedGPUEvent(NonNullPtr<VkCommandList> commandList, const char* label, std::array<float, 3> color)
+VkScopedGPUEvent::VkScopedGPUEvent(NonNullPtr<VkCommandList> commandList,
+                                   bool emit,
+                                   const char* label,
+                                   std::array<float, 3> color)
     : RHIScopedGPUEventBase(commandList, label, color)
 {
-    if (GEnableGPUScopedEvents)
+    emitMarker = emit;
+    if (emitMarker)
     {
         std::array<float, 4> fullColor{ color[0], color[1], color[2], 1 };
         commandList->GetNativeCommandList().beginDebugUtilsLabelEXT(::vk::DebugUtilsLabelEXT{
@@ -21,7 +25,7 @@ VkScopedGPUEvent::VkScopedGPUEvent(NonNullPtr<VkCommandList> commandList, const 
 
 VkScopedGPUEvent::~VkScopedGPUEvent()
 {
-    if (emitMarker && GEnableGPUScopedEvents)
+    if (emitMarker)
     {
         commandList->GetNativeCommandList().endDebugUtilsLabelEXT();
     }

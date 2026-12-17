@@ -7,11 +7,12 @@
 
 namespace vex::dx12
 {
+struct DX12GPUContext;
 
 class DX12CommandList final : public RHICommandListBase
 {
 public:
-    DX12CommandList(const ComPtr<DX12Device>& device, QueueType type);
+    DX12CommandList(NonNullPtr<DX12GPUContext> ctx, QueueType type);
 
     virtual void Open() override;
     virtual void Close() override;
@@ -88,7 +89,8 @@ public:
     RHIScopedGPUEvent CreateScopedMarker(const char* label, std::array<float, 3> labelColor) override;
 
 private:
-    ComPtr<DX12Device> device;
+    NonNullPtr<DX12GPUContext> ctx;
+    bool emitGPUScopedEvents = false;
     ComPtr<ID3D12GraphicsCommandList10> commandList;
 
     // Underlying memory of the command list.
