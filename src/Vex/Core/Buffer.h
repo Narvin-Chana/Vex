@@ -52,27 +52,6 @@ enum class BufferBindingUsage : u8
     Invalid = 0xFF
 };
 
-inline bool IsBindingUsageCompatibleWithBufferUsage(Flags<BufferUsage> usages, BufferBindingUsage bindingUsage)
-{
-    if (bindingUsage == BufferBindingUsage::UniformBuffer)
-    {
-        return usages & BufferUsage::ShaderReadUniform;
-    }
-
-    if (bindingUsage == BufferBindingUsage::StructuredBuffer || bindingUsage == BufferBindingUsage::ByteAddressBuffer)
-    {
-        return usages & BufferUsage::ShaderRead;
-    }
-
-    if (bindingUsage == BufferBindingUsage::RWStructuredBuffer ||
-        bindingUsage == BufferBindingUsage::RWByteAddressBuffer)
-    {
-        return usages & BufferUsage::ShaderReadWrite;
-    }
-
-    return true;
-}
-
 struct BufferDesc
 {
     std::string name;
@@ -130,16 +109,6 @@ struct BufferCopyDesc
     u64 GetByteSize(const BufferDesc& desc) const;
 
     constexpr bool operator==(const BufferCopyDesc&) const = default;
-};
-
-struct BufferUtil
-{
-    static void ValidateBufferDesc(const BufferDesc& desc);
-    static void ValidateBufferCopyDesc(const BufferDesc& srcDesc,
-                                       const BufferDesc& dstDesc,
-                                       const BufferCopyDesc& copyDesc);
-    static void ValidateBufferRegion(const BufferDesc& desc, const BufferRegion& region);
-    static void ValidateSimpleBufferCopy(const BufferDesc& srcDesc, const BufferDesc& dstDesc);
 };
 
 } // namespace vex
