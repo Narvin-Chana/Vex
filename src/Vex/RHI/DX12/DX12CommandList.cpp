@@ -124,7 +124,7 @@ DX12CommandList::DX12CommandList(NonNullPtr<DX12GPUContext> ctx, QueueType type)
 
 void DX12CommandList::Open()
 {
-    emitGPUScopedEvents = ctx->emitGPUScopedEvents;
+    emitGPUScopedEvents = ctx->settings->runtime.emitGPUScopedEvents;
     chk << commandAllocator->Reset();
     chk << commandList->Reset(commandAllocator.Get(), nullptr);
     InvalidatePipelineState();
