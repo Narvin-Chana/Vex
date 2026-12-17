@@ -33,6 +33,37 @@ static std::array<DX12Fence, QueueTypes::Count> CreateFences(ComPtr<DX12Device>&
     return { DX12Fence(device), DX12Fence(device), DX12Fence(device) };
 }
 
+static std::vector<std::unique_ptr<RHIPhysicalDevice>> EnumeratePhysicalDevices()
+{
+    DXGIFactory::InitializeDXGIFactory();
+
+    u32 adapterIndex = 0;
+    ComPtr<IDXGIAdapter4> adapter;
+
+    std::vector<std::unique_ptr<RHIPhysicalDevice>> physicalDevices;
+    while (DXGIFactory::dxgiFactory->EnumAdapterByGpuPreference(adapterIndex++,
+                                                                DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE,
+                                                                IID_PPV_ARGS(&adapter)) != DXGI_ERROR_NOT_FOUND)
+    {
+        ComPtr<ID3D12Device> device;
+        if (SUCCEEDED(D3D12CreateDevice(adapter.Get(), D3D_FEATURE_LEVEL_12_0, IID_PPV_ARGS(&device))))
+        {
+            // Make sure we can cast the device to our chosen dx12 device type.
+            ComPtr<DX12Device> minVersionDevice;
+            device.As(&minVersionDevice);
+
+            std::unique_ptr<DX12PhysicalDevice> physicalDevice =
+                std::make_unique<DX12PhysicalDevice>(adapter, minVersionDevice);
+            if (minVersionDevice && physicalDevice->SupportsMinimalRequirements())
+            {
+                physicalDevices.push_back(std::move(physicalDevice));
+            }
+        }
+    }
+
+    return physicalDevices;
+}
+
 } // namespace DX12RHI_Internal
 
 DX12RHI::DX12RHI(const PlatformWindowHandle& windowHandle, bool enableGPUDebugLayer, bool enableGPUBasedValidation)
@@ -94,33 +125,7 @@ std::unique_ptr<RHI> RHI::CreateBackend(const CreateRHIDesc& desc)
 
 std::vector<std::unique_ptr<RHIPhysicalDevice>> RHI::EnumeratePhysicalDevices()
 {
-    dx12::DXGIFactory::InitializeDXGIFactory();
-
-    u32 adapterIndex = 0;
-    dx12::ComPtr<IDXGIAdapter4> adapter;
-
-    std::vector<std::unique_ptr<RHIPhysicalDevice>> physicalDevices;
-    while (dx12::DXGIFactory::dxgiFactory->EnumAdapterByGpuPreference(adapterIndex++,
-                                                                      DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE,
-                                                                      IID_PPV_ARGS(&adapter)) != DXGI_ERROR_NOT_FOUND)
-    {
-        dx12::ComPtr<ID3D12Device> device;
-        if (SUCCEEDED(D3D12CreateDevice(adapter.Get(), D3D_FEATURE_LEVEL_12_0, IID_PPV_ARGS(&device))))
-        {
-            // Make sure we can cast the device to our chosen dx12 device type.
-            dx12::ComPtr<dx12::DX12Device> minVersionDevice;
-            device.As(&minVersionDevice);
-
-            std::unique_ptr<dx12::DX12PhysicalDevice> physicalDevice =
-                std::make_unique<dx12::DX12PhysicalDevice>(adapter, minVersionDevice);
-            if (minVersionDevice && physicalDevice->SupportsMinimalRequirements())
-            {
-                physicalDevices.push_back(std::move(physicalDevice));
-            }
-        }
-    }
-
-    return physicalDevices;
+    return dx12::DX12RHI_Internal::EnumeratePhysicalDevices();
 }
 
 void RHI::InitDevice()
@@ -356,6 +361,17 @@ void RHI::FlushGPU()
         auto& fence = (*fences)[static_cast<QueueType>(i)];
         fence.WaitOnCPU((fence.nextSignalValue != 0) * (fence.nextSignalValue - 1));
     }
+}
+
+std::vector<PhysicalDeviceInfo> GetSupportedDevices()
+{
+    std::vector<std::unique_ptr<RHIPhysicalDevice>> devices = dx12::DX12RHI_Internal::EnumeratePhysicalDevices();
+
+    std::vector<PhysicalDeviceInfo> infos(devices.size());
+    std::ranges::transform(devices,
+                           infos.begin(),
+                           [](const std::unique_ptr<RHIPhysicalDevice>& device) { return device->info; });
+    return infos;
 }
 
 } // namespace vex

@@ -13,7 +13,7 @@ namespace vex::vk
 class VkPhysicalDevice final : public RHIPhysicalDeviceBase
 {
 public:
-    VkPhysicalDevice(const ::vk::PhysicalDevice& dev);
+    VkPhysicalDevice(const ::vk::PhysicalDevice& dev, const ::vk::detail::DispatchLoaderDynamic& dispatcher);
     ~VkPhysicalDevice() = default;
 
     VkPhysicalDevice(const VkPhysicalDevice&) = delete;
@@ -22,7 +22,8 @@ public:
     VkPhysicalDevice(VkPhysicalDevice&&) = default;
     VkPhysicalDevice& operator=(VkPhysicalDevice&&) = default;
 
-    static double GetDeviceVRAMSize(const ::vk::PhysicalDevice& physicalDevice);
+    static double GetDeviceVRAMSize(const ::vk::PhysicalDevice& physicalDevice,
+                                    const ::vk::detail::DispatchLoaderDynamic& dispatcher);
 
     ::vk::PhysicalDevice physicalDevice;
 

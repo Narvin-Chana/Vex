@@ -59,11 +59,6 @@ public:
     // lot of places.
     std::unique_ptr<VkGPUContext> ctx;
 
-    struct DispatchRHILifetime
-    {
-        ~DispatchRHILifetime();
-    } dispatch;
-
     ::vk::UniqueInstance instance;
     ::vk::UniqueDebugUtilsMessengerEXT debugUtilsMessenger;
     ::vk::UniqueSurfaceKHR surface;

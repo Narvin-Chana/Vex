@@ -44,7 +44,7 @@ public:
     RHI& operator=(RHI&&) = delete;
 
     static std::unique_ptr<RHI> CreateBackend(const CreateRHIDesc& desc);
-    static std::vector<std::unique_ptr<RHIPhysicalDevice>> EnumeratePhysicalDevices();
+    std::vector<std::unique_ptr<RHIPhysicalDevice>> EnumeratePhysicalDevices();
 
     void InitDevice();
 
