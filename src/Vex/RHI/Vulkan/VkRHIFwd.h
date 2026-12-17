@@ -5,8 +5,6 @@
 namespace vex::vk
 {
 
-class VkCommandList;
-class VkCommandPool;
 class VkDescriptorPool;
 class VkGraphicsPipelineState;
 class VkMeshGraphicsPipelineState;
@@ -30,8 +28,6 @@ namespace vex
 // Vulkan better with DX12.
 inline constexpr u64 GMaxTheoreticalLocalConstantsByteSize = 256;
 
-using RHICommandList = vk::VkCommandList;
-using RHICommandPool = vk::VkCommandPool;
 using RHIDescriptorPool = vk::VkDescriptorPool;
 using RHIGraphicsPipelineState = vk::VkGraphicsPipelineState;
 using RHIMeshGraphicsPipelineState = vk::VkMeshGraphicsPipelineState;

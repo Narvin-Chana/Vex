@@ -11,7 +11,7 @@ DX12ScopedGPUEvent::DX12ScopedGPUEvent(NonNullPtr<DX12CommandList> commandList,
                                        bool emit,
                                        const char* label,
                                        std::array<float, 3> color)
-    : RHIScopedGPUEventBase(commandList, label, color)
+    : RHIScopedGPUEventBase(*commandList, label, color)
 {
     emitMarker = emit;
     if (emitMarker)
@@ -28,7 +28,7 @@ DX12ScopedGPUEvent::~DX12ScopedGPUEvent()
 {
     if (emitMarker)
     {
-        PIXEndEvent(commandList->GetNativeCommandList().Get());
+        PIXEndEvent(commandList->Impl().GetNativeCommandList().Get());
     }
 }
 

@@ -4,7 +4,6 @@
 #include <Vex/Core/Platform/PlatformWindow.h>
 #include <Vex/Core/Platform/Windows/HRChecker.h>
 
-#include <Vex/RHI/RHIImpl/RHICommandPool.h>
 #include <Vex/RHI/RHIImpl/RHIDescriptorPool.h>
 #include <Vex/RHI/RHIImpl/RHIFence.h>
 #include <Vex/RHI/RHIImpl/RHIPipelineState.h>
@@ -16,6 +15,7 @@
 #include <Vex/RHI/DX12/DX12AccelerationStructure.h>
 #include <Vex/RHI/DX12/DX12Allocator.h>
 #include <Vex/RHI/DX12/DX12Buffer.h>
+#include <Vex/RHI/DX12/DX12CommandPool.h>
 #include <Vex/RHI/DX12/DX12Debug.h>
 #include <Vex/RHI/DX12/DX12PhysicalDevice.h>
 #include <Vex/RHI/DX12/DX12Texture.h>
@@ -192,9 +192,9 @@ RHISwapChain RHI::CreateSwapChain(SwapChainDesc& desc, const PlatformWindow& pla
     return dx12::DX12SwapChain(self.ctx, desc, self.GetNativeQueue(QueueType::Graphics), platformWindow);
 }
 
-RHICommandPool RHI::CreateCommandPool()
+std::unique_ptr<RHICommandPool> RHI::CreateCommandPool()
 {
-    return dx12::DX12CommandPool(*this, Impl().ctx);
+    return std::make_unique<dx12::DX12CommandPool>(*this, Impl().ctx);
 }
 
 RHIGraphicsPipelineState RHI::CreateGraphicsPipelineState(std::string name, const GraphicsPSOKey& key)
@@ -295,7 +295,7 @@ std::vector<SyncToken> RHI::Submit(Span<const NonNullPtr<RHICommandList>> comman
     std::array<std::vector<NonNullPtr<RHICommandList>>, QueueTypes::Count> commandListsPerQueue;
     for (NonNullPtr cmdList : commandLists)
     {
-        rawCommandListsPerQueue[cmdList->GetQueue()].push_back(cmdList->GetNativeCommandList().Get());
+        rawCommandListsPerQueue[cmdList->GetQueue()].push_back(cmdList->Impl().GetNativeCommandList().Get());
         commandListsPerQueue[cmdList->GetQueue()].push_back(cmdList);
     }
 

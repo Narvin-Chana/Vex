@@ -10,6 +10,8 @@
 namespace vex::dx12
 {
 
+class DX12CommandList;
+
 class DX12ScopedGPUEvent final : public RHIScopedGPUEventBase
 {
 public:
