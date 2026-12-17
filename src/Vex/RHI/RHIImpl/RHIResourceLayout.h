@@ -1,7 +1,7 @@
 #pragma once
 
 #if VEX_DX12
-#include <Vex/RHI/DX12/RHI/DX12ResourceLayout.h>
+#include <Vex/DX12/DX12ResourceLayout.h>
 #elif VEX_VULKAN
-#include <Vex/RHI/Vulkan/RHI/VkResourceLayout.h>
+#include <Vex/Vulkan/VkResourceLayout.h>
 #endif

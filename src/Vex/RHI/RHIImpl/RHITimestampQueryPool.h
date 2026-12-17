@@ -1,7 +1,7 @@
 ﻿#pragma once
 
 #if VEX_DX12
-#include <Vex/RHI/DX12/RHI/DX12TimestampQueryPool.h>
+#include <Vex/DX12/DX12TimestampQueryPool.h>
 #elif VEX_VULKAN
-#include <Vex/RHI/Vulkan/RHI/VkTimestampQueryPool.h>
+#include <Vex/Vulkan/VkTimestampQueryPool.h>
 #endif

@@ -1,7 +1,7 @@
 #pragma
 
 #if VEX_DX12
-#include <Vex/RHI/DX12/RHI/DX12CommandPool.h>
+#include <Vex/DX12/DX12CommandPool.h>
 #elif VEX_VULKAN
-#include <Vex/RHI/Vulkan/RHI/VkCommandPool.h>
+#include <Vex/Vulkan/VkCommandPool.h>
 #endif

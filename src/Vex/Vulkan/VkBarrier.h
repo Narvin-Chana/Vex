@@ -1,0 +1,16 @@
+#pragma once
+
+#include <Vex/Core/Texture.h>
+#include <Vex/Vulkan/VkHeaders.h>
+
+#include <Vex/RHI/RHIBarrier.h>
+#include <Vex/RHI/RHIImpl/RHITexture.h>
+
+namespace vex::vk
+{
+
+::vk::PipelineStageFlags2 RHIBarrierSyncToVulkan(RHIBarrierSync barrierSync);
+::vk::AccessFlags2 RHIBarrierAccessToVulkan(RHIBarrierAccess barrierAccess);
+::vk::ImageLayout RHITextureLayoutToVulkan(RHITextureLayout textureLayout);
+
+} // namespace vex::vk

@@ -6,10 +6,10 @@ module;
 #include <Vex/RHI/RHIImpl/RHIDescriptorPool.h>
 #include <Vex/RHI/RHIImpl/RHIResourceLayout.h>
 #if VEX_DX12
-#include <Vex/RHI/DX12/DX12Formats.h>
+#include <Vex/DX12/DX12Formats.h>
 #endif
 #if VEX_VULKAN
-#include <Vex/RHI/Vulkan/VkFormats.h>
+#include <Vex/Vulkan/VkFormats.h>
 #endif
 export module Vex;
 

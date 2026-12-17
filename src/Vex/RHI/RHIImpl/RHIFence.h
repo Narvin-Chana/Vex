@@ -1,7 +1,7 @@
 #pragma once
 
 #if VEX_DX12
-#include <Vex/RHI/DX12/RHI/DX12Fence.h>
+#include <Vex/DX12/DX12Fence.h>
 #elif VEX_VULKAN
-#include <Vex/RHI/Vulkan/RHI/VkFence.h>
+#include <Vex/Vulkan/VkFence.h>
 #endif

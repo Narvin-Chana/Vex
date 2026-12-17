@@ -1,7 +1,7 @@
 #pragma once
 
 #if VEX_DX12
-#include <Vex/RHI/DX12/RHI/DX12Buffer.h>
+#include <Vex/DX12/DX12Buffer.h>
 #elif VEX_VULKAN
-#include <Vex/RHI/Vulkan/RHI/VkBuffer.h>
+#include <Vex/Vulkan/VkBuffer.h>
 #endif

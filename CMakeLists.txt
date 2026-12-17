@@ -165,6 +165,11 @@ target_include_directories(Vex PUBLIC
 include(VexModule)
 add_subdirectory(src/Vex/Core)
 add_subdirectory(src/Vex/RHI)
+if(VEX_ENABLE_DX12)
+    add_subdirectory(src/Vex/DX12)
+elseif(VEX_ENABLE_VULKAN)
+    add_subdirectory(src/Vex/Vulkan)
+endif()
 add_subdirectory(src/Vex/Framework)
 if(VEX_ENABLE_SHADER_COMPILER)
     add_subdirectory(src/Vex/ShaderCompiler)
@@ -203,7 +208,7 @@ install(FILES src/Vex.h src/VexMacros.h DESTINATION include)
 # Files used by vex_setup_runtime, VexConfig.cmake points VEX_ROOT_DIR at this directory.
 install(DIRECTORY shaders DESTINATION share/Vex)
 if(VEX_ENABLE_DX12)
-    install(FILES src/Vex/RHI/DX12/DX12AgilitySDK.cpp DESTINATION share/Vex/src/Vex/RHI/DX12)
+    install(FILES src/Vex/DX12/DX12AgilitySDK.cpp DESTINATION share/Vex/src/Vex/DX12)
 endif()
 
 # Add the examples projects.

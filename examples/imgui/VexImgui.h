@@ -1,14 +1,15 @@
 ﻿#pragma once
 
 #include <Vex.h>
+
 #include <Vex/RHI/RHIImpl/RHICommandList.h>
 #include <Vex/RHI/RHIImpl/RHITexture.h>
 
 #if VEX_VULKAN
-#include <Vex/RHI/Vulkan/VkErrorHandler.h>
-#include <Vex/RHI/Vulkan/VkFormats.h>
+#include <Vex/Vulkan/VkErrorHandler.h>
+#include <Vex/Vulkan/VkFormats.h>
 #elif VEX_DX12
-#include <Vex/RHI/DX12/DX12Formats.h>
+#include <Vex/DX12/DX12Formats.h>
 #endif
 
 #if VEX_VULKAN
