@@ -1,11 +1,10 @@
 ﻿#include "VkGraphicsPipeline.h"
 
 #include <Vex/Core/Logger.h>
-
-#include <Vex/RHI/Vulkan/RHI/VkPipelineState.h>
-#include <Vex/RHI/Vulkan/RHI/VkResourceLayout.h>
 #include <Vex/RHI/Vulkan/VkFormats.h>
 #include <Vex/RHI/Vulkan/VkMacros.h>
+#include <Vex/RHI/Vulkan/VkPipelineState.h>
+#include <Vex/RHI/Vulkan/VkResourceLayout.h>
 
 namespace vex::vk
 {

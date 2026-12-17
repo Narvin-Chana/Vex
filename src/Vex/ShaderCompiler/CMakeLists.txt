@@ -30,3 +30,8 @@ vex_setup_module(VexShaderCompiler
 )
 
 include(VexEmbedShaders)
+
+if(VEX_ENABLE_DXC AND VEX_ENABLE_DX12)
+    # Used for DXC reflection, required so that the d3d12shader.h used matches the agility sdk.
+    target_link_libraries(VexShaderCompiler PRIVATE D3D12AgilitySDK)
+endif()

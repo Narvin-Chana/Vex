@@ -2,7 +2,6 @@
 
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/TextureSampler.h>
-
 #include <Vex/RHI/DX12/DX12GraphicsPipeline.h>
 
 namespace vex::dx12

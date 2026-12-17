@@ -1,7 +1,6 @@
 #pragma once
 
 #include <Vex/Core/Formats.h>
-
 #include <Vex/RHI/Vulkan/VkHeaders.h>
 
 namespace vex::vk

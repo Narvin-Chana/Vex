@@ -1,7 +1,6 @@
 ﻿#pragma once
 
 #include <Vex/Core/GraphicsPipeline.h>
-
 #include <Vex/RHI/Vulkan/VkHeaders.h>
 #include <Vex/RHI/Vulkan/VkMacros.h>
 

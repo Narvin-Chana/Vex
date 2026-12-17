@@ -1,7 +1,7 @@
 #pragma once
 
 #if VEX_DX12
-#include <Vex/RHI/DX12/RHI/DX12AccelerationStructure.h>
+#include <Vex/RHI/DX12/DX12AccelerationStructure.h>
 #elif VEX_VULKAN
-#include <Vex/RHI/Vulkan/RHI/VkAccelerationStructure.h>
+#include <Vex/RHI/Vulkan/VkAccelerationStructure.h>
 #endif

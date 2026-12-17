@@ -3,13 +3,12 @@
 #include <format>
 
 #include <Vex/Core/Platform/Platform.h>
+#include <Vex/Core/Platform/Windows/HRChecker.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/Formattable.h>
 #include <Vex/Core/Utility/WString.h>
-#include <VexMacros.h>
-
 #include <Vex/RHI/DX12/DX12Headers.h>
-#include <Vex/RHI/DX12/HRChecker.h>
+#include <VexMacros.h>
 
 namespace vex::dx12
 {
