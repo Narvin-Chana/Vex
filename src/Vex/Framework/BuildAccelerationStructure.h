@@ -9,6 +9,7 @@
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/EnumFlags.h>
 #include <Vex/Framework/Bindings.h>
+#include <Vex/Framework/ResourceHandles.h>
 
 namespace vex
 {
