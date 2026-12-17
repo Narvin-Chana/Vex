@@ -9,14 +9,6 @@ namespace vex
 
 namespace TextureCopyUtil
 {
-void ValidateBufferTextureCopyDesc(const BufferDesc& srcDesc,
-                                   const TextureDesc& dstDesc,
-                                   const BufferTextureCopyDesc& copyDesc)
-{
-    BufferUtil::ValidateBufferRegion(srcDesc, copyDesc.bufferRegion);
-    TextureUtil::ValidateRegion(dstDesc, copyDesc.textureRegion);
-}
-
 // TODO(https://trello.com/c/FS9NITw6): Add support for texture region offsets
 void ReadTextureDataAligned(const TextureDesc& desc,
                             Span<const TextureRegion> textureRegions,

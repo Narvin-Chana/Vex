@@ -15,6 +15,7 @@
 #include <Vex/Framework/Generated/MipGeneration.h>
 #include <Vex/Framework/Graphics.h>
 #include <Vex/Framework/ResourceBindingUtils.h>
+#include <Vex/Framework/Validation.h>
 #include <VexMacros.h>
 
 #include <Vex/RHI/PhysicalDevice.h>
@@ -161,7 +162,7 @@ void CommandContext::ClearTexture(const Texture& texture,
                                   const TextureSubresource& subresource,
                                   Span<const TextureClearRect> clearRects)
 {
-    TextureUtil::ValidateTextureClear(texture.desc, subresource, clearRects);
+    ValidateTextureClear(texture.desc, subresource, clearRects);
 
     RHITexture& rhiTexture = graphics->GetRHITexture(texture.handle);
 
@@ -526,7 +527,7 @@ void CommandContext::Copy(const Texture& source, const Texture& destination)
 {
     VEX_CHECK(source.handle != destination.handle, "Cannot copy a texture entirely to itself!");
 
-    TextureUtil::ValidateCompatibleTextureDescs(source.desc, destination.desc);
+    ValidateCompatibleTextureDescs(source.desc, destination.desc);
 
     EnqueueTextureBarrier(source,
                           TextureSubresource{},
@@ -554,7 +555,7 @@ void CommandContext::Copy(const Texture& source, const Texture& destination, Spa
 {
     for (auto& mapping : regionMappings)
     {
-        TextureUtil::ValidateCopyDesc(source.desc, destination.desc, mapping);
+        ValidateCopyDesc(source.desc, destination.desc, mapping);
         EnqueueTextureBarrier(source,
                               mapping.srcRegion.subresource,
                               RHIBarrierSync::Copy,
@@ -577,7 +578,7 @@ void CommandContext::Copy(const Buffer& source, const Buffer& destination)
 {
     VEX_CHECK(source.handle != destination.handle, "Cannot copy a buffer entirely to itself!");
 
-    BufferUtil::ValidateSimpleBufferCopy(source.desc, destination.desc);
+    ValidateSimpleBufferCopy(source.desc, destination.desc);
 
     // Waits on previous writes to the source, and previous accesses to the dest.
     SynchronizeBufferAccesses(RHIBarrierSync::Copy, RHIBarrierAccess::CopyDest);
@@ -590,7 +591,7 @@ void CommandContext::Copy(const Buffer& source, const Buffer& destination)
 
 void CommandContext::Copy(const Buffer& source, const Buffer& destination, const BufferCopyDesc& bufferCopyDesc)
 {
-    BufferUtil::ValidateBufferCopyDesc(source.desc, destination.desc, bufferCopyDesc);
+    ValidateBufferCopyDesc(source.desc, destination.desc, bufferCopyDesc);
 
     // Waits on previous writes to the source, and previous accesses to the dest.
     SynchronizeBufferAccesses(RHIBarrierSync::Copy, RHIBarrierAccess::CopyDest);
@@ -627,7 +628,7 @@ void CommandContext::Copy(const Buffer& source, const Texture& destination, Span
 {
     for (const BufferTextureCopyDesc& copyDesc : copyDescs)
     {
-        TextureCopyUtil::ValidateBufferTextureCopyDesc(source.desc, destination.desc, copyDesc);
+        ValidateBufferTextureCopyDesc(source.desc, destination.desc, copyDesc);
     }
 
     // Waits on previous writes to the source.
@@ -660,7 +661,7 @@ void CommandContext::Copy(const Texture& source,
     Flags<TextureAspect> aspects;
     for (const auto& copyDesc : bufferToTextureCopyDescriptions)
     {
-        TextureCopyUtil::ValidateBufferTextureCopyDesc(destination.desc, source.desc, copyDesc);
+        ValidateBufferTextureCopyDesc(destination.desc, source.desc, copyDesc);
         aspects |= copyDesc.textureRegion.subresource.GetAspect(source.desc);
     }
 
@@ -703,7 +704,7 @@ void CommandContext::EnqueueDataUpload(const Buffer& buffer, Span<const byte> da
         return;
     }
 
-    BufferUtil::ValidateBufferRegion(buffer.desc, region);
+    ValidateBufferRegion(buffer.desc, region);
 
     Buffer stagingBuffer = CreateTemporaryStagingBuffer(buffer.desc.name, region.GetByteSize(buffer.desc));
 
@@ -721,7 +722,7 @@ void CommandContext::EnqueueDataUpload(const Buffer& buffer, Span<const byte> da
 
 BufferReadbackContext CommandContext::EnqueueDataReadback(const Buffer& srcBuffer, const BufferRegion& region)
 {
-    BufferUtil::ValidateBufferRegion(srcBuffer.desc, region);
+    ValidateBufferRegion(srcBuffer.desc, region);
 
     // Create packed readback buffer.
     const BufferDesc readbackBufferDesc =
@@ -748,7 +749,7 @@ void CommandContext::EnqueueDataUpload(const Texture& texture,
 {
     for (const auto& region : textureRegions)
     {
-        TextureUtil::ValidateRegion(texture.desc, region);
+        ValidateRegion(texture.desc, region);
     }
 
     // Validate that the upload regions match the raw data passed in.
@@ -795,7 +796,7 @@ TextureReadbackContext CommandContext::EnqueueDataReadback(const Texture& srcTex
 {
     for (const auto& region : textureRegions)
     {
-        TextureUtil::ValidateRegion(srcTexture.desc, region);
+        ValidateRegion(srcTexture.desc, region);
     }
 
     // Create packed readback buffer.

@@ -5,12 +5,6 @@
 
 namespace vex
 {
-class TextureReadbackContext;
-}
-namespace vex
-{
-class Graphics;
-
 struct BufferTextureCopyDesc
 {
     BufferRegion bufferRegion;
@@ -23,10 +17,6 @@ struct BufferTextureCopyDesc
 
 namespace TextureCopyUtil
 {
-
-void ValidateBufferTextureCopyDesc(const BufferDesc& srcDesc,
-                                   const TextureDesc& dstDesc,
-                                   const BufferTextureCopyDesc& copyDesc);
 
 // Reads data according to alignment. The texture regions provided need describe how the data is laid out in memory
 // The textureDesc and texture regions represent the layout of the aligned data.

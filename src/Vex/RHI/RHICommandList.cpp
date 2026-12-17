@@ -48,22 +48,12 @@ void RHICommandListBase::Copy(RHIBuffer& src, RHITexture& dst)
 {
     std::vector<BufferTextureCopyDesc> bufferToTextureCopies = BufferTextureCopyDesc::AllMips(dst.GetDesc());
 
-    for (const auto& copy : bufferToTextureCopies)
-    {
-        TextureCopyUtil::ValidateBufferTextureCopyDesc(src.GetDesc(), dst.GetDesc(), copy);
-    }
-
     Copy(src, dst, bufferToTextureCopies);
 }
 
 void RHICommandListBase::Copy(RHITexture& src, RHIBuffer& dst)
 {
     std::vector<BufferTextureCopyDesc> bufferToTextureCopies = BufferTextureCopyDesc::AllMips(src.GetDesc());
-
-    for (const auto& copy : bufferToTextureCopies)
-    {
-        TextureCopyUtil::ValidateBufferTextureCopyDesc(dst.GetDesc(), src.GetDesc(), copy);
-    }
 
     Copy(src, dst, bufferToTextureCopies);
 }

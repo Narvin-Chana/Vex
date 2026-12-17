@@ -254,8 +254,6 @@ struct TextureCopyDesc
     constexpr bool operator==(const TextureCopyDesc&) const = default;
 };
 
-struct TextureBinding;
-
 struct TextureUtil
 {
     static constexpr u64 RowPitchAlignment = 256;
@@ -274,7 +272,6 @@ struct TextureUtil
     // This applies mostly to depth/stencil formats that are read separately from their original format. (It applies to
     // any multi planar format)
     static TextureFormat GetCopyFormat(TextureFormat format, TextureAspect aspect);
-    static void ValidateTextureDescription(const TextureDesc& desc);
     static float GetPixelByteSizeFromFormat(TextureFormat format);
 
     static u32 TextureAspectToPlaneIndex(TextureAspect aspect);
@@ -282,8 +279,6 @@ struct TextureUtil
 
     static u64 ComputeAlignedUploadBufferByteSize(const TextureDesc& desc, Span<const TextureRegion> uploadRegions);
     static u64 ComputePackedTextureDataByteSize(const TextureDesc& desc, Span<const TextureRegion> uploadRegions);
-
-    static bool IsBindingUsageCompatibleWithUsage(Flags<TextureUsage> usages, TextureBindingUsage bindingUsage);
 
     template <class Func>
     static void ForEachSubresourceIndices(const TextureSubresource& subresource, const TextureDesc& desc, Func&& func)
@@ -302,16 +297,6 @@ struct TextureUtil
             }
         }
     }
-
-    static void ValidateSubresource(const TextureDesc& desc, const TextureSubresource& subresource);
-    static void ValidateRegion(const TextureDesc& desc, const TextureRegion& region);
-    static void ValidateCopyDesc(const TextureDesc& srcDesc,
-                                 const TextureDesc& dstDesc,
-                                 const TextureCopyDesc& copyDesc);
-    static void ValidateCompatibleTextureDescs(const TextureDesc& srcDesc, const TextureDesc& dstDesc);
-    static void ValidateTextureClear(const TextureDesc& desc,
-                                     const TextureSubresource& subresource,
-                                     Span<const TextureClearRect> clearRects);
 };
 
 } // namespace vex

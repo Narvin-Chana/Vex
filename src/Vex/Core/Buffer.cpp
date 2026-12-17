@@ -6,59 +6,6 @@
 namespace vex
 {
 
-void BufferUtil::ValidateBufferDesc(const BufferDesc& desc)
-{
-    VEX_CHECK(!desc.name.empty(), "The buffer needs a name on creation.");
-    VEX_CHECK(desc.byteSize != 0, "Buffer \"{}\" must have a size greater than 0", desc.name);
-}
-
-void BufferUtil::ValidateBufferCopyDesc(const BufferDesc& srcDesc,
-                                        const BufferDesc& dstDesc,
-                                        const BufferCopyDesc& copyDesc)
-{
-    VEX_CHECK(srcDesc.byteSize >= copyDesc.byteSize,
-              "Invalid BufferCopyDesc for resources \"{}\" and \"{}\": The source buffer's byteSize should be at least "
-              "larger than the copyDesc byteSize "
-              "(currently {} bytes vs {} bytes)!",
-              srcDesc.name,
-              dstDesc.name,
-              srcDesc.byteSize,
-              copyDesc.byteSize);
-
-    ValidateBufferRegion(srcDesc, { copyDesc.srcOffset, copyDesc.byteSize });
-    ValidateBufferRegion(dstDesc, { copyDesc.dstOffset, copyDesc.byteSize });
-}
-
-void BufferUtil::ValidateBufferRegion(const BufferDesc& desc, const BufferRegion& region)
-{
-    VEX_CHECK(region.byteOffset < desc.byteSize,
-              "Invalid region for resource \"{}\": The buffer's offset ({}) cannot be larger than the "
-              "actual buffer's byte size ({}).",
-              desc.name,
-              region.byteOffset,
-              desc.byteSize);
-
-    if (region.byteSize != GBufferWholeSize)
-    {
-        VEX_CHECK(region.byteOffset + region.GetByteSize(desc) <= desc.byteSize,
-                  "Invalid region for resource \"{}\": The region accesses more bytes than available, "
-                  "region offset: {}, region byteSize: {}, "
-                  " buffer byteSize {}",
-                  desc.name,
-                  region.byteOffset,
-                  region.GetByteSize(desc),
-                  desc.byteSize);
-    }
-}
-
-void BufferUtil::ValidateSimpleBufferCopy(const BufferDesc& srcDesc, const BufferDesc& dstDesc)
-{
-    VEX_CHECK(srcDesc.byteSize <= dstDesc.byteSize,
-              "Source buffer must fit in destination buffer for simple copy: Source size: {}, Dest size: {}",
-              srcDesc.byteSize,
-              dstDesc.byteSize);
-}
-
 BufferDesc BufferDesc::CreateUniformBufferDesc(std::string name, u64 byteSize)
 {
     return {

@@ -1,0 +1,347 @@
+#include "Validation.h"
+
+#include <Vex/Core/Formats.h>
+#include <Vex/Core/Logger.h>
+#include <Vex/Core/Utility/Formattable.h>
+#include <VexMacros.h>
+
+namespace vex
+{
+
+bool IsBindingUsageCompatibleWithBufferUsage(Flags<BufferUsage> usages, BufferBindingUsage bindingUsage)
+{
+    if (bindingUsage == BufferBindingUsage::UniformBuffer)
+    {
+        return usages & BufferUsage::ShaderReadUniform;
+    }
+
+    if (bindingUsage == BufferBindingUsage::StructuredBuffer || bindingUsage == BufferBindingUsage::ByteAddressBuffer)
+    {
+        return usages & BufferUsage::ShaderRead;
+    }
+
+    if (bindingUsage == BufferBindingUsage::RWStructuredBuffer ||
+        bindingUsage == BufferBindingUsage::RWByteAddressBuffer)
+    {
+        return usages & BufferUsage::ShaderReadWrite;
+    }
+
+    return true;
+}
+
+void ValidateBufferDesc(const BufferDesc& desc)
+{
+    VEX_CHECK(!desc.name.empty(), "The buffer needs a name on creation.");
+    VEX_CHECK(desc.byteSize != 0, "Buffer \"{}\" must have a size greater than 0", desc.name);
+}
+
+void ValidateBufferCopyDesc(const BufferDesc& srcDesc, const BufferDesc& dstDesc, const BufferCopyDesc& copyDesc)
+{
+    VEX_CHECK(srcDesc.byteSize >= copyDesc.byteSize,
+              "Invalid BufferCopyDesc for resources \"{}\" and \"{}\": The source buffer's byteSize should be at least "
+              "larger than the copyDesc byteSize "
+              "(currently {} bytes vs {} bytes)!",
+              srcDesc.name,
+              dstDesc.name,
+              srcDesc.byteSize,
+              copyDesc.byteSize);
+
+    ValidateBufferRegion(srcDesc, { copyDesc.srcOffset, copyDesc.byteSize });
+    ValidateBufferRegion(dstDesc, { copyDesc.dstOffset, copyDesc.byteSize });
+}
+
+void ValidateBufferRegion(const BufferDesc& desc, const BufferRegion& region)
+{
+    VEX_CHECK(region.byteOffset < desc.byteSize,
+              "Invalid region for resource \"{}\": The buffer's offset ({}) cannot be larger than the "
+              "actual buffer's byte size ({}).",
+              desc.name,
+              region.byteOffset,
+              desc.byteSize);
+
+    if (region.byteSize != GBufferWholeSize)
+    {
+        VEX_CHECK(region.byteOffset + region.GetByteSize(desc) <= desc.byteSize,
+                  "Invalid region for resource \"{}\": The region accesses more bytes than available, "
+                  "region offset: {}, region byteSize: {}, "
+                  " buffer byteSize {}",
+                  desc.name,
+                  region.byteOffset,
+                  region.GetByteSize(desc),
+                  desc.byteSize);
+    }
+}
+
+void ValidateSimpleBufferCopy(const BufferDesc& srcDesc, const BufferDesc& dstDesc)
+{
+    VEX_CHECK(srcDesc.byteSize <= dstDesc.byteSize,
+              "Source buffer must fit in destination buffer for simple copy: Source size: {}, Dest size: {}",
+              srcDesc.byteSize,
+              dstDesc.byteSize);
+}
+
+void ValidateTextureDescription(const TextureDesc& desc)
+{
+    VEX_CHECK(desc.width != 0,
+              "Invalid Texture description for texture \"{}\": Cannot create a texture with a width of 0.",
+              desc.name);
+    VEX_CHECK(desc.height != 0,
+              "Invalid Texture description for texture \"{}\": Cannot create a texture with a height of 0.",
+              desc.name);
+    VEX_CHECK(desc.GetDepth() != 0,
+              "Invalid Texture description for texture \"{}\": Cannot create a texture with a depth of 0.",
+              desc.name);
+    VEX_CHECK(desc.GetSliceCount() != 0,
+              "Invalid Texture description for texture \"{}\": Cannot create a texture with a slice count of 0.",
+              desc.name);
+
+    bool isDepthStencilFormat = FormatUtil::IsDepthOrDepthStencilFormat(desc.format);
+    if (isDepthStencilFormat && !(desc.usage & TextureUsage::DepthStencil))
+    {
+        VEX_LOG(Fatal,
+                "Invalid Texture description for texture \"{}\": A texture that has a DepthStencil usage must have a "
+                "format that supports it",
+                desc.name);
+    }
+
+    if (!isDepthStencilFormat && (desc.usage & TextureUsage::DepthStencil))
+    {
+        VEX_LOG(Fatal,
+                "Invalid Texture description for texture \"{}\": A texture that has a non-depth-stencil compatible "
+                "format must allow for DepthStencil usage.",
+                desc.name);
+    }
+
+    if ((desc.usage & TextureUsage::RenderTarget) && (desc.usage & TextureUsage::DepthStencil))
+    {
+        VEX_LOG(Fatal,
+                "Invalid Texture description for texture \"{}\": A texture cannot have both RenderTarget AND "
+                "DepthStencil usage.",
+                desc.name);
+    }
+}
+
+bool IsBindingUsageCompatibleWithUsage(Flags<TextureUsage> usages, TextureBindingUsage bindingUsage)
+{
+    if (bindingUsage == TextureBindingUsage::ShaderRead)
+    {
+        return usages & TextureUsage::ShaderRead;
+    }
+
+    if (bindingUsage == TextureBindingUsage::ShaderReadWrite)
+    {
+        return usages & TextureUsage::ShaderReadWrite;
+    }
+
+    return true;
+}
+
+void ValidateSubresource(const TextureDesc& desc, const TextureSubresource& subresource)
+{
+    VEX_CHECK(subresource.startMip < desc.mips,
+              "Invalid subresource for resource \"{}\": The subresource's startMip ({}) cannot be larger than the "
+              "actual texture's mip count ({}).",
+              desc.name,
+              subresource.startMip,
+              desc.mips);
+
+    if (subresource.mipCount != GTextureAllMips)
+    {
+        VEX_CHECK(
+            subresource.startMip + subresource.GetMipCount(desc) <= desc.mips,
+            "Invalid subresource for resource \"{}\": TextureSubresource accesses more mips than available, startMip : "
+            "{}, mipCount: "
+            "{}, texture mip count: {}",
+            desc.name,
+            subresource.startMip,
+            subresource.GetMipCount(desc),
+            desc.mips);
+    }
+
+    VEX_CHECK(
+        subresource.startSlice < desc.GetSliceCount(),
+        "Invalid subresource for resource \"{}\": The subresource's starting slice ({}) cannot be larger than the "
+        "actual texture's array size ({}).",
+        desc.name,
+        subresource.startSlice,
+        desc.GetSliceCount());
+
+    if (subresource.sliceCount != GTextureAllSlices)
+    {
+        VEX_CHECK(subresource.startSlice + subresource.sliceCount <= desc.GetSliceCount(),
+                  "Invalid subresource for resource \"{}\": The subresource accesses more slices than available, "
+                  "startSlice: {}, sliceCount: {}, "
+                  " texture slice count {}",
+                  desc.name,
+                  subresource.startSlice,
+                  subresource.sliceCount,
+                  desc.GetSliceCount());
+    }
+
+    if (subresource.aspect != TextureAspect::All)
+    {
+        if (FormatUtil::IsDepthOrDepthStencilFormat(desc.format))
+        {
+            VEX_CHECK((subresource.aspect & TextureAspect::Color) == 0,
+                      "Invalid subresource for resource \"{}\": Cannot use color aspect for depth stencil resource.",
+                      desc.name);
+        }
+        else
+        {
+            VEX_CHECK((subresource.aspect & TextureAspect::Color) == TextureAspect::Color,
+                      "Invalid subresource for resource \"{}\": Cannot use depth/stencil aspects for a color resource.",
+                      desc.name);
+        }
+
+        if (FormatUtil::IsDepthOnlyFormat(desc.format))
+        {
+            VEX_CHECK((subresource.aspect & TextureAspect::Stencil) == 0,
+                      "Invalid subresource for resource \"{}\": Cannot use stencil aspect for depth-only resource.",
+                      desc.name);
+        }
+    }
+}
+
+void ValidateRegion(const TextureDesc& desc, const TextureRegion& region)
+{
+    ValidateSubresource(desc, region.subresource);
+
+    // If any of the extents is not set to GTextureExtentMax, we validate that the underlying subresource only has 1
+    // mip! (this requires a span of regions, since the extent is only valid for one mip).
+    if (region.extent.width != GTextureExtentMax || region.extent.height != GTextureExtentMax ||
+        region.extent.depth != GTextureExtentMax)
+    {
+        VEX_CHECK(region.subresource.GetMipCount(desc) == 1,
+                  "Invalid region for resource \"{}\": If you use a non-default region extent, your region may only "
+                  "describe a single mip.",
+                  desc.name);
+    }
+
+    auto [mipWidth, mipHeight, mipDepth] = TextureUtil::GetMipSize(desc, region.subresource.startMip);
+    for (u32 mip = region.subresource.startMip;
+         mip < region.subresource.startMip + region.subresource.GetMipCount(desc);
+         ++mip)
+    {
+        VEX_CHECK(region.offset.x < mipWidth && region.offset.y < mipHeight && region.offset.z < mipDepth,
+                  "Invalid region for resource \"{}\": Region offset is beyond the mip's resource size. Mip size: "
+                  "{}x{}x{}, region offset: {}x{}x{}",
+                  desc.name,
+                  mipWidth,
+                  mipHeight,
+                  mipDepth,
+                  region.offset.x,
+                  region.offset.y,
+                  region.offset.z);
+
+        const u32 offsetExtentWidth =
+            (region.extent.width != GTextureExtentMax) ? region.offset.x + region.extent.width : mipWidth;
+        const u32 offsetExtentHeight =
+            (region.extent.height != GTextureExtentMax) ? region.offset.y + region.extent.height : mipHeight;
+        const u32 offsetExtentDepth =
+            (region.extent.depth != GTextureExtentMax) ? region.offset.z + region.extent.depth : mipDepth;
+        VEX_CHECK(offsetExtentWidth <= mipWidth && offsetExtentHeight <= mipHeight && offsetExtentDepth <= mipDepth,
+                  "Invalid region for resource \"{}\": Region extent goes beyond mip {} size: Extent + offset: "
+                  "{}x{}x{}, Mip size: {}x{}x{}",
+                  desc.name,
+                  mip,
+                  offsetExtentWidth,
+                  offsetExtentHeight,
+                  offsetExtentDepth,
+                  mipWidth,
+                  mipHeight,
+                  mipDepth);
+
+        mipWidth = std::max(1u, mipWidth / 2u);
+        mipHeight = std::max(1u, mipHeight / 2u);
+        mipDepth = std::max(1u, mipDepth / 2u);
+    }
+}
+
+void ValidateCopyDesc(const TextureDesc& srcDesc, const TextureDesc& dstDesc, const TextureCopyDesc& copyDesc)
+{
+    ValidateRegion(srcDesc, copyDesc.srcRegion);
+    ValidateRegion(dstDesc, copyDesc.dstRegion);
+    VEX_CHECK(copyDesc.srcRegion.extent == copyDesc.dstRegion.extent,
+              "A texture copy's src and dst extents should match!");
+}
+
+void ValidateCompatibleTextureDescs(const TextureDesc& srcDesc, const TextureDesc& dstDesc)
+{
+    VEX_CHECK(srcDesc.depthOrSliceCount == dstDesc.depthOrSliceCount && srcDesc.width == dstDesc.width &&
+                  srcDesc.height == dstDesc.height && srcDesc.mips == dstDesc.mips &&
+                  srcDesc.format == dstDesc.format && srcDesc.type == dstDesc.type,
+              "Textures must have the same width, height, depth/array size, mips, format and type to be able to do a "
+              "simple copy");
+}
+
+void ValidateTextureClear(const TextureDesc& desc,
+                          const TextureSubresource& subresource,
+                          Span<const TextureClearRect> clearRects)
+{
+    VEX_CHECK(
+        desc.usage & (TextureUsage::RenderTarget | TextureUsage::DepthStencil),
+        "ClearUsage not supported on texture {}, it must be either usable as a render target or as a depth stencil!",
+        desc.name);
+
+    ValidateSubresource(desc, subresource);
+
+    if (!clearRects.empty())
+    {
+        VEX_CHECK(subresource.GetMipCount(desc) == 1,
+                  "Erroring clearing texture {}: ClearTexture with clearRects requires a single mip: rect coordinates "
+                  "are in that mip's pixel space. "
+                  "If you need to clear rects on multiple mips, call ClearTexture multiple times.",
+                  desc.name);
+
+        // Ensure that the requested offset+extent don't surpass the texture's size.
+        const u16 clearMip = subresource.startMip;
+        const auto [mipW, mipH, mipD] = TextureUtil::GetMipSize(desc, clearMip);
+        for (const auto& rect : clearRects)
+        {
+            VEX_CHECK(rect.offsetX >= 0 && static_cast<u32>(rect.offsetX) < mipW,
+                      "Error clearing texture {}: OffsetX ({}) must be in [0, {}) at mip {}.",
+                      desc.name,
+                      rect.offsetX,
+                      mipW,
+                      clearMip);
+            VEX_CHECK(rect.offsetY >= 0 && static_cast<u32>(rect.offsetY) < mipH,
+                      "Error clearing texture {}: OffsetY ({}) must be in [0, {}) at mip {}.",
+                      desc.name,
+                      rect.offsetY,
+                      mipH,
+                      clearMip);
+
+            const u32 extentX = rect.GetExtentX(desc, clearMip);
+            VEX_CHECK(static_cast<u64>(rect.offsetX) + extentX <= mipW,
+                      "Error clearing texture {}: ExtentX ({}) + OffsetX ({}), aka {}, would surpass the texture's "
+                      "width ({}) at mip {}.",
+                      desc.name,
+                      extentX,
+                      rect.offsetX,
+                      extentX + rect.offsetX,
+                      mipW,
+                      clearMip);
+
+            const u32 extentY = rect.GetExtentY(desc, clearMip);
+            VEX_CHECK(static_cast<u64>(rect.offsetY) + extentY <= mipH,
+                      "Error clearing texture {}: ExtentY ({}) + OffsetY ({}), aka {}, would surpass the texture's "
+                      "height ({}) at mip {}.",
+                      desc.name,
+                      extentY,
+                      rect.offsetY,
+                      extentY + rect.offsetY,
+                      mipH,
+                      clearMip);
+        }
+    }
+}
+
+void ValidateBufferTextureCopyDesc(const BufferDesc& srcDesc,
+                                   const TextureDesc& dstDesc,
+                                   const BufferTextureCopyDesc& copyDesc)
+{
+    ValidateBufferRegion(srcDesc, copyDesc.bufferRegion);
+    ValidateRegion(dstDesc, copyDesc.textureRegion);
+}
+
+} // namespace vex

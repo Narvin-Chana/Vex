@@ -41,7 +41,6 @@ using vex::BufferDesc;
 using vex::BufferReadbackContext;
 using vex::BufferRegion;
 using vex::BufferUsage;
-using vex::BufferUtil;
 using vex::ByteUtil;
 using vex::ColorBlendState;
 using vex::ColorSpace;
