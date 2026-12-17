@@ -13,7 +13,6 @@
 
 #include <Vex/RHI/AccelerationStructure.h>
 #include <Vex/RHI/Buffer.h>
-#include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/RHI/RHICommandList.h>
 #include <Vex/RHI/RHIImpl/RHIAllocator.h>
 #include <Vex/RHI/RHIImpl/RHICommandList.h>
@@ -109,6 +108,10 @@ VkRHI::VkRHI(const PlatformWindowHandle& windowHandle, bool enableGPUDebugLayer,
         // Required for both resource debug names and debug message callbacks
         ValidateAndAddExtension(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
     }
+    else if (SupportsExtension(extensionProperties, VK_EXT_DEBUG_UTILS_EXTENSION_NAME))
+    {
+        extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
+    }
 
     static constexpr std::array enabledValidationFeature = {
         ::vk::ValidationFeatureEnableEXT::eGpuAssisted,
@@ -165,6 +168,8 @@ VkRHI::VkRHI(const PlatformWindowHandle& windowHandle, bool enableGPUDebugLayer,
 
     if (hasValidWindowHandle)
     {
+        // TODO: a single surface created from one window handle does not allow for multi-window rendering, surfaces and
+        // present queue selection should move to swap chain creation.
         InitWindow(windowHandle);
     }
 }
@@ -209,6 +214,11 @@ void VkRHI::InitWindow(const PlatformWindowHandle& platformWindowHandle)
 ::vk::Instance VkRHI::GetNativeInstance()
 {
     return *instance;
+}
+
+::vk::PhysicalDevice VkRHI::GetNativePhysicalDevice() const
+{
+    return physicalDevice->Impl().physicalDevice;
 }
 
 void VkRHI::AddDependencyWait(std::vector<::vk::SemaphoreSubmitInfo>& waitSemaphores, SyncToken syncToken)
@@ -260,15 +270,6 @@ SyncToken VkRHI::SubmitToQueue(QueueType queueType,
     return SyncToken{ queueType, signalValue };
 }
 
-NonNullPtr<VkGPUContext> VkRHI::GetGPUContext()
-{
-    if (!ctx)
-    {
-        ctx = std::make_unique<VkGPUContext>(*device, physDevice, *surface, queues[QueueType::Graphics]);
-    }
-    return NonNullPtr(*ctx);
-}
-
 } // namespace vex::vk
 
 namespace vex
@@ -292,9 +293,8 @@ std::vector<std::unique_ptr<RHIPhysicalDevice>> RHI::EnumeratePhysicalDevices()
     physicalDevices.reserve(vkPhysicalDevices.size());
     for (const ::vk::PhysicalDevice& dev : vkPhysicalDevices)
     {
-        std::unique_ptr<vk::VkPhysicalDevice> newDevice =
-            std::make_unique<vk::VkPhysicalDevice>(dev, VULKAN_HPP_DEFAULT_DISPATCHER);
-        if (newDevice->SupportsMinimalRequirements())
+        if (auto newDevice = std::make_unique<vk::VkPhysicalDevice>(dev, VULKAN_HPP_DEFAULT_DISPATCHER);
+            newDevice->SupportsMinimalRequirements())
         {
             physicalDevices.push_back(std::move(newDevice));
         }
@@ -303,15 +303,14 @@ std::vector<std::unique_ptr<RHIPhysicalDevice>> RHI::EnumeratePhysicalDevices()
     return physicalDevices;
 }
 
-void RHI::InitDevice()
+void RHI::InitDevice(std::unique_ptr<RHIPhysicalDevice> selectedDevice)
 {
-    auto& self = Impl();
-    auto& physDevice = self.physDevice;
-    auto& surface = self.surface;
-    auto& device = self.device;
-    auto& queues = self.queues;
+    physicalDevice = std::move(selectedDevice);
 
-    physDevice = GPhysicalDevice->physicalDevice;
+    auto& self = Impl();
+    const ::vk::PhysicalDevice physDevice = physicalDevice->Impl().physicalDevice;
+    auto& surface = self.surface;
+    auto& queues = self.queues;
 
     i32 graphicsQueueFamily = -1;
     i32 computeQueueFamily = -1;
@@ -386,7 +385,7 @@ void RHI::InitDevice()
     ValidateAndAddExtension(VK_KHR_UNIFIED_IMAGE_LAYOUTS_EXTENSION_NAME);
     ValidateAndAddExtension(VK_EXT_CUSTOM_BORDER_COLOR_EXTENSION_NAME);
 
-    if (GPhysicalDevice->IsFeatureSupported(Feature::RayTracing))
+    if (physicalDevice->IsFeatureSupported(Feature::RayTracing))
     {
         ValidateAndAddExtension(VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME);
         ValidateAndAddExtension(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME);
@@ -394,7 +393,7 @@ void RHI::InitDevice()
         ValidateAndAddExtension(VK_KHR_RAY_QUERY_EXTENSION_NAME);
     }
 
-    if (GPhysicalDevice->IsFeatureSupported(Feature::MeshShader))
+    if (physicalDevice->IsFeatureSupported(Feature::MeshShader))
     {
         ValidateAndAddExtension(VK_EXT_MESH_SHADER_EXTENSION_NAME);
     }
@@ -478,19 +477,24 @@ void RHI::InitDevice()
         ::vk::PhysicalDeviceRayQueryFeaturesKHR{ .rayQuery = true }
     };
 
-    if (!GPhysicalDevice->IsFeatureSupported(Feature::RayTracing))
+    if (!physicalDevice->IsFeatureSupported(Feature::RayTracing))
     {
         deviceCreateInfoChain.unlink<::vk::PhysicalDeviceRayTracingPipelineFeaturesKHR>();
         deviceCreateInfoChain.unlink<::vk::PhysicalDeviceRayQueryFeaturesKHR>();
         deviceCreateInfoChain.unlink<::vk::PhysicalDeviceAccelerationStructureFeaturesKHR>();
     }
 
-    if (!GPhysicalDevice->IsFeatureSupported(Feature::MeshShader))
+    if (!physicalDevice->IsFeatureSupported(Feature::MeshShader))
     {
         deviceCreateInfoChain.unlink<::vk::PhysicalDeviceMeshShaderFeaturesEXT>();
     }
 
-    device = VEX_VK_CHECK <<= physDevice.createDeviceUnique(deviceCreateInfoChain.get<::vk::DeviceCreateInfo>());
+    self.ctx = std::make_unique<vk::VkGPUContext>(
+        VEX_VK_CHECK <<= physDevice.createDeviceUnique(deviceCreateInfoChain.get<::vk::DeviceCreateInfo>()),
+        physicalDevice->Impl(),
+        *surface,
+        self.queues[QueueType::Graphics]);
+    const ::vk::UniqueDevice& device = self.ctx->device;
     VULKAN_HPP_DEFAULT_DISPATCHER.init(*device);
 
     VEX_LOG(Info, "Created VK device with extensions:");
@@ -538,9 +542,6 @@ void RHI::InitDevice()
 
     self.PSOCache = VEX_VK_CHECK <<= device->createPipelineCacheUnique({});
 
-    // Initializes values for the first time
-    self.GetGPUContext();
-
     // Collect unique, valid queue family indices for concurrent resource sharing (eConcurrent SharedMode flag).
     for (i32 family : { graphicsQueueFamily, computeQueueFamily, copyQueueFamily })
     {
@@ -558,62 +559,62 @@ void RHI::InitDevice()
 
 RHISwapChain RHI::CreateSwapChain(SwapChainDesc& desc, const PlatformWindow& platformWindow)
 {
-    return { Impl().GetGPUContext(), desc, platformWindow };
+    return { Impl().ctx, desc, platformWindow };
 }
 
 RHICommandPool RHI::CreateCommandPool()
 {
-    return { *this, Impl().GetGPUContext(), Impl().queues };
+    return { *this, Impl().ctx, Impl().queues };
 }
 
 RHIGraphicsPipelineState RHI::CreateGraphicsPipelineState(std::string name, const GraphicsPSOKey& key)
 {
-    return { std::move(name), key, *Impl().device, *Impl().PSOCache };
+    return { std::move(name), key, *Impl().ctx->device, *Impl().PSOCache };
 }
 
 RHIComputePipelineState RHI::CreateComputePipelineState(std::string name, const ComputePSOKey& key)
 {
-    return { std::move(name), key, *Impl().device, *Impl().PSOCache };
+    return { std::move(name), key, *Impl().ctx->device, *Impl().PSOCache };
 }
 
 RHIRayTracingPipelineState RHI::CreateRayTracingPipelineState(std::string name, const RayTracingPSOKey& key)
 {
-    return { std::move(name), key, Impl().GetGPUContext(), *Impl().PSOCache };
+    return { std::move(name), key, Impl().ctx, *Impl().PSOCache };
 }
 
 RHIResourceLayout RHI::CreateResourceLayout(RHIDescriptorPool& descriptorPool)
 {
-    return { Impl().GetGPUContext(), descriptorPool };
+    return { Impl().ctx, descriptorPool };
 }
 
 std::unique_ptr<RHITexture> RHI::CreateTexture(RHIAllocator& allocator, const TextureDesc& desc)
 {
-    return std::make_unique<vk::VkTexture>(Impl().GetGPUContext(), allocator, TextureDesc(desc));
+    return std::make_unique<vk::VkTexture>(Impl().ctx, allocator, TextureDesc(desc));
 }
 
 std::unique_ptr<RHIBuffer> RHI::CreateBuffer(RHIAllocator& allocator, const BufferDesc& desc)
 {
-    return std::make_unique<vk::VkBuffer>(Impl().GetGPUContext(), allocator, desc);
+    return std::make_unique<vk::VkBuffer>(Impl().ctx, allocator, desc);
 }
 
 RHIDescriptorPool RHI::CreateDescriptorPool()
 {
-    return { Impl().GetGPUContext() };
+    return { Impl().ctx };
 }
 
 RHIAllocator RHI::CreateAllocator()
 {
-    return { Impl().GetGPUContext() };
+    return { Impl().ctx };
 }
 
 RHITimestampQueryPool RHI::CreateTimestampQueryPool(RHIAllocator& allocator)
 {
-    return { Impl().GetGPUContext(), *this, allocator };
+    return { Impl().ctx, *this, allocator };
 }
 
 std::unique_ptr<RHIAccelerationStructure> RHI::CreateAS(const AccelerationStructureDesc& desc)
 {
-    return std::make_unique<vk::VkAccelerationStructure>(Impl().GetGPUContext(), desc);
+    return std::make_unique<vk::VkAccelerationStructure>(Impl().ctx, desc);
 }
 
 void RHI::WaitForTokenOnCPU(const SyncToken& syncToken)
@@ -714,7 +715,7 @@ void RHI::FlushGPU()
     auto& self = Impl();
     auto& queues = self.queues;
     auto& fences = self.fences;
-    auto& device = self.device;
+    auto& device = self.ctx->device;
 
     for (u8 i = 0; i < QueueTypes::Count; ++i)
     {
@@ -768,4 +769,8 @@ std::vector<PhysicalDeviceInfo> GetSupportedDevices()
     return infos;
 }
 
+void RHI::SetGPUScopedEventsEnabled(bool enabled)
+{
+    Impl().ctx->emitGPUScopedEvents = enabled;
+}
 } // namespace vex

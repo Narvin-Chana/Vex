@@ -3,12 +3,12 @@
 #include <Vex/Core/Utility/Formattable.h>
 #include <VexMacros.h>
 
-#include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/RHI/RHIDescriptorPool.h>
 
 #include <Vex/RHI/Vulkan/VkDebug.h>
 #include <Vex/RHI/Vulkan/VkErrorHandler.h>
 #include <Vex/RHI/Vulkan/VkGPUContext.h>
+#include <Vex/RHI/Vulkan/VkPhysicalDevice.h>
 
 namespace vex::vk
 {
@@ -67,7 +67,7 @@ VkDescriptorSet::VkDescriptorSet(NonNullPtr<VkGPUContext> ctx,
     };
 
     // Create layout
-    descriptorLayout = VEX_VK_CHECK <<= ctx->device.createDescriptorSetLayoutUnique(createInfo);
+    descriptorLayout = VEX_VK_CHECK <<= ctx->device->createDescriptorSetLayoutUnique(createInfo);
 
     ::vk::DescriptorSetAllocateInfo descriptorSetAllocateInfo{
         .descriptorPool = descriptorPool,
@@ -76,11 +76,11 @@ VkDescriptorSet::VkDescriptorSet(NonNullPtr<VkGPUContext> ctx,
     };
 
     std::vector<::vk::UniqueDescriptorSet> descSets = VEX_VK_CHECK <<=
-        ctx->device.allocateDescriptorSetsUnique(descriptorSetAllocateInfo);
+        ctx->device->allocateDescriptorSetsUnique(descriptorSetAllocateInfo);
 
     descriptorSet = std::move(descSets[0]);
 
-    SetDebugName(ctx->device, *descriptorSet, "Bindful Descriptor Set");
+    SetDebugName(*ctx->device, *descriptorSet, "Bindful Descriptor Set");
 }
 
 void VkDescriptorSet::UpdateDescriptor(u32 index, ::vk::DescriptorImageInfo createInfo)
@@ -97,7 +97,7 @@ void VkDescriptorSet::UpdateDescriptor(u32 index, ::vk::DescriptorImageInfo crea
         .descriptorType = type,
         .pImageInfo = &createInfo,
     };
-    ctx->device.updateDescriptorSets(1, &writeSet, 0, nullptr);
+    ctx->device->updateDescriptorSets(1, &writeSet, 0, nullptr);
 }
 
 void VkDescriptorSet::UpdateDescriptors(u32 startIndex, Span<const ::vk::DescriptorImageInfo> createInfos)
@@ -121,7 +121,7 @@ void VkDescriptorSet::UpdateDescriptors(u32 startIndex, Span<const ::vk::Descrip
         });
     }
 
-    ctx->device.updateDescriptorSets(writeSets.size(), writeSets.data(), 0, nullptr);
+    ctx->device->updateDescriptorSets(writeSets.size(), writeSets.data(), 0, nullptr);
 }
 
 void VkDescriptorSet::UpdateDescriptor(u32 index, ::vk::DescriptorBufferInfo createInfo)
@@ -135,7 +135,7 @@ void VkDescriptorSet::UpdateDescriptor(u32 index, ::vk::DescriptorBufferInfo cre
                                              .descriptorCount = 1,
                                              .descriptorType = type,
                                              .pBufferInfo = &createInfo };
-    ctx->device.updateDescriptorSets(1, &writeSet, 0, nullptr);
+    ctx->device->updateDescriptorSets(1, &writeSet, 0, nullptr);
 }
 
 void VkDescriptorSet::UpdateDescriptors(u32 startIndex, Span<const ::vk::DescriptorBufferInfo> createInfos)
@@ -158,7 +158,7 @@ void VkDescriptorSet::UpdateDescriptors(u32 startIndex, Span<const ::vk::Descrip
         });
     }
 
-    ctx->device.updateDescriptorSets(writeSets.size(), writeSets.data(), 0, nullptr);
+    ctx->device->updateDescriptorSets(writeSets.size(), writeSets.data(), 0, nullptr);
 }
 
 VkBindlessDescriptorSet::VkBindlessDescriptorSet(NonNullPtr<VkGPUContext> ctx,
@@ -185,7 +185,7 @@ VkBindlessDescriptorSet::VkBindlessDescriptorSet(NonNullPtr<VkGPUContext> ctx,
     using enum ::vk::DescriptorType;
     std::vector descriptorTypes{ eSampler,       eSampledImage, eStorageImage, eUniformTexelBuffer, eStorageTexelBuffer,
                                  eUniformBuffer, eStorageBuffer };
-    if (GPhysicalDevice->IsFeatureSupported(Feature::RayTracing))
+    if (ctx->physicalDevice->IsFeatureSupported(Feature::RayTracing))
     {
         descriptorTypes.push_back(eAccelerationStructureKHR);
     }
@@ -225,7 +225,7 @@ VkBindlessDescriptorSet::VkBindlessDescriptorSet(NonNullPtr<VkGPUContext> ctx,
     };
 
     // Create layout
-    descriptorLayout = VEX_VK_CHECK <<= ctx->device.createDescriptorSetLayoutUnique(createInfo);
+    descriptorLayout = VEX_VK_CHECK <<= ctx->device->createDescriptorSetLayoutUnique(createInfo);
 
     ::vk::DescriptorSetAllocateInfo descriptorSetAllocateInfo{
         .descriptorPool = descriptorPool,
@@ -234,11 +234,11 @@ VkBindlessDescriptorSet::VkBindlessDescriptorSet(NonNullPtr<VkGPUContext> ctx,
     };
 
     std::vector<::vk::UniqueDescriptorSet> descSets = VEX_VK_CHECK <<=
-        ctx->device.allocateDescriptorSetsUnique(descriptorSetAllocateInfo);
+        ctx->device->allocateDescriptorSetsUnique(descriptorSetAllocateInfo);
 
     descriptorSet = std::move(descSets[0]);
 
-    SetDebugName(ctx->device, *descriptorSet, "Bindless Descriptor Set");
+    SetDebugName(*ctx->device, *descriptorSet, "Bindless Descriptor Set");
 }
 
 void VkBindlessDescriptorSet::UpdateDescriptor(BindlessHandle targetDescriptor,
@@ -256,7 +256,7 @@ void VkBindlessDescriptorSet::UpdateDescriptor(BindlessHandle targetDescriptor,
         .pImageInfo = &createInfo,
     };
 
-    ctx->device.updateDescriptorSets(1, &writeSet, 0, nullptr);
+    ctx->device->updateDescriptorSets(1, &writeSet, 0, nullptr);
 }
 
 void VkBindlessDescriptorSet::UpdateDescriptor(BindlessHandle targetDescriptor,
@@ -272,7 +272,7 @@ void VkBindlessDescriptorSet::UpdateDescriptor(BindlessHandle targetDescriptor,
         .pBufferInfo = &createInfo,
     };
 
-    ctx->device.updateDescriptorSets(1, &writeSet, 0, nullptr);
+    ctx->device->updateDescriptorSets(1, &writeSet, 0, nullptr);
 }
 
 void VkBindlessDescriptorSet::UpdateDescriptor(BindlessHandle targetDescriptor,
@@ -288,7 +288,7 @@ void VkBindlessDescriptorSet::UpdateDescriptor(BindlessHandle targetDescriptor,
         .pImageInfo = &createInfo,
     };
 
-    ctx->device.updateDescriptorSets(1, &writeSet, 0, nullptr);
+    ctx->device->updateDescriptorSets(1, &writeSet, 0, nullptr);
 }
 
 void VkBindlessDescriptorSet::SetDescriptorToNull(u32 index)
@@ -304,7 +304,7 @@ void VkBindlessDescriptorSet::SetDescriptorToNull(u32 index)
         .pBufferInfo = &GNullDescriptorBufferInfo,
         .pTexelBufferView = nullptr,
     };
-    ctx->device.updateDescriptorSets(1, &nullWriteDescriptorSet, 0, nullptr);
+    ctx->device->updateDescriptorSets(1, &nullWriteDescriptorSet, 0, nullptr);
 }
 
 } // namespace vex::vk

@@ -2,27 +2,31 @@
 
 #include <unordered_map>
 
+#include <Vex/Core/Utility/NonNullPtr.h>
+
 #include <Vex/RHI/RHIAllocator.h>
+#include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/Resource.h>
 
 #include <Vex/RHI/DX12/DX12Headers.h>
 
 namespace vex::dx12
 {
+struct DX12GPUContext;
 
 using HeapType = ResourceMemoryLocality;
 
 class DX12Allocator final : public RHIAllocatorBase
 {
 public:
-    DX12Allocator(const ComPtr<DX12Device>& device);
+    explicit DX12Allocator(NonNullPtr<DX12GPUContext> ctx);
 
     Allocation AllocateResource(ComPtr<ID3D12Resource>& resource,
                                 const CD3DX12_RESOURCE_DESC1& resourceDesc,
                                 HeapType heapType,
                                 u64 forcedAlignment = 0,
                                 D3D12_BARRIER_LAYOUT initialLayout = D3D12_BARRIER_LAYOUT_UNDEFINED,
-                                std::optional<D3D12_CLEAR_VALUE> optionalClearValue = std::nullopt);
+                                const std::optional<D3D12_CLEAR_VALUE>& optionalClearValue = std::nullopt);
     void FreeResource(const Allocation& allocation);
 
 protected:
@@ -30,7 +34,7 @@ protected:
     virtual void OnPageFreed(PageHandle pageHandle, u32 heapIndex) override;
 
 private:
-    ComPtr<DX12Device> device;
+    NonNullPtr<DX12GPUContext> ctx;
 
     // Contains all API-specific data for a specific freeList handle.
     std::array<std::unordered_map<PageHandle, ComPtr<ID3D12Heap>>, magic_enum::enum_count<HeapType>()> heaps;

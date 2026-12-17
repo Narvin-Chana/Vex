@@ -15,15 +15,17 @@
 namespace vex::dx12
 {
 
+struct DX12GPUContext;
+
 // Uses the underlying resource's format if set to DXGI_FORMAT_UNKNOWN (and if the texture's format is not TYPELESS).
 DXGI_FORMAT TextureViewToDXGIFormat(const TextureDesc& desc, const TextureViewDesc& view);
 
 class DX12Texture final : public RHITexture
 {
 public:
-    DX12Texture(ComPtr<DX12Device>& device, RHIAllocator& allocator, const TextureDesc& desc);
+    DX12Texture(NonNullPtr<DX12GPUContext> ctx, RHIAllocator& allocator, const TextureDesc& desc);
     // Takes ownership of the passed in texture.
-    DX12Texture(ComPtr<DX12Device>& device, std::string name, ComPtr<ID3D12Resource> rawTex);
+    DX12Texture(NonNullPtr<DX12GPUContext> ctx, std::string name, ComPtr<ID3D12Resource> rawTex);
 
     ID3D12Resource* GetNativeTexture() const
     {
@@ -32,9 +34,8 @@ public:
 
     CD3DX12_CPU_DESCRIPTOR_HANDLE GetOrCreateRTVDSVView(const TextureViewDesc& view);
 
+    NonNullPtr<DX12GPUContext> ctx;
     ComPtr<ID3D12Resource> texture;
-
-    ComPtr<DX12Device> device;
 
     struct CacheEntry
     {

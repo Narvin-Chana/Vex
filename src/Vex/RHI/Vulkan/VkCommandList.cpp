@@ -77,6 +77,7 @@ static std::vector<::vk::BufferImageCopy> GetBufferImageCopyFromBufferToImageDes
 
 void VkCommandList::Open()
 {
+    emitGPUScopedEvents = ctx->emitGPUScopedEvents && VULKAN_HPP_DEFAULT_DISPATCHER.vkCmdBeginDebugUtilsLabelEXT;
     VEX_VK_CHECK << commandBuffer->reset();
 
     constexpr ::vk::CommandBufferBeginInfo beginInfo{};
@@ -853,7 +854,7 @@ void VkCommandList::Copy(RHITexture& src, RHIBuffer& dst, Span<const BufferTextu
 
 RHIScopedGPUEvent VkCommandList::CreateScopedMarker(const char* label, std::array<float, 3> labelColor)
 {
-    return { *this, label, labelColor };
+    return { *this, emitGPUScopedEvents, label, labelColor };
 }
 
 VkCommandList::VkCommandList(NonNullPtr<VkGPUContext> ctx,

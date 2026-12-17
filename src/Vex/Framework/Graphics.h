@@ -25,9 +25,9 @@
 #include <Vex/RHI/RHIImpl/RHIAllocator.h>
 #include <Vex/RHI/RHIImpl/RHICommandPool.h>
 #include <Vex/RHI/RHIImpl/RHIDescriptorPool.h>
-#include <Vex/RHI/RHIImpl/RHIPhysicalDevice.h>
 #include <Vex/RHI/RHIImpl/RHISwapChain.h>
 #include <Vex/RHI/RHIImpl/RHITimestampQueryPool.h>
+#include <Vex/RHI/RHIPhysicalDevice.h>
 #include <Vex/RHI/Synchronization.h>
 #include <Vex/RHI/TextureSampler.h>
 
@@ -183,6 +183,9 @@ public:
     // Determines if the current RHI supports raytracing.
     [[nodiscard]] bool IsRayTracingSupported() const;
 
+    // Toggles the GPU markers emitted by VEX_GPU_SCOPED_EVENT, applies to command lists opened afterwards.
+    void SetGPUScopedEventsEnabled(bool enabled);
+
     // Returns Query or status if query is not yet ready
     [[nodiscard]] std::expected<Query, QueryStatus> GetTimestampValue(QueryHandle handle);
 
@@ -279,7 +282,7 @@ struct RHIAccessor
     RHIDescriptorPool& GetDescriptorPool() const;
     RHITexture& GetTexture(const Texture& texture) const;
     RHIResourceLayout& GetResourceLayout() const;
-    RHIPhysicalDevice& GetPhysicalDevice() const;
+    const RHIPhysicalDevice& GetPhysicalDevice() const;
 
 private:
     NonNullPtr<Graphics> graphics;

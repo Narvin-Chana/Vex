@@ -29,6 +29,10 @@ public:
         : ptr(&ref)
     {
     }
+    NonNullPtr(const std::unique_ptr<T>& uniquePtr)
+    : ptr(uniquePtr.get())
+    {
+    }
     // This one could potentially be dangerous (although useful), still allowing it for now.
     explicit NonNullPtr(const T& ref)
         : ptr(const_cast<T*>(&ref))

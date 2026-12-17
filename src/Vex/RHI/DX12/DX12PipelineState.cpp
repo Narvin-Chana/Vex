@@ -146,9 +146,9 @@ static void PrintStateObjectDesc(const D3D12_STATE_OBJECT_DESC* desc)
 
 } // namespace DX12GraphicsPipeline_Internal
 
-DX12GraphicsPipelineState::DX12GraphicsPipelineState(const ComPtr<DX12Device>& device, std::string name, const Key& key)
+DX12GraphicsPipelineState::DX12GraphicsPipelineState(NonNullPtr<DX12GPUContext> ctx, std::string name, const Key& key)
     : RHIGraphicsPipelineStateBase(std::move(name), key)
-    , device(device)
+    , ctx(ctx)
 {
 }
 
@@ -192,7 +192,7 @@ void DX12GraphicsPipelineState::Cleanup(std::vector<RHIDeferredRelease>& deferre
 }
 
 CD3DX12_PIPELINE_STATE_STREAM6 DX12GraphicsPipelineState::CreatePipelineStateStream(
-    RHIResourceLayout& resourceLayout) const
+    const RHIResourceLayout& resourceLayout) const
 {
     using namespace GraphicsPipeline;
 
@@ -212,8 +212,8 @@ CD3DX12_PIPELINE_STATE_STREAM6 DX12GraphicsPipelineState::CreatePipelineStateStr
     stream.pRootSignature = resourceLayout.GetRootSignature().Get();
     stream.IBStripCutValue = stripCutValue;
     stream.PrimitiveTopologyType = GetDX12PrimitiveTopologyTypeFromInputAssembly(key.inputAssembly);
-    stream.BlendState = GetDX12BlendStateFromColorBlendState(key.colorBlendState);
-    stream.DepthStencilState = GetDX12DepthStencilStateFromDepthStencilState(key.depthStencilState);
+    stream.BlendState = GetDX12BlendStateFromColorBlendState(ctx, key.colorBlendState);
+    stream.DepthStencilState = GetDX12DepthStencilStateFromDepthStencilState(ctx, key.depthStencilState);
     stream.DSVFormat = TextureFormatToDXGI(key.renderTargetState.depthStencilFormat, AllowSRGBFormat);
     stream.RasterizerState = GetDX12RasterizerStateFromRasterizerState(key.rasterizerState);
     stream.RTVFormats =
@@ -228,7 +228,7 @@ void DX12GraphicsPipelineState::CreatePipelineState(CD3DX12_PIPELINE_STATE_STREA
         .SizeInBytes = sizeof(stream),
         .pPipelineStateSubobjectStream = &stream,
     };
-    chk << device->CreatePipelineState(&streamDesc, IID_PPV_ARGS(&graphicsPSO));
+    chk << ctx->device->CreatePipelineState(&streamDesc, IID_PPV_ARGS(&graphicsPSO));
 
     // Update versions for staleness purposes.
     rootSignatureVersion = resourceLayout.version;
@@ -238,9 +238,9 @@ void DX12GraphicsPipelineState::CreatePipelineState(CD3DX12_PIPELINE_STATE_STREA
 #endif
 }
 
-DX12ComputePipelineState::DX12ComputePipelineState(const ComPtr<DX12Device>& device, std::string name, const Key& key)
+DX12ComputePipelineState::DX12ComputePipelineState(NonNullPtr<DX12GPUContext> ctx, std::string name, const Key& key)
     : RHIComputePipelineStateBase(std::move(name), key)
-    , device(device)
+    , ctx(ctx)
 {
 }
 
@@ -253,7 +253,7 @@ void DX12ComputePipelineState::Compile(const ShaderView& computeShader, RHIResou
         .NodeMask = 0,
         .Flags = D3D12_PIPELINE_STATE_FLAG_NONE,
     };
-    chk << device->CreateComputePipelineState(&desc, IID_PPV_ARGS(&computePSO));
+    chk << ctx->device->CreateComputePipelineState(&desc, IID_PPV_ARGS(&computePSO));
 
     // Update versions for staleness purposes.
     rootSignatureVersion = resourceLayout.version;
@@ -271,11 +271,11 @@ void DX12ComputePipelineState::Cleanup(std::vector<RHIDeferredRelease>& deferred
     }
 }
 
-DX12RayTracingPipelineState::DX12RayTracingPipelineState(const ComPtr<DX12Device>& device,
+DX12RayTracingPipelineState::DX12RayTracingPipelineState(NonNullPtr<DX12GPUContext> ctx,
                                                          std::string name,
                                                          const Key& key)
     : RHIRayTracingPipelineStateBase(std::move(name), key)
-    , device(device)
+    , ctx(ctx)
 {
 }
 
@@ -397,7 +397,7 @@ DX12RayTracingPipelineState::ShaderTableBuffers DX12RayTracingPipelineState::Com
     DX12GraphicsPipeline_Internal::PrintStateObjectDesc(raytracingPipeline.operator const D3D12_STATE_OBJECT_DESC*());
 #endif
 
-    chk << device->CreateStateObject(raytracingPipeline, IID_PPV_ARGS(&stateObject));
+    chk << ctx->device->CreateStateObject(raytracingPipeline, IID_PPV_ARGS(&stateObject));
 
     GenerateIdentifiers(shaderCollection);
 
@@ -505,21 +505,21 @@ DX12RayTracingPipelineState::ShaderTableBuffers DX12RayTracingPipelineState::Cre
     }
 
     // Ray-gen is the only mandatory stage.
-    rayGenerationShaderTable = DX12ShaderTable(device, "RayGenerationShaderTable", allocator, rayGenerationIdentifiers);
+    rayGenerationShaderTable = DX12ShaderTable(ctx, "RayGenerationShaderTable", allocator, rayGenerationIdentifiers);
 
     if (!rayMissIdentifiers.empty())
     {
-        rayMissShaderTable = DX12ShaderTable(device, "RayMissShadersTable", allocator, rayMissIdentifiers);
+        rayMissShaderTable = DX12ShaderTable(ctx, "RayMissShadersTable", allocator, rayMissIdentifiers);
     }
 
     if (!hitGroupIdentifiers.empty())
     {
-        hitGroupShaderTable = DX12ShaderTable(device, "HitGroupShadersTable", allocator, hitGroupIdentifiers);
+        hitGroupShaderTable = DX12ShaderTable(ctx, "HitGroupShadersTable", allocator, hitGroupIdentifiers);
     }
 
     if (!rayCallableIdentifiers.empty())
     {
-        rayCallableShaderTable = DX12ShaderTable(device, "RayCallableShadersTable", allocator, rayCallableIdentifiers);
+        rayCallableShaderTable = DX12ShaderTable(ctx, "RayCallableShadersTable", allocator, rayCallableIdentifiers);
     }
 
     return oldBuffers;

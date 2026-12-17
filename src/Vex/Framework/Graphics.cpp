@@ -14,7 +14,6 @@
 #include <Vex/Framework/Validation.h>
 #include <VexMacros.h>
 
-#include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/RHI/RHI.h>
 #include <Vex/RHI/RHIAccelerationStructure.h>
 #include <Vex/RHI/RHIBarrier.h>
@@ -78,8 +77,6 @@ Graphics::Graphics(const GraphicsCreateDesc& desc)
 
     queryPool = rhi->CreateTimestampQueryPool(*allocator);
 
-    GEnableGPUScopedEvents = desc.enableGPUDebugLayer;
-
     if (desc.useSwapChain)
     {
         swapChain.emplace(rhi->CreateSwapChain(this->desc.swapChainDesc, desc.platformWindow));
@@ -94,10 +91,6 @@ Graphics::~Graphics()
     FlushGPU();
 
     allocator.reset();
-
-    // Clear the global physical device.
-    GPhysicalDevice = nullptr;
-    GEnableGPUScopedEvents = false;
 }
 
 void Graphics::Present(Span<const SyncToken> dependencies)
@@ -189,7 +182,7 @@ void Graphics::Present(Span<const SyncToken> dependencies)
         commandPool->OnCommandListsSubmitted({ &cmdList, 1 }, { &presentTokens[currentFrameIndex], 1 });
 
         // Certain swapchains reset the state of the backbuffer to Undefined after presenting.
-        if (GPhysicalDevice->HasCapability(Capability::PresentResetsBackBufferToUndefined))
+        if (rhi->GetPhysicalDevice().HasCapability(Capability::PresentResetsBackBufferToUndefined))
         {
             backBufferState.SetUniform({ BarrierSync::None, BarrierAccess::NoAccess, TextureLayout::Undefined });
         }
@@ -277,7 +270,7 @@ void Graphics::DestroyBuffer(const Buffer& buffer)
 
 AccelerationStructure Graphics::CreateAccelerationStructure(const AccelerationStructureDesc& asDesc)
 {
-    VEX_CHECK(GPhysicalDevice->IsFeatureSupported(Feature::RayTracing),
+    VEX_CHECK(rhi->GetPhysicalDevice().IsFeatureSupported(Feature::RayTracing),
               "Your GPU does not support ray tracing, unable to create an acceleration structure!");
     return {
         .handle = accelerationStructureRegistry.AllocateElement(rhi->CreateAS(asDesc)),
@@ -582,7 +575,12 @@ Texture Graphics::GetCurrentPresentTexture()
 
 bool Graphics::IsRayTracingSupported() const
 {
-    return GPhysicalDevice->IsFeatureSupported(Feature::RayTracing);
+    return rhi->GetPhysicalDevice().IsFeatureSupported(Feature::RayTracing);
+}
+
+void Graphics::SetGPUScopedEventsEnabled(bool enabled)
+{
+    rhi->SetGPUScopedEventsEnabled(enabled);
 }
 
 std::expected<Query, QueryStatus> Graphics::GetTimestampValue(const QueryHandle handle)
@@ -821,9 +819,9 @@ RHIResourceLayout& RHIAccessor::GetResourceLayout() const
     return graphics->psCache->resourceLayout.value();
 }
 
-RHIPhysicalDevice& RHIAccessor::GetPhysicalDevice() const
+const RHIPhysicalDevice& RHIAccessor::GetPhysicalDevice() const
 {
-    return *GPhysicalDevice;
+    return graphics->rhi->GetPhysicalDevice();
 }
 
 } // namespace vex

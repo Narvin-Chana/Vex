@@ -8,11 +8,12 @@
 
 namespace vex::dx12
 {
+struct DX12GPUContext;
 
 class DX12AccelerationStructure final : public RHIAccelerationStructure
 {
 public:
-    DX12AccelerationStructure(ComPtr<DX12Device>& device, const AccelerationStructureDesc& desc);
+    DX12AccelerationStructure(NonNullPtr<DX12GPUContext> ctx, const AccelerationStructureDesc& desc);
 
     const std::vector<D3D12_RAYTRACING_GEOMETRY_DESC>& GetGeometryDescs() const
     {
@@ -21,7 +22,7 @@ public:
 
     void InitRayTracingGeometryDesc(const RHIBLASBuildDesc& desc);
 
-    ComPtr<DX12Device> device;
+    NonNullPtr<DX12GPUContext> ctx;
     std::vector<D3D12_RAYTRACING_GEOMETRY_DESC> geometryDescs;
 };
 

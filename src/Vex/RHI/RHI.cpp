@@ -4,17 +4,28 @@
 
 #include <Vex/Core/Logger.h>
 
-#include <Vex/RHI/PhysicalDevice.h>
+#include <Vex/RHI/RHIPhysicalDevice.h>
 
 namespace vex
 {
 
+namespace RHI_Internal
+{
+static bool GRHIExists = false;
+} // namespace RHI_Internal
+
+RHI::~RHI()
+{
+    RHI_Internal::GRHIExists = false;
+}
+
 std::unique_ptr<RHI> CreateRHI(const CreateRHIDesc& desc)
 {
-    if (GPhysicalDevice)
+    if (RHI_Internal::GRHIExists)
     {
-        VEX_LOG(Fatal, "Cannot launch multiple instances of Vex...");
+        VEX_LOG(Fatal, "Only one RHI can exist at a time.");
     }
+    RHI_Internal::GRHIExists = true;
 
     std::unique_ptr<RHI> rhi = RHI::CreateBackend(desc);
 
@@ -26,6 +37,7 @@ std::unique_ptr<RHI> CreateRHI(const CreateRHIDesc& desc)
                 "having Vex required features (see Vex documentation for required features)");
     }
 
+    std::unique_ptr<RHIPhysicalDevice> physicalDevice;
     if (desc.specifiedDevice)
     {
         auto it = std::ranges::find_if(physicalDevices,
@@ -33,7 +45,7 @@ std::unique_ptr<RHI> CreateRHI(const CreateRHIDesc& desc)
                                        { return device->info == *desc.specifiedDevice; });
         if (it != physicalDevices.end())
         {
-            GPhysicalDevice = std::move(*it);
+            physicalDevice = std::move(*it);
         }
         else
         {
@@ -43,19 +55,19 @@ std::unique_ptr<RHI> CreateRHI(const CreateRHIDesc& desc)
         }
     }
 
-    if (!GPhysicalDevice)
+    if (!physicalDevice)
     {
         // Obtain the best physical device.
         std::ranges::sort(physicalDevices, [](const auto& l, const auto& r) { return *l > *r; });
 
-        GPhysicalDevice = std::move(physicalDevices[0]);
+        physicalDevice = std::move(physicalDevices[0]);
     }
 
 #if !VEX_SHIPPING
-    GPhysicalDevice->DumpPhysicalDeviceInfo();
+    physicalDevice->DumpPhysicalDeviceInfo();
 #endif
 
-    rhi->InitDevice();
+    rhi->InitDevice(std::move(physicalDevice));
 
     return rhi;
 }

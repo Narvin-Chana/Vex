@@ -3,13 +3,13 @@
 #include <Vex/Core/Utility/Formattable.h>
 
 #include <Vex/RHI/Buffer.h>
-#include <Vex/RHI/PhysicalDevice.h>
 
 #include <Vex/RHI/Vulkan/VkAllocator.h>
 #include <Vex/RHI/Vulkan/VkCommandQueue.h>
 #include <Vex/RHI/Vulkan/VkDebug.h>
 #include <Vex/RHI/Vulkan/VkErrorHandler.h>
 #include <Vex/RHI/Vulkan/VkGPUContext.h>
+#include <Vex/RHI/Vulkan/VkPhysicalDevice.h>
 
 namespace vex::vk
 {
@@ -67,7 +67,7 @@ VkBuffer::VkBuffer(NonNullPtr<VkGPUContext> ctx, VkAllocator& allocator, const B
     }
 
     const bool needsConcurrent = ctx->queueFamilyIndices.size() > 1;
-    buffer = VEX_VK_CHECK <<= ctx->device.createBufferUnique(::vk::BufferCreateInfo{
+    buffer = VEX_VK_CHECK <<= ctx->device->createBufferUnique(::vk::BufferCreateInfo{
         .size = desc.byteSize,
         .usage = bufferUsage,
         .sharingMode = needsConcurrent ? ::vk::SharingMode::eConcurrent : ::vk::SharingMode::eExclusive,
@@ -75,27 +75,28 @@ VkBuffer::VkBuffer(NonNullPtr<VkGPUContext> ctx, VkAllocator& allocator, const B
         .pQueueFamilyIndices = needsConcurrent ? ctx->queueFamilyIndices.data() : nullptr,
     });
 
-    ::vk::MemoryRequirements reqs = ctx->device.getBufferMemoryRequirements(*buffer);
+    ::vk::MemoryRequirements reqs = ctx->device->getBufferMemoryRequirements(*buffer);
     if (desc.usage & BufferUsage::Scratch)
     {
         // RT scratch buffers have a higher alignment requirement, which the memory requirements do not include.
-        reqs.alignment = std::max<u64>(reqs.alignment, GPhysicalDevice->GetMinASScratchAlignment());
+        reqs.alignment = std::max<u64>(reqs.alignment, ctx->physicalDevice->GetMinASScratchAlignment());
     }
 
 #if VEX_USE_CUSTOM_RESOURCE_ALLOCATOR
     auto [memory, newAllocation] = allocator.AllocateResource(desc.memoryLocality, reqs);
     allocation = newAllocation;
-    VEX_VK_CHECK << ctx->device.bindBufferMemory(*buffer, memory, allocation.memoryRange.offset);
+    VEX_VK_CHECK << ctx->device->bindBufferMemory(*buffer, memory, allocation.memoryRange.offset);
 #else
     // TODO(https://trello.com/c/4CKvUpd2): Fix the non-custom allocator buffer codepath for VkBuffers.
     ::vk::MemoryPropertyFlags memPropFlags = AllocatorUtils::GetMemoryPropsFromLocality(desc.memoryLocality);
-    memory = VEX_VK_CHECK <<= ctx->device.allocateMemoryUnique(
+    memory = VEX_VK_CHECK <<= ctx->device->allocateMemoryUnique(
         { .allocationSize = reqs.size,
-          .memoryTypeIndex =
-              AllocatorUtils::GetBestSuitedMemoryTypeIndex(ctx->physDevice, reqs.memoryTypeBits, memPropFlags) });
+          .memoryTypeIndex = AllocatorUtils::GetBestSuitedMemoryTypeIndex(ctx->physicalDevice->physicalDevice,
+                                                                          reqs.memoryTypeBits,
+                                                                          memPropFlags) });
 
-    SetDebugName(ctx->device, *memory, std::format("Memory: {}", desc.name).c_str());
-    VEX_VK_CHECK << ctx->device.bindBufferMemory(*buffer, *memory, 0);
+    SetDebugName(*ctx->device, *memory, std::format("Memory: {}", desc.name).c_str());
+    VEX_VK_CHECK << ctx->device->bindBufferMemory(*buffer, *memory, 0);
 #endif
 
     if (IsMappable())
@@ -103,12 +104,12 @@ VkBuffer::VkBuffer(NonNullPtr<VkGPUContext> ctx, VkAllocator& allocator, const B
 #if VEX_USE_CUSTOM_RESOURCE_ALLOCATOR
         mappedData = allocator.GetMappedDataFromAllocation(allocation);
 #else
-        void* ptr = VEX_VK_CHECK <<= ctx->device.mapMemory(*memory, 0, VK_WHOLE_SIZE);
+        void* ptr = VEX_VK_CHECK <<= ctx->device->mapMemory(*memory, 0, VK_WHOLE_SIZE);
         mappedData = { static_cast<byte*>(ptr), desc.byteSize };
 #endif
     }
 
-    SetDebugName(ctx->device, *buffer, std::format("Buffer: {}", desc.name).c_str());
+    SetDebugName(*ctx->device, *buffer, std::format("Buffer: {}", desc.name).c_str());
 }
 
 ::vk::Buffer VkBuffer::GetNativeBuffer() const
@@ -119,7 +120,7 @@ VkBuffer::VkBuffer(NonNullPtr<VkGPUContext> ctx, VkAllocator& allocator, const B
 ::vk::DeviceAddress VkBuffer::GetDeviceAddress() const
 {
     ::vk::BufferDeviceAddressInfo info{ .buffer = *buffer };
-    return VEX_VK_CHECK <<= ctx->device.getBufferAddress(info);
+    return VEX_VK_CHECK <<= ctx->device->getBufferAddress(info);
 }
 
 } // namespace vex::vk

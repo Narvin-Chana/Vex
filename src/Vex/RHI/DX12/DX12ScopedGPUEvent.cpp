@@ -8,11 +8,13 @@ namespace vex::dx12
 {
 
 DX12ScopedGPUEvent::DX12ScopedGPUEvent(NonNullPtr<DX12CommandList> commandList,
+                                       bool emit,
                                        const char* label,
                                        std::array<float, 3> color)
     : RHIScopedGPUEventBase(commandList, label, color)
 {
-    if (GEnableGPUScopedEvents)
+    emitMarker = emit;
+    if (emitMarker)
     {
         PIXBeginEvent(commandList->GetNativeCommandList().Get(),
                       PIX_COLOR(static_cast<BYTE>(color[0] * 255.0f),
@@ -24,7 +26,7 @@ DX12ScopedGPUEvent::DX12ScopedGPUEvent(NonNullPtr<DX12CommandList> commandList,
 
 DX12ScopedGPUEvent::~DX12ScopedGPUEvent()
 {
-    if (emitMarker && GEnableGPUScopedEvents)
+    if (emitMarker)
     {
         PIXEndEvent(commandList->GetNativeCommandList().Get());
     }

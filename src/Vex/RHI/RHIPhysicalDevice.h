@@ -5,6 +5,7 @@
 #include <Vex/Core/Types.h>
 
 #include <Vex/RHI/Formats.h>
+#include <Vex/RHI/RHIObject.h>
 
 namespace vex
 {
@@ -79,28 +80,36 @@ struct PhysicalDeviceInfo
     }
 };
 
-struct RHIPhysicalDeviceBase
+class RHIPhysicalDevice : public RHIObject
 {
+public:
+    RHIPhysicalDevice(const RHIPhysicalDevice&) = delete;
+    RHIPhysicalDevice& operator=(const RHIPhysicalDevice&) = delete;
+    RHIPhysicalDevice(RHIPhysicalDevice&&) = delete;
+    RHIPhysicalDevice& operator=(RHIPhysicalDevice&&) = delete;
+
     // Criteria used to select the best device for the underlying RHI.
-    bool operator>(const RHIPhysicalDeviceBase& other) const;
+    bool operator>(const RHIPhysicalDevice& other) const;
 
 #if !VEX_SHIPPING
     void DumpPhysicalDeviceInfo();
 #endif
 
+    bool IsFeatureSupported(Feature feature) const;
+    bool HasCapability(Capability capability) const;
+    FeatureLevel GetFeatureLevel() const;
+    ResourceBindingTier GetResourceBindingTier() const;
+    ShaderModel GetShaderModel() const;
+    u32 GetMaxLocalConstantsByteSize() const;
+    bool FormatSupportsLinearFiltering(TextureFormat format, bool isSRGB) const;
+    GPUDeviceType GetDeviceType() const;
+
+    bool SupportsMinimalRequirements() const;
+
     PhysicalDeviceInfo info;
 
-    virtual ~RHIPhysicalDeviceBase() = default;
-    virtual bool IsFeatureSupported(Feature feature) const = 0;
-    virtual bool HasCapability(Capability capability) const = 0;
-    virtual FeatureLevel GetFeatureLevel() const = 0;
-    virtual ResourceBindingTier GetResourceBindingTier() const = 0;
-    virtual ShaderModel GetShaderModel() const = 0;
-    virtual u32 GetMaxLocalConstantsByteSize() const = 0;
-    virtual bool FormatSupportsLinearFiltering(TextureFormat format, bool isSRGB) const = 0;
-    virtual GPUDeviceType GetDeviceType() const = 0;
-
-    virtual bool SupportsMinimalRequirements() const = 0;
+protected:
+    RHIPhysicalDevice() = default;
 };
 
 } // namespace vex

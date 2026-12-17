@@ -84,10 +84,10 @@ public:
         return *accelerationStructure;
     }
 
-    const RHIAccelerationStructureBuildInfo& SetupBLASBuild(RHIAllocator& allocator, const RHIBLASBuildDesc& desc);
-    const RHIAccelerationStructureBuildInfo& SetupTLASBuild(RHIAllocator& allocator, const RHITLASBuildDesc& desc);
+    const RHIAccelerationStructureBuildInfo& SetupBLASBuild(RHIAllocator& allocator, const RHIBLASBuildDesc& tlasBuildDesc);
+    const RHIAccelerationStructureBuildInfo& SetupTLASBuild(RHIAllocator& allocator, const RHITLASBuildDesc& tlasBuildDesc);
 
-    std::vector<std::byte> GetInstanceBufferData(const RHITLASBuildDesc& desc);
+    std::vector<std::byte> GetInstanceBufferData(const RHITLASBuildDesc& tlasBuildDesc);
     u32 GetInstanceBufferStride();
 
     void FreeBindlessHandles(RHIDescriptorPool& descriptorPool);

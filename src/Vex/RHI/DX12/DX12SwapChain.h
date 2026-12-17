@@ -15,11 +15,12 @@ struct PlatformWindow;
 
 namespace vex::dx12
 {
+struct DX12GPUContext;
 
 class DX12SwapChain final : public RHISwapChainBase
 {
 public:
-    DX12SwapChain(ComPtr<DX12Device>& device,
+    DX12SwapChain(NonNullPtr<DX12GPUContext> ctx,
                   SwapChainDesc& desc,
                   const ComPtr<ID3D12CommandQueue>& graphicsCommandQueue,
                   const PlatformWindow& platformWindow);
@@ -48,7 +49,7 @@ private:
 
     static u8 GetBackBufferCount(FrameBuffering frameBuffering);
 
-    ComPtr<DX12Device> device;
+    NonNullPtr<DX12GPUContext> ctx;
     NonNullPtr<SwapChainDesc> desc;
     ComPtr<ID3D12CommandQueue> graphicsCommandQueue;
     ComPtr<IDXGISwapChain4> swapChain;

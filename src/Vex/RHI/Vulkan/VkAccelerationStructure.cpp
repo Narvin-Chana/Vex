@@ -1,7 +1,5 @@
 #include "VkAccelerationStructure.h"
 
-#include <Vex/RHI/PhysicalDevice.h>
-
 #include <Vex/RHI/Vulkan/VkBuffer.h>
 #include <Vex/RHI/Vulkan/VkErrorHandler.h>
 #include <Vex/RHI/Vulkan/VkGPUContext.h>
@@ -68,7 +66,7 @@ VkAccelerationStructure::VkAccelerationStructure(NonNullPtr<VkGPUContext> ctx, c
 
 ::vk::DeviceAddress VkAccelerationStructure::GetNativeAddress()
 {
-    return VEX_VK_CHECK <<= ctx->device.getAccelerationStructureAddressKHR({
+    return VEX_VK_CHECK <<= ctx->device->getAccelerationStructureAddressKHR({
                .accelerationStructure = *vkAccelerationStructure,
            });
 }
@@ -85,9 +83,9 @@ void VkAccelerationStructure::BuildAccelerationStructure(::vk::AccelerationStruc
     };
 
     ::vk::AccelerationStructureBuildSizesInfoKHR asBuildSize =
-        ctx->device.getAccelerationStructureBuildSizesKHR(::vk::AccelerationStructureBuildTypeKHR::eDevice,
-                                                          asBuildInfo,
-                                                          geometryCount);
+        ctx->device->getAccelerationStructureBuildSizesKHR(::vk::AccelerationStructureBuildTypeKHR::eDevice,
+                                                           asBuildInfo,
+                                                           geometryCount);
 
     prebuildInfo = {
         .asByteSize = asBuildSize.accelerationStructureSize,
@@ -108,7 +106,7 @@ void VkAccelerationStructure::BuildAccelerationStructure(::vk::AccelerationStruc
         .size = asBuildSize.accelerationStructureSize,
         .type = type,
     };
-    vkAccelerationStructure = VEX_VK_CHECK <<= ctx->device.createAccelerationStructureKHRUnique(asCreateInfo);
+    vkAccelerationStructure = VEX_VK_CHECK <<= ctx->device->createAccelerationStructureKHRUnique(asCreateInfo);
 }
 
 } // namespace vex::vk
@@ -257,10 +255,10 @@ const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupTLASBuil
     return prebuildInfo;
 }
 
-std::vector<std::byte> RHIAccelerationStructure::GetInstanceBufferData(const RHITLASBuildDesc& desc)
+std::vector<std::byte> RHIAccelerationStructure::GetInstanceBufferData(const RHITLASBuildDesc& tlasBuildDesc)
 {
     std::vector<::vk::AccelerationStructureInstanceKHR> instances;
-    for (const RHITLASInstanceDesc& tlasDesc : desc.instances)
+    for (const RHITLASInstanceDesc& tlasDesc : tlasBuildDesc.instances)
     {
         const TLASInstance& instance = tlasDesc.instance;
         const NonNullPtr<RHIAccelerationStructure> as = tlasDesc.blas;

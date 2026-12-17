@@ -29,7 +29,7 @@ RHIGraphicsPipelineState* PipelineStateCache::GetGraphicsPipelineState(
         return nullptr;
     }
 
-    GraphicsPSOKey key{ drawDesc, renderTargetState, indexFormat };
+    GraphicsPSOKey key{ drawDesc, renderTargetState, indexFormat, rhi->GetPhysicalDevice() };
     auto it = graphicsPSCache.find(key);
     if (it == graphicsPSCache.end())
     {
@@ -63,7 +63,7 @@ RHIGraphicsPipelineState* PipelineStateCache::GetGraphicsPipelineState(
         return nullptr;
     }
 
-    GraphicsPSOKey key{ drawDesc, renderTargetState };
+    GraphicsPSOKey key{ drawDesc, renderTargetState, rhi->GetPhysicalDevice() };
     auto it = graphicsPSCache.find(key);
     if (it == graphicsPSCache.end())
     {
