@@ -4,7 +4,6 @@
 
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Platform/Windows/HRChecker.h>
-#include <Vex/Core/Texture.h>
 #include <Vex/Core/Utility/Algorithms.h>
 #include <Vex/Core/Utility/ByteUtils.h>
 #include <Vex/DX12/DX12AccelerationStructure.h>
@@ -22,6 +21,7 @@
 
 #include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/RHI/RHIBindings.h>
+#include <Vex/RHI/Texture.h>
 
 namespace vex::dx12
 {

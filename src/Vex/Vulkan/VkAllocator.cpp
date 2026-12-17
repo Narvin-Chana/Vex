@@ -2,10 +2,11 @@
 
 #include <utility>
 
-#include <Vex/Core/Resource.h>
 #include <Vex/Vulkan/VkDebug.h>
 #include <Vex/Vulkan/VkErrorHandler.h>
 #include <Vex/Vulkan/VkGPUContext.h>
+
+#include <Vex/RHI/Resource.h>
 
 namespace vex::vk
 {

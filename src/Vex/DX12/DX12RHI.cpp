@@ -3,7 +3,6 @@
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Platform/PlatformWindow.h>
 #include <Vex/Core/Platform/Windows/HRChecker.h>
-#include <Vex/Core/Synchronization.h>
 #include <Vex/DX12/DX12Buffer.h>
 #include <Vex/DX12/DX12Debug.h>
 #include <Vex/DX12/DXGIFactory.h>
@@ -20,6 +19,7 @@
 #include <Vex/RHI/RHIImpl/RHISwapChain.h>
 #include <Vex/RHI/RHIImpl/RHITexture.h>
 #include <Vex/RHI/RHIImpl/RHITimestampQueryPool.h>
+#include <Vex/RHI/Synchronization.h>
 
 namespace vex::dx12
 {

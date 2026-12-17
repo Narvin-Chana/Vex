@@ -2,10 +2,10 @@
 
 #include <unordered_map>
 
-#include <Vex/Core/Resource.h>
 #include <Vex/DX12/DX12Headers.h>
 
 #include <Vex/RHI/RHIAllocator.h>
+#include <Vex/RHI/Resource.h>
 
 namespace vex::dx12
 {

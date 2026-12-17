@@ -5,7 +5,6 @@
 #include <string>
 
 #include <Vex/Core/Logger.h>
-#include <Vex/Core/RayTracing.h>
 #include <Vex/Core/Utility/Formattable.h>
 #include <Vex/Core/Utility/Hash.h>
 #include <Vex/Core/Utility/MagicEnum.h>
@@ -13,6 +12,8 @@
 
 #include <Vex/ShaderCompiler/RayTracingShaderKey.h>
 #include <Vex/ShaderCompiler/Shader.h>
+
+#include <Vex/RHI/RayTracing.h>
 
 #define VEX_HAS_AT_LEAST_ONE_COMPILER (VEX_DXC || VEX_SLANG)
 

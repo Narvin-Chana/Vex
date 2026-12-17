@@ -1,9 +1,10 @@
 ﻿#pragma once
 #include <variant>
 
-#include <Vex/Core/Resource.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 #include <Vex/Vulkan/VkHeaders.h>
+
+#include <Vex/RHI/Resource.h>
 
 namespace vex::vk
 {

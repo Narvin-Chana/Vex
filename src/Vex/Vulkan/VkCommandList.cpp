@@ -3,8 +3,6 @@
 #include <algorithm>
 #include <ranges>
 
-#include <Vex/Core/DrawHelpers.h>
-#include <Vex/Core/RayTracing.h>
 #include <Vex/Core/Utility/Algorithms.h>
 #include <Vex/Core/Utility/ByteUtils.h>
 #include <Vex/Vulkan/VkAccelerationStructure.h>
@@ -20,8 +18,10 @@
 #include <Vex/Vulkan/VkTexture.h>
 #include <Vex/Vulkan/VkTimestampQueryPool.h>
 
+#include <Vex/RHI/DrawHelpers.h>
 #include <Vex/RHI/RHIBindings.h>
 #include <Vex/RHI/RHIPhysicalDevice.h>
+#include <Vex/RHI/RayTracing.h>
 
 namespace vex::vk
 {

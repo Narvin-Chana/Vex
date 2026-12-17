@@ -4,18 +4,18 @@
 #include <vector>
 
 #include <Vex/Core/Containers/Span.h>
-#include <Vex/Core/QueueType.h>
-#include <Vex/Core/ResourceCopy.h>
-#include <Vex/Core/Synchronization.h>
-#include <Vex/Core/Texture.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 
+#include <Vex/RHI/QueueType.h>
 #include <Vex/RHI/RHIBarrier.h>
 #include <Vex/RHI/RHIBindings.h>
 #include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHITexture.h>
 #include <Vex/RHI/RHITimestampQueryPool.h>
+#include <Vex/RHI/ResourceCopy.h>
+#include <Vex/RHI/Synchronization.h>
+#include <Vex/RHI/Texture.h>
 
 namespace vex
 {

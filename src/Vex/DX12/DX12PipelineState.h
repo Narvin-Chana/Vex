@@ -2,13 +2,13 @@
 
 #include <vector>
 
-#include <Vex/Core/RayTracing.h>
 #include <Vex/Core/Utility/Hash.h>
 #include <Vex/Core/Utility/MaybeUninitialized.h>
 #include <Vex/DX12/DX12Headers.h>
 #include <Vex/DX12/DX12ShaderTable.h>
 
 #include <Vex/RHI/RHIPipelineState.h>
+#include <Vex/RHI/RayTracing.h>
 
 namespace vex::dx12
 {

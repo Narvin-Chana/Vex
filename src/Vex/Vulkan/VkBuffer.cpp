@@ -1,6 +1,5 @@
 ﻿#include "VkBuffer.h"
 
-#include <Vex/Core/Buffer.h>
 #include <Vex/Core/Utility/Formattable.h>
 #include <Vex/Vulkan/VkAllocator.h>
 #include <Vex/Vulkan/VkCommandQueue.h>
@@ -8,6 +7,7 @@
 #include <Vex/Vulkan/VkErrorHandler.h>
 #include <Vex/Vulkan/VkGPUContext.h>
 
+#include <Vex/RHI/Buffer.h>
 #include <Vex/RHI/PhysicalDevice.h>
 
 namespace vex::vk

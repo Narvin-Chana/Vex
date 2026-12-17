@@ -1,4 +1,6 @@
 add_library(VexRHI OBJECT
+        Buffer.cpp
+        Formats.cpp
         MappedMemory.cpp
         PipelineState.cpp
         RHIAccelerationStructure.cpp
@@ -11,6 +13,8 @@ add_library(VexRHI OBJECT
         RHIResourceLayout.cpp
         RHIScopedGPUEvent.cpp
         RHITimestampQueryPool.cpp
+        ResourceCopy.cpp
+        Texture.cpp
         RHIObject.h
 )
 vex_setup_module(VexRHI

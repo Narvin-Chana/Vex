@@ -1,9 +1,9 @@
 #pragma once
 
-#include <Vex/Core/Formats.h>
 #include <Vex/Core/Types.h>
 #include <Vex/DX12/DX12Headers.h>
 
+#include <Vex/RHI/Formats.h>
 #include <Vex/RHI/RHIPhysicalDevice.h>
 
 namespace vex::dx12

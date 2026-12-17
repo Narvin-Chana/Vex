@@ -1,11 +1,11 @@
 ﻿#include "DX12Buffer.h"
 
-#include <Vex/Core/Buffer.h>
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Platform/Platform.h>
 #include <Vex/Core/Utility/ByteUtils.h>
 #include <VexMacros.h>
 
+#include <Vex/RHI/Buffer.h>
 #include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/RHI/RHIImpl/RHIAllocator.h>
 #include <Vex/RHI/RHIImpl/RHIDescriptorPool.h>
