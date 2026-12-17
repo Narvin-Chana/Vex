@@ -24,8 +24,6 @@ public:
     {
         return *queryPool;
     }
-
-    friend VkCommandList;
 };
 
 } // namespace vex::vk

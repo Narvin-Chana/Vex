@@ -5,8 +5,6 @@
 namespace vex::dx12
 {
 
-class DX12CommandList;
-class DX12CommandPool;
 class DX12DescriptorPool;
 class DX12GraphicsPipelineState;
 class DX12ComputePipelineState;
@@ -26,8 +24,6 @@ namespace vex
 // DX12 always has a root constants limit of 256 bytes.
 inline constexpr u64 GMaxTheoreticalLocalConstantsByteSize = 256;
 
-using RHICommandList = dx12::DX12CommandList;
-using RHICommandPool = dx12::DX12CommandPool;
 using RHIDescriptorPool = dx12::DX12DescriptorPool;
 using RHIGraphicsPipelineState = dx12::DX12GraphicsPipelineState;
 using RHIComputePipelineState = dx12::DX12ComputePipelineState;

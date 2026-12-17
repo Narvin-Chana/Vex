@@ -10,6 +10,8 @@
 namespace vex::vk
 {
 
+class VkCommandList;
+
 class VkScopedGPUEvent final : public RHIScopedGPUEventBase
 {
 public:

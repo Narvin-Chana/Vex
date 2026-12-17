@@ -33,7 +33,6 @@ private:
 
     friend class VkDescriptorPool;
     friend class VkResourceLayout;
-    friend class VkCommandList;
 };
 
 class VkBindlessDescriptorSet final

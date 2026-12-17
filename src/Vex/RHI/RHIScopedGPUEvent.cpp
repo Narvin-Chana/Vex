@@ -2,7 +2,7 @@
 
 #include <VexMacros.h>
 
-#include <Vex/RHI/RHIImpl/RHICommandList.h>
+#include <Vex/RHI/RHICommandList.h>
 
 namespace vex
 {

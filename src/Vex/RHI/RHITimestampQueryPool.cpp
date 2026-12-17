@@ -4,7 +4,7 @@
 
 #include <Vex/RHI/MappedMemory.h>
 #include <Vex/RHI/RHI.h>
-#include <Vex/RHI/RHIImpl/RHICommandList.h>
+#include <Vex/RHI/RHICommandList.h>
 
 namespace vex
 {

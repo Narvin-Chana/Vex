@@ -10,7 +10,7 @@ VkScopedGPUEvent::VkScopedGPUEvent(NonNullPtr<VkCommandList> commandList,
                                    bool emit,
                                    const char* label,
                                    std::array<float, 3> color)
-    : RHIScopedGPUEventBase(commandList, label, color)
+    : RHIScopedGPUEventBase(*commandList, label, color)
 {
     emitMarker = emit;
     if (emitMarker)
@@ -27,7 +27,7 @@ VkScopedGPUEvent::~VkScopedGPUEvent()
 {
     if (emitMarker)
     {
-        commandList->GetNativeCommandList().endDebugUtilsLabelEXT();
+        commandList->Impl().GetNativeCommandList().endDebugUtilsLabelEXT();
     }
 }
 

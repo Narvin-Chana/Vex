@@ -18,11 +18,10 @@
 #include <Vex/RHI/AccelerationStructure.h>
 #include <Vex/RHI/DrawHelpers.h>
 #include <Vex/RHI/GraphicsPipeline.h>
-#include <Vex/RHI/RHIPhysicalDevice.h>
 #include <Vex/RHI/RHIAccelerationStructure.h>
 #include <Vex/RHI/RHIBarrier.h>
 #include <Vex/RHI/RHIBindings.h>
-#include <Vex/RHI/RHIImpl/RHICommandList.h>
+#include <Vex/RHI/RHICommandList.h>
 #include <Vex/RHI/RHIImpl/RHIPipelineState.h>
 #include <Vex/RHI/RHIImpl/RHIResourceLayout.h>
 #include <Vex/RHI/RHIPhysicalDevice.h>
@@ -376,8 +375,8 @@ void CommandContext::GenerateMips(const TextureBinding& textureBinding)
 
     // Built-in mip generation is leveraged if supported (and if we're using a graphics command queue).
     // If we want to perform SRGB mip generation, we must do it manually.
-    if (graphics->rhi->GetPhysicalDevice().HasCapability(Capability::MipGeneration) && cmdList->GetQueue() == QueueType::Graphics &&
-        !textureBinding.isSRGB)
+    if (graphics->rhi->GetPhysicalDevice().HasCapability(Capability::MipGeneration) &&
+        cmdList->GetQueue() == QueueType::Graphics && !textureBinding.isSRGB)
     {
         EnqueueTextureBarrier(texture,
                               { .startMip = sourceMip, .mipCount = 1 },

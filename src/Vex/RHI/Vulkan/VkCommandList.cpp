@@ -75,8 +75,27 @@ static std::vector<::vk::BufferImageCopy> GetBufferImageCopyFromBufferToImageDes
 
 } // namespace CommandList_Internal
 
-void VkCommandList::Open()
+VkCommandList::VkCommandList(NonNullPtr<VkGPUContext> ctx,
+                             ::vk::UniqueCommandPool&& commandPool,
+                             ::vk::UniqueCommandBuffer&& commandBuffer,
+                             QueueType type)
+    : RHICommandList{ type }
+    , ctx{ ctx }
+    , commandPool{ std::move(commandPool) }
+    , commandBuffer{ std::move(commandBuffer) }
 {
+}
+
+} // namespace vex::vk
+
+namespace vex
+{
+
+void RHICommandList::BeginRecording()
+{
+    auto& ctx = Impl().ctx;
+    auto& emitGPUScopedEvents = Impl().emitGPUScopedEvents;
+    auto& commandBuffer = Impl().commandBuffer;
     emitGPUScopedEvents =
         ctx->settings->runtime.emitGPUScopedEvents && VULKAN_HPP_DEFAULT_DISPATCHER.vkCmdBeginDebugUtilsLabelEXT;
     VEX_VK_CHECK << commandBuffer->reset();
@@ -84,19 +103,17 @@ void VkCommandList::Open()
     constexpr ::vk::CommandBufferBeginInfo beginInfo{};
     VEX_VK_CHECK << commandBuffer->begin(beginInfo);
     InvalidatePipelineState();
-
-    RHICommandListBase::Open();
 }
 
-void VkCommandList::Close()
+void RHICommandList::EndRecording()
 {
-    RHICommandListBase::Close();
-
+    auto& commandBuffer = Impl().commandBuffer;
     VEX_VK_CHECK << commandBuffer->end();
 }
 
-void VkCommandList::SetViewport(float x, float y, float width, float height, float minDepth, float maxDepth)
+void RHICommandList::SetViewport(float x, float y, float width, float height, float minDepth, float maxDepth)
 {
+    auto& cachedViewport = Impl().cachedViewport;
     // Manipulation to match behavior of DX12 and other APIs (this allows for hlsl shader code to work the same across
     // different apis).
     // This consists of moving the (x=0, y=0) point from the bottom-left (vk convention) to the top-left (dx, metal and
@@ -111,16 +128,19 @@ void VkCommandList::SetViewport(float x, float y, float width, float height, flo
     };
 }
 
-void VkCommandList::SetScissor(i32 x, i32 y, u32 width, u32 height)
+void RHICommandList::SetScissor(i32 x, i32 y, u32 width, u32 height)
 {
+    auto& cachedScissor = Impl().cachedScissor;
     cachedScissor = {
         .offset = { .x = x, .y = y },
         .extent = { .width = width, .height = height },
     };
 }
 
-void VkCommandList::SetPipelineState(const RHIGraphicsPipelineState& graphicsPipelineState)
+void RHICommandList::SetPipelineState(const RHIGraphicsPipelineState& graphicsPipelineState)
 {
+    auto& commandBuffer = Impl().commandBuffer;
+    auto& boundGraphicsPipeline = Impl().boundGraphicsPipeline;
     const ::vk::Pipeline pipeline = *graphicsPipelineState.graphicsPipeline;
     if (pipeline == boundGraphicsPipeline)
     {
@@ -130,8 +150,10 @@ void VkCommandList::SetPipelineState(const RHIGraphicsPipelineState& graphicsPip
     boundGraphicsPipeline = pipeline;
 }
 
-void VkCommandList::SetPipelineState(const RHIComputePipelineState& computePipelineState)
+void RHICommandList::SetPipelineState(const RHIComputePipelineState& computePipelineState)
 {
+    auto& commandBuffer = Impl().commandBuffer;
+    auto& boundComputePipeline = Impl().boundComputePipeline;
     const ::vk::Pipeline pipeline = *computePipelineState.computePipeline;
     if (pipeline == boundComputePipeline)
     {
@@ -141,8 +163,10 @@ void VkCommandList::SetPipelineState(const RHIComputePipelineState& computePipel
     boundComputePipeline = pipeline;
 }
 
-void VkCommandList::SetPipelineState(const RHIRayTracingPipelineState& rayTracingPipelineState)
+void RHICommandList::SetPipelineState(const RHIRayTracingPipelineState& rayTracingPipelineState)
 {
+    auto& commandBuffer = Impl().commandBuffer;
+    auto& boundRayTracingPipeline = Impl().boundRayTracingPipeline;
     const ::vk::Pipeline pipeline = *rayTracingPipelineState.rtPipeline;
     if (pipeline == boundRayTracingPipeline)
     {
@@ -152,20 +176,26 @@ void VkCommandList::SetPipelineState(const RHIRayTracingPipelineState& rayTracin
     boundRayTracingPipeline = pipeline;
 }
 
-void VkCommandList::InvalidatePipelineState()
+void RHICommandList::InvalidatePipelineState()
 {
+    auto& boundGraphicsPipeline = Impl().boundGraphicsPipeline;
+    auto& boundComputePipeline = Impl().boundComputePipeline;
+    auto& boundRayTracingPipeline = Impl().boundRayTracingPipeline;
     boundGraphicsPipeline = nullptr;
     boundComputePipeline = nullptr;
     boundRayTracingPipeline = nullptr;
 }
 
-void VkCommandList::SetLayout([[maybe_unused]] CommandListBindPoint bindPoint, RHIResourceLayout& layout)
+void RHICommandList::SetLayout([[maybe_unused]] CommandListBindPoint bindPoint, RHIResourceLayout& layout)
 {
+    auto& currentPipelineLayout = Impl().currentPipelineLayout;
     currentPipelineLayout = layout.GetPipelineLayout();
 }
 
-void VkCommandList::SetConstants([[maybe_unused]] CommandListBindPoint bindPoint, Span<const byte> constants)
+void RHICommandList::SetConstants([[maybe_unused]] CommandListBindPoint bindPoint, Span<const byte> constants)
 {
+    auto& commandBuffer = Impl().commandBuffer;
+    auto& currentPipelineLayout = Impl().currentPipelineLayout;
     VEX_CHECK(currentPipelineLayout.has_value(), "Must call SetLayout before set constants.");
     if (constants.empty())
     {
@@ -178,9 +208,10 @@ void VkCommandList::SetConstants([[maybe_unused]] CommandListBindPoint bindPoint
                                  constants.data());
 }
 
-void VkCommandList::SetDescriptorPool(RHIDescriptorPool& descriptorPool, RHIResourceLayout& resourceLayout)
+void RHICommandList::SetDescriptorPool(RHIDescriptorPool& descriptorPool, RHIResourceLayout& resourceLayout)
 {
-    const std::array descriptorSets{ *descriptorPool.bindlessSet->descriptorSet,
+    auto& commandBuffer = Impl().commandBuffer;
+    const std::array descriptorSets{ *descriptorPool.GetBindlessSet().descriptorSet,
                                      resourceLayout.GetStaticSamplerDescriptorSet() };
     switch (type)
     {
@@ -214,19 +245,22 @@ void VkCommandList::SetDescriptorPool(RHIDescriptorPool& descriptorPool, RHIReso
     }
 }
 
-void VkCommandList::SetInputAssembly(InputAssembly inputAssembly)
+void RHICommandList::SetInputAssembly(InputAssembly inputAssembly)
 {
+    auto& commandBuffer = Impl().commandBuffer;
     commandBuffer->setPrimitiveRestartEnable(inputAssembly.primitiveRestartEnabled);
-    commandBuffer->setPrimitiveTopology(GraphicsPiplineUtils::InputTopologyToVkTopology(inputAssembly.topology));
+    commandBuffer->setPrimitiveTopology(vk::GraphicsPiplineUtils::InputTopologyToVkTopology(inputAssembly.topology));
 }
 
-void VkCommandList::SetBlendConstants(std::array<float, 4> colorBlendConstants)
+void RHICommandList::SetBlendConstants(std::array<float, 4> colorBlendConstants)
 {
+    auto& commandBuffer = Impl().commandBuffer;
     commandBuffer->setBlendConstants(colorBlendConstants.data());
 }
 
-void VkCommandList::SetStencilReference(u8 frontStencilReference, u8 backStencilReference)
+void RHICommandList::SetStencilReference(u8 frontStencilReference, u8 backStencilReference)
 {
+    auto& commandBuffer = Impl().commandBuffer;
     if (frontStencilReference == backStencilReference)
     {
         commandBuffer->setStencilReference(::vk::StencilFaceFlagBits::eFrontAndBack, frontStencilReference);
@@ -237,13 +271,14 @@ void VkCommandList::SetStencilReference(u8 frontStencilReference, u8 backStencil
     commandBuffer->setStencilReference(::vk::StencilFaceFlagBits::eBack, backStencilReference);
 }
 
-void VkCommandList::SetDepthBounds(float minDepthBounds, float maxDepthBounds)
+void RHICommandList::SetDepthBounds(float minDepthBounds, float maxDepthBounds)
 {
+    auto& commandBuffer = Impl().commandBuffer;
     commandBuffer->setDepthBounds(minDepthBounds, maxDepthBounds);
 }
 
-RHITextureState VkCommandList::GetClearTextureBarrierState(const TextureDesc& desc,
-                                                           Span<const TextureClearRect> clearRects)
+RHITextureState RHICommandList::GetClearTextureBarrierState(const TextureDesc& desc,
+                                                            Span<const TextureClearRect> clearRects)
 {
     if (clearRects.empty())
     {
@@ -257,12 +292,13 @@ RHITextureState VkCommandList::GetClearTextureBarrierState(const TextureDesc& de
     };
 }
 
-void VkCommandList::ClearTexture(RHITexture& texture,
-                                 const TextureSubresource& subresource,
-                                 TextureUsage usage,
-                                 const TextureClearValue& clearValue,
-                                 Span<const TextureClearRect> clearRects)
+void RHICommandList::ClearTexture(RHITexture& texture,
+                                  const TextureSubresource& subresource,
+                                  TextureUsage usage,
+                                  const TextureClearValue& clearValue,
+                                  Span<const TextureClearRect> clearRects)
 {
+    auto& commandBuffer = Impl().commandBuffer;
     const Flags<TextureAspect> clearAspect = subresource.GetAspect(texture.GetDesc());
 
     ::vk::ImageAspectFlags aspect;
@@ -367,10 +403,12 @@ void VkCommandList::ClearTexture(RHITexture& texture,
     }
 }
 
-void VkCommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
-                                 Span<const RHITextureBarrier> textureBarriers,
-                                 Span<const GlobalBarrier> globalBarriers)
+void RHICommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
+                                  Span<const RHITextureBarrier> textureBarriers,
+                                  Span<const GlobalBarrier> globalBarriers)
 {
+    auto& commandBuffer = Impl().commandBuffer;
+    auto& scratchImageBarriers = Impl().scratchImageBarriers;
     ::vk::PipelineStageFlags2 srcSyncMask;
     ::vk::PipelineStageFlags2 dstSyncMask;
     ::vk::AccessFlags2 srcAccessMask;
@@ -385,8 +423,8 @@ void VkCommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
         // Unified Image Layouts allows us to only consider a few image transitions.
         // We only need to emit an image barrier when: eUndefined<->eGeneral<->ePresentSrcKHR
         const bool isFullResource = tb.subresource.IsFullResource(desc);
-        const ::vk::ImageLayout oldLayout = TextureLayoutToVulkan(tb.srcLayout);
-        const ::vk::ImageLayout newLayout = TextureLayoutToVulkan(tb.dstLayout);
+        const ::vk::ImageLayout oldLayout = vk::TextureLayoutToVulkan(tb.srcLayout);
+        const ::vk::ImageLayout newLayout = vk::TextureLayoutToVulkan(tb.dstLayout);
         const bool needsLayoutTransition = oldLayout != newLayout;
 
         if (!isFullResource || needsLayoutTransition)
@@ -394,17 +432,17 @@ void VkCommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
             ::vk::ImageMemoryBarrier2 ib;
             ib.srcStageMask = (tb.texture->Impl().IsBackBufferTexture() && oldLayout == ::vk::ImageLayout::eUndefined)
                                   ? ::vk::PipelineStageFlagBits2::eColorAttachmentOutput
-                                  : BarrierSyncToVulkan(tb.barrier.srcSync);
-            ib.dstStageMask = BarrierSyncToVulkan(tb.barrier.dstSync);
-            ib.srcAccessMask = BarrierAccessToVulkan(tb.barrier.srcAccess);
-            ib.dstAccessMask = BarrierAccessToVulkan(tb.barrier.dstAccess);
+                                  : vk::BarrierSyncToVulkan(tb.barrier.srcSync);
+            ib.dstStageMask = vk::BarrierSyncToVulkan(tb.barrier.dstSync);
+            ib.srcAccessMask = vk::BarrierAccessToVulkan(tb.barrier.srcAccess);
+            ib.dstAccessMask = vk::BarrierAccessToVulkan(tb.barrier.dstAccess);
             ib.oldLayout = oldLayout;
             ib.newLayout = newLayout;
             ib.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
             ib.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
             ib.image = tb.texture->Impl().GetNativeTexture();
             ib.subresourceRange = {
-                .aspectMask = VkTextureUtil::GetFormatAspectFlags(desc.format),
+                .aspectMask = vk::VkTextureUtil::GetFormatAspectFlags(desc.format),
                 .baseMipLevel = tb.subresource.startMip,
                 .levelCount = tb.subresource.GetMipCount(desc),
                 .baseArrayLayer = tb.subresource.startSlice,
@@ -415,27 +453,27 @@ void VkCommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
         else
         {
             // UIL fast path: no layout transition, just fold into memory barrier.
-            srcSyncMask |= BarrierSyncToVulkan(tb.barrier.srcSync);
-            dstSyncMask |= BarrierSyncToVulkan(tb.barrier.dstSync);
-            srcAccessMask |= BarrierAccessToVulkan(tb.barrier.srcAccess);
-            dstAccessMask |= BarrierAccessToVulkan(tb.barrier.dstAccess);
+            srcSyncMask |= vk::BarrierSyncToVulkan(tb.barrier.srcSync);
+            dstSyncMask |= vk::BarrierSyncToVulkan(tb.barrier.dstSync);
+            srcAccessMask |= vk::BarrierAccessToVulkan(tb.barrier.srcAccess);
+            dstAccessMask |= vk::BarrierAccessToVulkan(tb.barrier.dstAccess);
         }
     }
 
     // Buffers and global barriers always fold into memory barrier.
     for (const auto& bb : bufferBarriers)
     {
-        srcSyncMask |= BarrierSyncToVulkan(bb.barrier.srcSync);
-        dstSyncMask |= BarrierSyncToVulkan(bb.barrier.dstSync);
-        srcAccessMask |= BarrierAccessToVulkan(bb.barrier.srcAccess);
-        dstAccessMask |= BarrierAccessToVulkan(bb.barrier.dstAccess);
+        srcSyncMask |= vk::BarrierSyncToVulkan(bb.barrier.srcSync);
+        dstSyncMask |= vk::BarrierSyncToVulkan(bb.barrier.dstSync);
+        srcAccessMask |= vk::BarrierAccessToVulkan(bb.barrier.srcAccess);
+        dstAccessMask |= vk::BarrierAccessToVulkan(bb.barrier.dstAccess);
     }
     for (const auto& gb : globalBarriers)
     {
-        srcSyncMask |= BarrierSyncToVulkan(gb.srcSync);
-        dstSyncMask |= BarrierSyncToVulkan(gb.dstSync);
-        srcAccessMask |= BarrierAccessToVulkan(gb.srcAccess);
-        dstAccessMask |= BarrierAccessToVulkan(gb.dstAccess);
+        srcSyncMask |= vk::BarrierSyncToVulkan(gb.srcSync);
+        dstSyncMask |= vk::BarrierSyncToVulkan(gb.dstSync);
+        srcAccessMask |= vk::BarrierAccessToVulkan(gb.srcAccess);
+        dstAccessMask |= vk::BarrierAccessToVulkan(gb.dstAccess);
     }
     const bool useMemoryBarrier = srcSyncMask || dstSyncMask || srcAccessMask || dstAccessMask;
     ::vk::MemoryBarrier2 memoryBarrier{
@@ -454,8 +492,10 @@ void VkCommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
     commandBuffer->pipelineBarrier2(info);
 }
 
-void VkCommandList::BeginRendering(const RHIDrawResources& resources)
+void RHICommandList::BeginRendering(const RHIDrawResources& resources)
 {
+    auto& commandBuffer = Impl().commandBuffer;
+    auto& isRendering = Impl().isRendering;
     VEX_ASSERT(!isRendering,
                "Cannot call BeginRendering when already rendering, you must have forgotten to call EndRendering!");
 
@@ -523,15 +563,21 @@ void VkCommandList::BeginRendering(const RHIDrawResources& resources)
     isRendering = true;
 }
 
-void VkCommandList::EndRendering()
+void RHICommandList::EndRendering()
 {
+    auto& commandBuffer = Impl().commandBuffer;
+    auto& isRendering = Impl().isRendering;
     VEX_ASSERT(isRendering, "Cannot call EndRendering without calling BeginRendering first.");
     isRendering = false;
     commandBuffer->endRendering();
 }
 
-void VkCommandList::Draw(u32 vertexCount, u32 instanceCount, u32 vertexOffset, u32 instanceOffset)
+void RHICommandList::Draw(u32 vertexCount, u32 instanceCount, u32 vertexOffset, u32 instanceOffset)
 {
+    auto& commandBuffer = Impl().commandBuffer;
+    auto& isRendering = Impl().isRendering;
+    auto& cachedViewport = Impl().cachedViewport;
+    auto& cachedScissor = Impl().cachedScissor;
     if (!cachedViewport || !cachedScissor)
     {
         VEX_LOG(Fatal, "SetScissor and SetViewport need to be called before Draw is ever called");
@@ -547,9 +593,13 @@ void VkCommandList::Draw(u32 vertexCount, u32 instanceCount, u32 vertexOffset, u
     commandBuffer->draw(vertexCount, instanceCount, vertexOffset, instanceOffset);
 }
 
-void VkCommandList::DrawIndexed(
+void RHICommandList::DrawIndexed(
     u32 indexCount, u32 instanceCount, u32 indexOffset, i32 vertexOffset, u32 instanceOffset)
 {
+    auto& commandBuffer = Impl().commandBuffer;
+    auto& isRendering = Impl().isRendering;
+    auto& cachedViewport = Impl().cachedViewport;
+    auto& cachedScissor = Impl().cachedScissor;
     if (!cachedViewport || !cachedScissor)
     {
         VEX_LOG(Fatal, "SetScissor and SetViewport need to be called before Draw is ever called");
@@ -565,8 +615,9 @@ void VkCommandList::DrawIndexed(
     commandBuffer->drawIndexed(indexCount, instanceCount, indexOffset, vertexOffset, instanceOffset);
 }
 
-void VkCommandList::SetVertexBuffers(u32 startSlot, Span<const RHIBufferView> vertexBuffers)
+void RHICommandList::SetVertexBuffers(u32 startSlot, Span<const RHIBufferView> vertexBuffers)
 {
+    auto& commandBuffer = Impl().commandBuffer;
     std::vector<::vk::Buffer> vkBuffers;
     vkBuffers.reserve(vertexBuffers.size());
     std::vector<::vk::DeviceSize> vkOffsets;
@@ -580,8 +631,9 @@ void VkCommandList::SetVertexBuffers(u32 startSlot, Span<const RHIBufferView> ve
     commandBuffer->bindVertexBuffers(startSlot, static_cast<u32>(vkBuffers.size()), vkBuffers.data(), vkOffsets.data());
 }
 
-void VkCommandList::SetIndexBuffer(const RHIIndexBufferView& indexBuffer)
+void RHICommandList::SetIndexBuffer(const RHIIndexBufferView& indexBuffer)
 {
+    auto& commandBuffer = Impl().commandBuffer;
     ::vk::IndexType indexType;
     switch (indexBuffer.view.format)
     {
@@ -603,13 +655,18 @@ void VkCommandList::SetIndexBuffer(const RHIIndexBufferView& indexBuffer)
                                    indexType);
 }
 
-void VkCommandList::Dispatch(const std::array<u32, 3>& groupCount)
+void RHICommandList::Dispatch(const std::array<u32, 3>& groupCount)
 {
+    auto& commandBuffer = Impl().commandBuffer;
     commandBuffer->dispatch(groupCount[0], groupCount[1], groupCount[2]);
 }
 
-void VkCommandList::DispatchMesh(const std::array<u32, 3>& groupCount)
+void RHICommandList::DispatchMesh(const std::array<u32, 3>& groupCount)
 {
+    auto& commandBuffer = Impl().commandBuffer;
+    auto& isRendering = Impl().isRendering;
+    auto& cachedViewport = Impl().cachedViewport;
+    auto& cachedScissor = Impl().cachedScissor;
     if (!cachedViewport || !cachedScissor)
     {
         VEX_LOG(Fatal, "SetScissor and SetViewport need to be called before Draw is ever called");
@@ -625,9 +682,10 @@ void VkCommandList::DispatchMesh(const std::array<u32, 3>& groupCount)
     commandBuffer->drawMeshTasksEXT(groupCount[0], groupCount[1], groupCount[2]);
 }
 
-void VkCommandList::TraceRays(const TraceRaysDesc& rayTracingArgs,
-                              const RHIRayTracingPipelineState& rayTracingPipelineState)
+void RHICommandList::TraceRays(const TraceRaysDesc& rayTracingArgs,
+                               const RHIRayTracingPipelineState& rayTracingPipelineState)
 {
+    auto& commandBuffer = Impl().commandBuffer;
     ::vk::StridedDeviceAddressRegionKHR rayGenAddress{}, rayMissAddress{}, hitGroupAddress{}, callableAddress{};
 
     if (rayTracingPipelineState.rayGenTable)
@@ -652,8 +710,9 @@ void VkCommandList::TraceRays(const TraceRaysDesc& rayTracingArgs,
                                 rayTracingArgs.depth);
 }
 
-void VkCommandList::GenerateMips(RHITexture& texture, const TextureSubresource& subresource)
+void RHICommandList::GenerateMips(RHITexture& texture, const TextureSubresource& subresource)
 {
+    auto& commandBuffer = Impl().commandBuffer;
     bool isDepthStencilFormat = FormatUtil::IsDepthOrDepthStencilFormat(texture.GetDesc().format);
     ::vk::ImageAspectFlags aspectMask =
         isDepthStencilFormat ? ::vk::ImageAspectFlagBits::eDepth : ::vk::ImageAspectFlagBits::eColor;
@@ -713,8 +772,9 @@ void VkCommandList::GenerateMips(RHITexture& texture, const TextureSubresource& 
                  } });
 }
 
-QueryHandle VkCommandList::BeginTimestampQuery()
+QueryHandle RHICommandList::BeginTimestampQuery()
 {
+    auto& commandBuffer = Impl().commandBuffer;
     VEX_ASSERT(queryPool);
 
     QueryHandle handle = queryPool->AllocateQuery(GetQueue());
@@ -727,16 +787,18 @@ QueryHandle VkCommandList::BeginTimestampQuery()
     return handle;
 }
 
-void VkCommandList::EndTimestampQuery(QueryHandle handle)
+void RHICommandList::EndTimestampQuery(QueryHandle handle)
 {
+    auto& commandBuffer = Impl().commandBuffer;
     VEX_ASSERT(queryPool);
     commandBuffer->writeTimestamp(::vk::PipelineStageFlagBits::eBottomOfPipe,
                                   queryPool->GetNativeQueryPool(),
                                   (handle.GetIndex() * 2) + 1);
 }
 
-void VkCommandList::ResolveTimestampQueries(u32 firstQuery, u32 queryCount)
+void RHICommandList::ResolveTimestampQueries(u32 firstQuery, u32 queryCount)
 {
+    auto& commandBuffer = Impl().commandBuffer;
     VEX_ASSERT(queryPool);
     commandBuffer->copyQueryPoolResults(queryPool->GetNativeQueryPool(),
                                         firstQuery,
@@ -747,11 +809,12 @@ void VkCommandList::ResolveTimestampQueries(u32 firstQuery, u32 queryCount)
                                         ::vk::QueryResultFlagBits::e64 | ::vk::QueryResultFlagBits::eWait);
 }
 
-void VkCommandList::BuildBLAS(RHIAccelerationStructure& as, RHIBuffer& scratchBuffer)
+void RHICommandList::BuildBLAS(RHIAccelerationStructure& as, RHIBuffer& scratchBuffer)
 {
+    auto& commandBuffer = Impl().commandBuffer;
     ::vk::AccelerationStructureBuildGeometryInfoKHR asBuildInfo{
         .type = ::vk::AccelerationStructureTypeKHR::eBottomLevel,
-        .flags = ASBuildFlagsToVkASBuildFlags(as.GetDesc().buildFlags),
+        .flags = vk::ASBuildFlagsToVkASBuildFlags(as.GetDesc().buildFlags),
         .mode = ::vk::BuildAccelerationStructureModeKHR::eBuild,
         .geometryCount = static_cast<u32>(as.Impl().geometries.size()),
         .pGeometries = as.Impl().geometries.data(),
@@ -763,14 +826,15 @@ void VkCommandList::BuildBLAS(RHIAccelerationStructure& as, RHIBuffer& scratchBu
     commandBuffer->buildAccelerationStructuresKHR({ asBuildInfo }, { as.Impl().ranges.data() });
 }
 
-void VkCommandList::BuildTLAS(RHIAccelerationStructure& as,
-                              RHIBuffer& scratchBuffer,
-                              RHIBuffer& uploadBuffer,
-                              const RHITLASBuildDesc& desc)
+void RHICommandList::BuildTLAS(RHIAccelerationStructure& as,
+                               RHIBuffer& scratchBuffer,
+                               RHIBuffer& uploadBuffer,
+                               const RHITLASBuildDesc& desc)
 {
+    auto& commandBuffer = Impl().commandBuffer;
     ::vk::AccelerationStructureBuildGeometryInfoKHR asBuildInfo{
         .type = ::vk::AccelerationStructureTypeKHR::eTopLevel,
-        .flags = ASBuildFlagsToVkASBuildFlags(as.GetDesc().buildFlags),
+        .flags = vk::ASBuildFlagsToVkASBuildFlags(as.GetDesc().buildFlags),
         .mode = ::vk::BuildAccelerationStructureModeKHR::eBuild,
         .geometryCount = static_cast<u32>(as.Impl().geometries.size()),
         .pGeometries = as.Impl().geometries.data(),
@@ -782,15 +846,16 @@ void VkCommandList::BuildTLAS(RHIAccelerationStructure& as,
     commandBuffer->buildAccelerationStructuresKHR({ asBuildInfo }, { as.Impl().ranges.data() });
 }
 
-void VkCommandList::Copy(RHITexture& src, RHITexture& dst, Span<const TextureCopyDesc> textureCopyDescriptions)
+void RHICommandList::Copy(RHITexture& src, RHITexture& dst, Span<const TextureCopyDesc> textureCopyDescriptions)
 {
+    auto& commandBuffer = Impl().commandBuffer;
     const auto& srcDesc = src.GetDesc();
     const auto& dstDesc = dst.GetDesc();
 
     std::vector<::vk::ImageCopy> copyRegions{};
 
-    const ::vk::ImageAspectFlags srcAspectMask = VkTextureUtil::GetFormatAspectFlags(srcDesc.format);
-    const ::vk::ImageAspectFlags dstAspectMask = VkTextureUtil::GetFormatAspectFlags(dstDesc.format);
+    const ::vk::ImageAspectFlags srcAspectMask = vk::VkTextureUtil::GetFormatAspectFlags(srcDesc.format);
+    const ::vk::ImageAspectFlags dstAspectMask = vk::VkTextureUtil::GetFormatAspectFlags(dstDesc.format);
 
     copyRegions.reserve(textureCopyDescriptions.size());
     for (const auto& [srcRegion, dstRegion] : textureCopyDescriptions)
@@ -825,17 +890,19 @@ void VkCommandList::Copy(RHITexture& src, RHITexture& dst, Span<const TextureCop
                              copyRegions.data());
 }
 
-void VkCommandList::Copy(RHIBuffer& src, RHIBuffer& dst, const BufferCopyDesc& bufferCopyDescription)
+void RHICommandList::Copy(RHIBuffer& src, RHIBuffer& dst, const BufferCopyDesc& bufferCopyDescription)
 {
+    auto& commandBuffer = Impl().commandBuffer;
     const ::vk::BufferCopy copy{ .srcOffset = bufferCopyDescription.srcOffset,
                                  .dstOffset = bufferCopyDescription.dstOffset,
                                  .size = bufferCopyDescription.byteSize };
     commandBuffer->copyBuffer(src.Impl().GetNativeBuffer(), dst.Impl().GetNativeBuffer(), 1, &copy);
 }
 
-void VkCommandList::Copy(RHIBuffer& src, RHITexture& dst, Span<const BufferTextureCopyDesc> copyDescriptions)
+void RHICommandList::Copy(RHIBuffer& src, RHITexture& dst, Span<const BufferTextureCopyDesc> copyDescriptions)
 {
-    auto regions = CommandList_Internal::GetBufferImageCopyFromBufferToImageDescriptions(dst, copyDescriptions);
+    auto& commandBuffer = Impl().commandBuffer;
+    auto regions = vk::CommandList_Internal::GetBufferImageCopyFromBufferToImageDescriptions(dst, copyDescriptions);
     commandBuffer->copyBufferToImage(src.Impl().GetNativeBuffer(),
                                      dst.Impl().GetNativeTexture(),
                                      ::vk::ImageLayout::eGeneral,
@@ -843,9 +910,10 @@ void VkCommandList::Copy(RHIBuffer& src, RHITexture& dst, Span<const BufferTextu
                                      regions.data());
 }
 
-void VkCommandList::Copy(RHITexture& src, RHIBuffer& dst, Span<const BufferTextureCopyDesc> copyDescriptions)
+void RHICommandList::Copy(RHITexture& src, RHIBuffer& dst, Span<const BufferTextureCopyDesc> copyDescriptions)
 {
-    auto regions = CommandList_Internal::GetBufferImageCopyFromBufferToImageDescriptions(src, copyDescriptions);
+    auto& commandBuffer = Impl().commandBuffer;
+    auto regions = vk::CommandList_Internal::GetBufferImageCopyFromBufferToImageDescriptions(src, copyDescriptions);
     commandBuffer->copyImageToBuffer(src.Impl().GetNativeTexture(),
                                      ::vk::ImageLayout::eGeneral,
                                      dst.Impl().GetNativeBuffer(),
@@ -853,20 +921,15 @@ void VkCommandList::Copy(RHITexture& src, RHIBuffer& dst, Span<const BufferTextu
                                      regions.data());
 }
 
-RHIScopedGPUEvent VkCommandList::CreateScopedMarker(const char* label, std::array<float, 3> labelColor)
+RHIScopedGPUEvent RHICommandList::CreateScopedMarker(const char* label, std::array<float, 3> labelColor)
 {
-    return { *this, emitGPUScopedEvents, label, labelColor };
+    auto& emitGPUScopedEvents = Impl().emitGPUScopedEvents;
+    return { Impl(), emitGPUScopedEvents, label, labelColor };
 }
 
-VkCommandList::VkCommandList(NonNullPtr<VkGPUContext> ctx,
-                             ::vk::UniqueCommandPool&& commandPool,
-                             ::vk::UniqueCommandBuffer&& commandBuffer,
-                             QueueType type)
-    : RHICommandListBase{ type }
-    , ctx{ ctx }
-    , commandPool{ std::move(commandPool) }
-    , commandBuffer{ std::move(commandBuffer) }
+void RHICommandList::Copy(RHITexture& src, RHITexture& dst)
 {
+    Copy(src, dst, { TextureCopyDesc{} });
 }
 
-} // namespace vex::vk
+} // namespace vex

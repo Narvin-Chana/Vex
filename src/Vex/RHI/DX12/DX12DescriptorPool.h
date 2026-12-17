@@ -48,8 +48,6 @@ private:
     // shader ever tries to access an invalid resource.
     DX12DescriptorHeap<DX12HeapType::CBV_SRV_UAV, DX12HeapFlags::NONE> nullHeap;
     DX12DescriptorHeap<DX12HeapType::SAMPLER, DX12HeapFlags::NONE> samplerNullHeap;
-
-    friend class DX12CommandList;
 };
 
 } // namespace vex::dx12

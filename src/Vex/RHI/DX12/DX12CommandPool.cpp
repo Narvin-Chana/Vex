@@ -12,20 +12,25 @@ namespace vex::dx12
 {
 
 DX12CommandPool::DX12CommandPool(RHI& rhi, NonNullPtr<DX12GPUContext> ctx)
-    : RHICommandPoolBase{ rhi }
+    : RHICommandPool{ rhi }
     , ctx{ ctx }
 {
 }
 
-NonNullPtr<RHICommandList> DX12CommandPool::GetOrCreateCommandList(QueueType queueType)
+} // namespace vex::dx12
+
+namespace vex
+{
+
+NonNullPtr<RHICommandList> RHICommandPool::GetOrCreateCommandList(QueueType queueType)
 {
     const std::scoped_lock lock{ *mutex };
 
-    DX12CommandList* cmdListPtr;
+    RHICommandList* cmdListPtr;
 
     auto& pool = GetCommandLists(queueType);
     if (auto res = std::ranges::find_if(pool,
-                                        [](const std::unique_ptr<DX12CommandList>& cmdList)
+                                        [](const std::unique_ptr<RHICommandList>& cmdList)
                                         { return cmdList->GetState() == RHICommandListState::Available; });
         res != pool.end())
     {
@@ -35,11 +40,11 @@ NonNullPtr<RHICommandList> DX12CommandPool::GetOrCreateCommandList(QueueType que
     else
     {
         // No more available command lists, create and return a new one.
-        pool.push_back(std::make_unique<DX12CommandList>(ctx, queueType));
+        pool.push_back(std::make_unique<dx12::DX12CommandList>(Impl().ctx, queueType));
         cmdListPtr = pool.back().get();
-        if (ctx->settings->creation.enableNamedGPUResources)
+        if (Impl().ctx->settings->creation.enableNamedGPUResources)
         {
-            chk << cmdListPtr->GetNativeCommandList()->SetName(
+            chk << cmdListPtr->Impl().GetNativeCommandList()->SetName(
                 PlatformUtil::StringToWString(
                     std::format("CommandList: {}_{}", magic_enum::enum_name(queueType), pool.size() - 1))
                     .c_str());
@@ -53,4 +58,4 @@ NonNullPtr<RHICommandList> DX12CommandPool::GetOrCreateCommandList(QueueType que
     return NonNullPtr(cmdListPtr);
 }
 
-} // namespace vex::dx12
+} // namespace vex

@@ -67,7 +67,7 @@ public:
 
     RHISwapChain CreateSwapChain(SwapChainDesc& desc, const PlatformWindow& platformWindow);
 
-    RHICommandPool CreateCommandPool();
+    std::unique_ptr<RHICommandPool> CreateCommandPool();
 
     RHIGraphicsPipelineState CreateGraphicsPipelineState(std::string name, const GraphicsPSOKey& key);
     RHIComputePipelineState CreateComputePipelineState(std::string name, const ComputePSOKey& key);
