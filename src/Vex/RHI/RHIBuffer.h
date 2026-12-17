@@ -28,6 +28,8 @@ public:
 
     BindlessHandle GetOrCreateBindlessView(const BufferViewDesc& view, RHIDescriptorPool& descriptorPool);
     void FreeBindlessHandles(RHIDescriptorPool& descriptorPool);
+    // TODO: free the allocation in the destructor instead, once ~Graphics no longer destroys the allocator before
+    // the resources.
     void FreeAllocation();
 
     [[nodiscard]] const BufferDesc& GetDesc() const
