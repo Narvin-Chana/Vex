@@ -12,9 +12,9 @@
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Utility/ByteUtils.h>
 #include <Vex/Core/Utility/Visitor.h>
-#include <Vex/Graphics/Generated/MipGeneration.h>
-#include <Vex/Graphics/Graphics.h>
-#include <Vex/Graphics/ResourceBindingUtils.h>
+#include <Vex/Framework/Generated/MipGeneration.h>
+#include <Vex/Framework/Graphics.h>
+#include <Vex/Framework/ResourceBindingUtils.h>
 #include <VexMacros.h>
 
 #include <Vex/RHI/PhysicalDevice.h>

@@ -127,7 +127,7 @@ int main()
     }
 
     auto cppHeader = GenerateCppHeaderForShaders(dxilShaders, spirvShaders);
-    auto generatedHeadersDirectory = std::filesystem::current_path() / "src" / "Vex" / "Graphics" / "Generated";
+    auto generatedHeadersDirectory = std::filesystem::current_path() / "src" / "Vex" / "Framework" / "Generated";
 
     std::ofstream out{ generatedHeadersDirectory / "MipGeneration.h" };
     out << cppHeader;
