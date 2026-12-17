@@ -9,8 +9,6 @@
 #include <Vex/Vulkan/VkFormats.h>
 #include <Vex/Vulkan/VkGPUContext.h>
 
-#include <Vex/RHI/Bindings.h>
-
 namespace vex::vk
 {
 

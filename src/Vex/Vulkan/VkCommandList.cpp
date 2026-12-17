@@ -20,7 +20,6 @@
 #include <Vex/Vulkan/VkTexture.h>
 #include <Vex/Vulkan/VkTimestampQueryPool.h>
 
-#include <Vex/RHI/Bindings.h>
 #include <Vex/RHI/RHIBindings.h>
 #include <Vex/RHI/RHIPhysicalDevice.h>
 

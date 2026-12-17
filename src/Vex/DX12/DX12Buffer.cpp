@@ -6,7 +6,6 @@
 #include <Vex/Core/Utility/ByteUtils.h>
 #include <VexMacros.h>
 
-#include <Vex/RHI/Bindings.h>
 #include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/RHI/RHIImpl/RHIAllocator.h>
 #include <Vex/RHI/RHIImpl/RHIDescriptorPool.h>

@@ -8,51 +8,10 @@
 #include <Vex/Core/Containers/Span.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/EnumFlags.h>
-
-#include <Vex/RHI/Bindings.h>
+#include <Vex/Framework/Bindings.h>
 
 namespace vex
 {
-
-struct AABB
-{
-    float minX, minY, minZ;
-    float maxX, maxY, maxZ;
-};
-
-enum class ASGeometryType : u8
-{
-    // Geometry is defined as vertex buffers/index buffers.
-    Triangles,
-    // Geometry is defined as an Axis-Aligned Bounding Box.
-    // !! Requires an Intersection shader in your ray tracing pipeline !!
-    // The SBT hit group for AABB instances must include an Intersection shader, otherwise ray tracing will fail at
-    // dispatch time.
-    AABBs,
-};
-
-// clang-format off
-
-enum class ASGeometry : u8
-{
-    None						= 0,
-    Opaque						= 1 << 0,	// This means AnyHit shaders will not be invoked.
-    NoDuplicateAnyHitInvocation = 1 << 1,	// Guarantees single AnyHit invocations.
-};
-VEX_ENUM_FLAG_BITS(ASGeometry);
-
-enum class ASInstance : u8
-{
-    None						  = 0,
-    TriangleCullDisable			  = 1 << 0,
-    TriangleFrontCounterClockwise = 1 << 1,
-    ForceOpaque                   = 1 << 2,
-    ForceNonOpaque                = 1 << 3,
-    // TODO(https://trello.com/c/YPn5ypzR): Opacity Micro-Maps flags.
-};
-VEX_ENUM_FLAG_BITS(ASInstance);
-
-// clang-format on
 
 struct BLASGeometryDesc
 {

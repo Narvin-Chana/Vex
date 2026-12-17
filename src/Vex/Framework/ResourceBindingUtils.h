@@ -2,8 +2,8 @@
 
 #include <Vex/Core/Containers/Span.h>
 #include <Vex/Core/GraphicsPipeline.h>
+#include <Vex/Framework/Bindings.h>
 
-#include <Vex/RHI/Bindings.h>
 #include <Vex/RHI/RHIBindings.h>
 
 namespace vex
