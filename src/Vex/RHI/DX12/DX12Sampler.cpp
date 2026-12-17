@@ -1,9 +1,10 @@
 #include "DX12Sampler.h"
 
 #include <Vex/Core/Logger.h>
-#include <Vex/RHI/DX12/DX12GraphicsPipeline.h>
 
 #include <Vex/RHI/TextureSampler.h>
+
+#include <Vex/RHI/DX12/DX12GraphicsPipeline.h>
 
 namespace vex::dx12
 {

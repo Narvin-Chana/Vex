@@ -1,6 +1,7 @@
 ﻿#include "DX12TimestampQueryPool.h"
 
 #include <Vex/Core/Platform/Windows/HRChecker.h>
+
 #include <Vex/RHI/DX12/DX12CommandList.h>
 #include <Vex/RHI/DX12/DX12RHI.h>
 

@@ -9,13 +9,6 @@
 #include <Vex/Core/Platform/PlatformWindow.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/Visitor.h>
-#include <Vex/RHI/Vulkan/VkBuffer.h>
-#include <Vex/RHI/Vulkan/VkCommandQueue.h>
-#include <Vex/RHI/Vulkan/VkDebug.h>
-#include <Vex/RHI/Vulkan/VkErrorHandler.h>
-#include <Vex/RHI/Vulkan/VkExtensions.h>
-#include <Vex/RHI/Vulkan/VkHeaders.h>
-#include <Vex/RHI/Vulkan/VkPhysicalDevice.h>
 #include <VexMacros.h>
 
 #include <Vex/RHI/AccelerationStructure.h>
@@ -37,6 +30,14 @@
 #include <Vex/RHI/RHIPipelineState.h>
 #include <Vex/RHI/Synchronization.h>
 #include <Vex/RHI/Texture.h>
+
+#include <Vex/RHI/Vulkan/VkBuffer.h>
+#include <Vex/RHI/Vulkan/VkCommandQueue.h>
+#include <Vex/RHI/Vulkan/VkDebug.h>
+#include <Vex/RHI/Vulkan/VkErrorHandler.h>
+#include <Vex/RHI/Vulkan/VkExtensions.h>
+#include <Vex/RHI/Vulkan/VkHeaders.h>
+#include <Vex/RHI/Vulkan/VkPhysicalDevice.h>
 
 VULKAN_HPP_DEFAULT_DISPATCH_LOADER_DYNAMIC_STORAGE
 

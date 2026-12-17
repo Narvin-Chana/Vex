@@ -1,11 +1,12 @@
 #pragma once
 
 #include <Vex/Core/Platform/PlatformWindow.h>
-#include <Vex/RHI/DX12/DX12Headers.h>
 
 #include <Vex/RHI/QueueType.h>
 #include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHISwapChain.h>
+
+#include <Vex/RHI/DX12/DX12Headers.h>
 
 namespace vex
 {

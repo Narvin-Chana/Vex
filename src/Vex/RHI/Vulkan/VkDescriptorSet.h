@@ -2,9 +2,10 @@
 #include <variant>
 
 #include <Vex/Core/Utility/NonNullPtr.h>
-#include <Vex/RHI/Vulkan/VkHeaders.h>
 
 #include <Vex/RHI/Resource.h>
+
+#include <Vex/RHI/Vulkan/VkHeaders.h>
 
 namespace vex::vk
 {

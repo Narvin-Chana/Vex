@@ -5,10 +5,11 @@
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Platform/Windows/HRChecker.h>
 #include <Vex/Core/Platform/Windows/HResult.h>
-#include <Vex/RHI/DX12/DX12DeferredRelease.h>
-#include <Vex/RHI/DX12/DX12Sampler.h>
 
 #include <Vex/RHI/PhysicalDevice.h>
+
+#include <Vex/RHI/DX12/DX12DeferredRelease.h>
+#include <Vex/RHI/DX12/DX12Sampler.h>
 
 namespace vex::dx12
 {

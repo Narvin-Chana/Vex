@@ -1,11 +1,12 @@
 #pragma once
 
 #include <Vex/Core/Utility/MaybeUninitialized.h>
+
+#include <Vex/RHI/RHIPipelineState.h>
+
 #include <Vex/RHI/Vulkan/VkGPUContext.h>
 #include <Vex/RHI/Vulkan/VkHeaders.h>
 #include <Vex/RHI/Vulkan/VkShaderTable.h>
-
-#include <Vex/RHI/RHIPipelineState.h>
 
 namespace vex::vk
 {

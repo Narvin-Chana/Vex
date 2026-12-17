@@ -4,6 +4,7 @@
 #include <Vex/Core/Platform/Windows/HRChecker.h>
 #include <Vex/Core/Utility/Formattable.h>
 #include <Vex/Core/Utility/WString.h>
+
 #include <Vex/RHI/DX12/DX12Formats.h>
 
 namespace vex::dx12

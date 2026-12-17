@@ -3,6 +3,10 @@
 #include <algorithm>
 
 #include <Vex/Core/Utility/ByteUtils.h>
+
+#include <Vex/RHI/PhysicalDevice.h>
+#include <Vex/RHI/RayTracing.h>
+
 #include <Vex/RHI/Vulkan/VkAccelerationStructure.h>
 #include <Vex/RHI/Vulkan/VkBuffer.h>
 #include <Vex/RHI/Vulkan/VkDebug.h>
@@ -11,9 +15,6 @@
 #include <Vex/RHI/Vulkan/VkFormats.h>
 #include <Vex/RHI/Vulkan/VkGraphicsPipeline.h>
 #include <Vex/RHI/Vulkan/VkResourceLayout.h>
-
-#include <Vex/RHI/PhysicalDevice.h>
-#include <Vex/RHI/RayTracing.h>
 
 namespace vex::vk
 {

@@ -1,9 +1,9 @@
 #pragma once
 
-#include <Vex/RHI/DX12/DX12Headers.h>
-
 #include <Vex/RHI/RHI.h>
 #include <Vex/RHI/RHICommandList.h>
+
+#include <Vex/RHI/DX12/DX12Headers.h>
 
 namespace vex::dx12
 {

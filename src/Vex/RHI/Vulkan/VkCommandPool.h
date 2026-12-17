@@ -1,11 +1,12 @@
 ﻿#pragma once
 
 #include <Vex/Core/Utility/NonNullPtr.h>
-#include <Vex/RHI/Vulkan/VkCommandQueue.h>
-#include <Vex/RHI/Vulkan/VkHeaders.h>
 
 #include <Vex/RHI/QueueType.h>
 #include <Vex/RHI/RHICommandPool.h>
+
+#include <Vex/RHI/Vulkan/VkCommandQueue.h>
+#include <Vex/RHI/Vulkan/VkHeaders.h>
 
 namespace vex::vk
 {

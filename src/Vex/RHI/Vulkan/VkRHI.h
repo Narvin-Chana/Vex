@@ -4,13 +4,14 @@
 #include <utility>
 
 #include <Vex/Core/Utility/NonNullPtr.h>
+
+#include <Vex/RHI/RHI.h>
+#include <Vex/RHI/RHIFwd.h>
+
 #include <Vex/RHI/Vulkan/VkCommandQueue.h>
 #include <Vex/RHI/Vulkan/VkFence.h>
 #include <Vex/RHI/Vulkan/VkGPUContext.h>
 #include <Vex/RHI/Vulkan/VkHeaders.h>
-
-#include <Vex/RHI/RHI.h>
-#include <Vex/RHI/RHIFwd.h>
 
 namespace vex
 {
