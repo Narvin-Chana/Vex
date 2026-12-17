@@ -32,6 +32,5 @@ foreach(target VexCore Vex)
     )
 endforeach()
 
-# Only Vex owns the magic_enum module: its own modules include the header, users of Vex import it.
-target_compile_definitions(VexCore PUBLIC VEX_MODULES=0)
+# Only Vex owns the magic_enum module: users of Vex import it, while its modules include the header, see VexModule.cmake.
 target_compile_definitions(Vex PUBLIC VEX_MODULES=$<BOOL:${VEX_INTERNAL_USE_MODULES}>)

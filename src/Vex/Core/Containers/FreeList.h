@@ -53,8 +53,7 @@ struct FreeListAllocator
 
     void Deallocate(IndexT index)
     {
-        freeIndices.push_back(index);
-        std::sort(freeIndices.begin(), freeIndices.end(), std::greater{});
+        freeIndices.insert(std::lower_bound(freeIndices.begin(), freeIndices.end(), index, std::greater{}), index);
     }
 
     void Resize(IndexT newSize)
