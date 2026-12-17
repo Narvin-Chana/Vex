@@ -18,7 +18,7 @@
 #include <Vex/RHI/AccelerationStructure.h>
 #include <Vex/RHI/DrawHelpers.h>
 #include <Vex/RHI/GraphicsPipeline.h>
-#include <Vex/RHI/PhysicalDevice.h>
+#include <Vex/RHI/RHIPhysicalDevice.h>
 #include <Vex/RHI/RHIAccelerationStructure.h>
 #include <Vex/RHI/RHIBarrier.h>
 #include <Vex/RHI/RHIBindings.h>
@@ -311,7 +311,7 @@ void CommandContext::TraceRays(const RayTracingShaderCollection& rayTracingShade
                                Span<const ResourceBinding> trackedResources,
                                const TraceRaysDesc& rayTracingArgs)
 {
-    VEX_CHECK(GPhysicalDevice->IsFeatureSupported(Feature::RayTracing),
+    VEX_CHECK(graphics->rhi->GetPhysicalDevice().IsFeatureSupported(Feature::RayTracing),
               "Your GPU does not support ray tracing, unable to dispatch rays!");
 
     InferResourceBarriers(BarrierSync::RayTracing, trackedResources);
@@ -365,7 +365,7 @@ void CommandContext::GenerateMips(const TextureBinding& textureBinding)
     u16 lastDestMip = sourceMip + textureBinding.subresource.GetMipCount(texture.desc) - 1;
 
     const bool apiFormatSupportsLinearFiltering =
-        GPhysicalDevice->FormatSupportsLinearFiltering(texture.desc.format, textureBinding.isSRGB);
+        graphics->rhi->GetPhysicalDevice().FormatSupportsLinearFiltering(texture.desc.format, textureBinding.isSRGB);
     const bool textureFormatSupportsMipGeneration = FormatUtil::SupportsMipGeneration(texture.desc.format);
     VEX_CHECK(textureFormatSupportsMipGeneration && apiFormatSupportsLinearFiltering,
               "The texture's format must be a valid format for mip generation. Only uncompressed floating point / "
@@ -376,7 +376,7 @@ void CommandContext::GenerateMips(const TextureBinding& textureBinding)
 
     // Built-in mip generation is leveraged if supported (and if we're using a graphics command queue).
     // If we want to perform SRGB mip generation, we must do it manually.
-    if (GPhysicalDevice->HasCapability(Capability::MipGeneration) && cmdList->GetQueue() == QueueType::Graphics &&
+    if (graphics->rhi->GetPhysicalDevice().HasCapability(Capability::MipGeneration) && cmdList->GetQueue() == QueueType::Graphics &&
         !textureBinding.isSRGB)
     {
         EnqueueTextureBarrier(texture,
@@ -831,7 +831,7 @@ TextureReadbackContext CommandContext::EnqueueDataReadback(const Texture& srcTex
 
 void CommandContext::BuildBLAS(const AccelerationStructure& accelerationStructure, const BLASBuildDesc& desc)
 {
-    VEX_CHECK(GPhysicalDevice->IsFeatureSupported(Feature::RayTracing),
+    VEX_CHECK(graphics->rhi->GetPhysicalDevice().IsFeatureSupported(Feature::RayTracing),
               "Your GPU does not support ray tracing, unable to build BLAS!");
     VEX_CHECK(accelerationStructure.handle.IsValid(), "Provided acceleration structure must be valid!");
     VEX_CHECK(accelerationStructure.desc.type == ASType::BottomLevel,
@@ -995,7 +995,7 @@ void CommandContext::BuildBLAS(const AccelerationStructure& accelerationStructur
 
 void CommandContext::BuildTLAS(const AccelerationStructure& accelerationStructure, const TLASBuildDesc& desc)
 {
-    VEX_CHECK(GPhysicalDevice->IsFeatureSupported(Feature::RayTracing),
+    VEX_CHECK(graphics->rhi->GetPhysicalDevice().IsFeatureSupported(Feature::RayTracing),
               "Your GPU does not support ray tracing, unable to build TLAS!");
     VEX_CHECK(accelerationStructure.handle.IsValid(), "Provided acceleration structure must be valid!");
     VEX_CHECK(accelerationStructure.desc.type == ASType::TopLevel,
@@ -1487,7 +1487,8 @@ void CommandContext::SetResourceLayout(CommandListBindPoint bindPoint)
 
 void CommandContext::SetConstants(CommandListBindPoint bindPoint, const ConstantBinding& constants) const
 {
-    const Span<const byte> data = constants.GetDataChecked();
+    const Span<const byte> data =
+        constants.GetDataChecked(graphics->rhi->GetPhysicalDevice().GetMaxLocalConstantsByteSize());
     if (data.size_bytes() % sizeof(u32) == 0)
     {
         cmdList->SetConstants(bindPoint, data);

@@ -4,7 +4,6 @@
 
 #include <Vex/Core/Utility/ByteUtils.h>
 
-#include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/RHI/RayTracing.h>
 
 #include <Vex/Vulkan/VkAccelerationStructure.h>
@@ -14,6 +13,7 @@
 #include <Vex/Vulkan/VkErrorHandler.h>
 #include <Vex/Vulkan/VkFormats.h>
 #include <Vex/Vulkan/VkGraphicsPipeline.h>
+#include <Vex/Vulkan/VkPhysicalDevice.h>
 #include <Vex/Vulkan/VkResourceLayout.h>
 
 namespace vex::vk
@@ -346,7 +346,7 @@ VkRayTracingPipelineState::ShaderTableBuffers VkRayTracingPipelineState::Compile
             .pCode = reinterpret_cast<const u32*>(&shaderCode[0]),
         };
 
-        return VEX_VK_CHECK <<= ctx->device.createShaderModuleUnique(shaderModuleCreateInfo);
+        return VEX_VK_CHECK <<= ctx->device->createShaderModuleUnique(shaderModuleCreateInfo);
     };
 
     std::vector<::vk::UniqueShaderModule> modules;
@@ -433,10 +433,10 @@ VkRayTracingPipelineState::ShaderTableBuffers VkRayTracingPipelineState::Compile
         .maxPipelineRayRecursionDepth = key.maxRecursionDepth,
         .layout = resourceLayout.GetPipelineLayout(),
     };
-    rtPipeline = VEX_VK_CHECK <<= ctx->device.createRayTracingPipelineKHRUnique({}, psoCache, rtPSOCI);
+    rtPipeline = VEX_VK_CHECK <<= ctx->device->createRayTracingPipelineKHRUnique({}, psoCache, rtPSOCI);
 
     auto asProperties =
-        GPhysicalDevice->physicalDevice
+        ctx->physicalDevice->physicalDevice
             .getProperties2<::vk::PhysicalDeviceProperties2, ::vk::PhysicalDeviceRayTracingPipelinePropertiesKHR>()
             .get<::vk::PhysicalDeviceRayTracingPipelinePropertiesKHR>();
 
@@ -446,11 +446,11 @@ VkRayTracingPipelineState::ShaderTableBuffers VkRayTracingPipelineState::Compile
     u32 totalHandlesByteSize = handleSize * groups.size();
     groupHandles.resize(totalHandlesByteSize);
     // Buffer containing all handles for groups in pipeline
-    VEX_VK_CHECK << ctx->device.getRayTracingShaderGroupHandlesKHR(*rtPipeline,
-                                                                   0,
-                                                                   groups.size(),
-                                                                   totalHandlesByteSize,
-                                                                   groupHandles.data());
+    VEX_VK_CHECK << ctx->device->getRayTracingShaderGroupHandlesKHR(*rtPipeline,
+                                                                    0,
+                                                                    groups.size(),
+                                                                    totalHandlesByteSize,
+                                                                    groupHandles.data());
 
     // 0: raygen, 1: raymiss, 2: group (closest hit, any hit and intersect), 3: callable
     std::array<std::vector<void*>, 4> handlesPerShaderType;
@@ -515,7 +515,7 @@ VkRayTracingPipelineState::ShaderTableBuffers VkRayTracingPipelineState::Compile
 
     rootSignatureVersion = resourceLayout.version;
 
-    SetDebugName(ctx->device, *rtPipeline, name.c_str());
+    SetDebugName(*ctx->device, *rtPipeline, name.c_str());
 
     return oldBuffers;
 }

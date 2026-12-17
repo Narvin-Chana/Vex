@@ -7,6 +7,8 @@
 #include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHIImpl/RHIFence.h>
 
+#include <Vex/DX12/DX12GPUContext.h>
+
 namespace vex
 {
 struct PlatformWindowHandle;
@@ -25,10 +27,8 @@ public:
     DX12RHI(const PlatformWindowHandle& windowHandle, bool enableGPUDebugLayer, bool enableGPUBasedValidation);
     ~DX12RHI();
 
-    ComPtr<DX12Device>& GetNativeDevice();
+    ComPtr<DX12Device>& GetNativeDevice() const;
     ComPtr<ID3D12CommandQueue>& GetNativeQueue(QueueType queueType);
-
-    bool enableGPUDebugLayer = false;
 
     struct LiveObjectsReporter
     {
@@ -36,7 +36,9 @@ public:
     };
     std::optional<LiveObjectsReporter> liveObjectsReporter;
 
-    ComPtr<DX12Device> device;
+    bool enableGPUDebugLayer = false;
+
+    std::unique_ptr<DX12GPUContext> ctx;
 
     std::array<ComPtr<ID3D12CommandQueue>, QueueTypes::Count> queues;
     std::optional<std::array<DX12Fence, QueueTypes::Count>> fences;

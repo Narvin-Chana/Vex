@@ -1,6 +1,7 @@
-﻿#include "VkShaderTable.h"
+#include "VkShaderTable.h"
 
 #include <Vex/Vulkan/VkGPUContext.h>
+#include <Vex/Vulkan/VkPhysicalDevice.h>
 
 namespace vex::vk
 {
@@ -11,7 +12,7 @@ VkShaderTable::VkShaderTable(NonNullPtr<VkGPUContext> ctx,
                              Span<void*> shaderHandles)
 {
     auto asProperties =
-        ctx->physDevice
+        ctx->physicalDevice->physicalDevice
             .getProperties2<::vk::PhysicalDeviceProperties2, ::vk::PhysicalDeviceRayTracingPipelinePropertiesKHR>()
             .get<::vk::PhysicalDeviceRayTracingPipelinePropertiesKHR>();
 

@@ -2,13 +2,12 @@
 
 #include <VexMacros.h>
 
-#include <Vex/RHI/PhysicalDevice.h>
-
 #include <Vex/Vulkan/VkBuffer.h>
 #include <Vex/Vulkan/VkDeferredRelease.h>
 #include <Vex/Vulkan/VkDescriptorPool.h>
 #include <Vex/Vulkan/VkErrorHandler.h>
 #include <Vex/Vulkan/VkGPUContext.h>
+#include <Vex/Vulkan/VkPhysicalDevice.h>
 #include <Vex/Vulkan/VkSampler.h>
 
 namespace vex::vk
@@ -70,7 +69,7 @@ void VkResourceLayout::Compile()
 {
     ::vk::PushConstantRange range{ .stageFlags = GetPushConstantStageFlags(),
                                    .offset = 0,
-                                   .size = GPhysicalDevice->GetMaxLocalConstantsByteSize() };
+                                   .size = ctx->physicalDevice->GetMaxLocalConstantsByteSize() };
 
     std::array layouts = { *descriptorPool->GetBindlessSet().descriptorLayout, *samplerSet->descriptorLayout };
     ::vk::PipelineLayoutCreateInfo createInfo{ .setLayoutCount = static_cast<u32>(layouts.size()),
@@ -78,7 +77,7 @@ void VkResourceLayout::Compile()
                                                .pushConstantRangeCount = 1,
                                                .pPushConstantRanges = &range };
 
-    ::vk::UniquePipelineLayout vkPipelineLayout = VEX_VK_CHECK <<= ctx->device.createPipelineLayoutUnique(createInfo);
+    ::vk::UniquePipelineLayout vkPipelineLayout = VEX_VK_CHECK <<= ctx->device->createPipelineLayoutUnique(createInfo);
 
     std::vector<::vk::WriteDescriptorSet> writeSets;
     // Needed because writeSets stores a pointer to descriptorImageInfos
@@ -91,7 +90,7 @@ void VkResourceLayout::Compile()
     {
         const StaticTextureSampler& sampler = staticSamplers[i];
         ::vk::SamplerCreateInfo samplerCI = GraphicsPipeline::GetVkSamplerCreateInfoFromStaticTextureSampler(sampler);
-        ::vk::UniqueSampler vkSampler = VEX_VK_CHECK <<= ctx->device.createSamplerUnique(samplerCI);
+        ::vk::UniqueSampler vkSampler = VEX_VK_CHECK <<= ctx->device->createSamplerUnique(samplerCI);
 
         descriptorImageInfos.emplace_back(*vkSampler);
 

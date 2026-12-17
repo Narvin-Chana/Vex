@@ -65,7 +65,7 @@ struct ConstantBinding
         return !data.empty();
     }
 
-    Span<const byte> GetDataChecked() const;
+    Span<const byte> GetDataChecked(u32 maxLocalConstantsByteSize) const;
 
     Span<const byte> data;
 };

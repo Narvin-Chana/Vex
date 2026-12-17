@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Vex/Core/Utility/NonNullPtr.h>
+
 #include <Vex/RHI/RHIDescriptorPool.h>
 
 #include <Vex/DX12/DX12DescriptorHeap.h>
@@ -7,11 +9,12 @@
 
 namespace vex::dx12
 {
+struct DX12GPUContext;
 
 class DX12DescriptorPool final : public RHIDescriptorPoolBase
 {
 public:
-    DX12DescriptorPool(ComPtr<DX12Device>& device);
+    explicit DX12DescriptorPool(NonNullPtr<DX12GPUContext> ctx);
 
     virtual BindlessHandle CreateBindlessSampler(const BindlessTextureSampler& textureSampler) override;
     virtual void FreeBindlessSampler(BindlessHandle handle) override;
@@ -36,15 +39,15 @@ private:
     CD3DX12_CPU_DESCRIPTOR_HANDLE GetNullResourceDescriptor();
     CD3DX12_CPU_DESCRIPTOR_HANDLE GetNullSamplerDescriptor();
 
-    ComPtr<DX12Device> device;
+    NonNullPtr<DX12GPUContext> ctx;
 
-    DX12DescriptorHeap<DX12HeapType::CBV_SRV_UAV, HeapFlags::SHADER_VISIBLE> gpuHeap;
-    DX12DescriptorHeap<DX12HeapType::SAMPLER, HeapFlags::SHADER_VISIBLE> samplerHeap;
+    DX12DescriptorHeap<DX12HeapType::CBV_SRV_UAV, DX12HeapFlags::SHADER_VISIBLE> gpuHeap;
+    DX12DescriptorHeap<DX12HeapType::SAMPLER, DX12HeapFlags::SHADER_VISIBLE> samplerHeap;
 
     // Used to store a single null descriptor, useful for avoiding invalid texture usage (and avoiding gpu hangs) if a
     // shader ever tries to access an invalid resource.
-    DX12DescriptorHeap<DX12HeapType::CBV_SRV_UAV, HeapFlags::NONE> nullHeap;
-    DX12DescriptorHeap<DX12HeapType::SAMPLER, HeapFlags::NONE> samplerNullHeap;
+    DX12DescriptorHeap<DX12HeapType::CBV_SRV_UAV, DX12HeapFlags::NONE> nullHeap;
+    DX12DescriptorHeap<DX12HeapType::SAMPLER, DX12HeapFlags::NONE> samplerNullHeap;
 
     friend class DX12CommandList;
 };

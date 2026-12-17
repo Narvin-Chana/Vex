@@ -5,7 +5,7 @@
 #include <Vex/Core/Logger.h>
 #include <VexMacros.h>
 
-#include <Vex/RHI/PhysicalDevice.h>
+#include <Vex/RHI/RHIPhysicalDevice.h>
 #include <Vex/RHI/RayTracing.h>
 #include <Vex/RHI/ShaderView.h>
 
@@ -147,7 +147,8 @@ std::string PSOUtil::GetRayTracingPSOName(const RayTracingShaderCollection& shad
 
 GraphicsPSOKey::GraphicsPSOKey(const DrawDesc& drawDesc,
                                const RenderTargetState& renderTargetState,
-                               std::optional<IndexFormat> indexFormat)
+                               std::optional<IndexFormat> indexFormat,
+                               const RHIPhysicalDevice& physicalDevice)
     : vertexShader(drawDesc.vertexShader.hash)
     , pixelShader(drawDesc.pixelShader ? drawDesc.pixelShader->hash : SHA1HashDigest{})
     , inputAssembly(drawDesc.inputAssembly)
@@ -171,13 +172,15 @@ GraphicsPSOKey::GraphicsPSOKey(const DrawDesc& drawDesc,
     VEX_CHECK(!inputAssembly.primitiveRestartEnabled || inputAssembly.topology == InputTopology::TriangleStrip ||
                   inputAssembly.topology == InputTopology::LineStrip,
               "Primitive restart is only supported with strip topologies.");
-    VEX_CHECK(!depthStencilState.depthBoundsTestEnabled || GPhysicalDevice->IsFeatureSupported(Feature::DepthBounds),
+    VEX_CHECK(!depthStencilState.depthBoundsTestEnabled || physicalDevice.IsFeatureSupported(Feature::DepthBounds),
               "Your GPU does not support depth bounds testing.");
-    VEX_CHECK(!colorBlendState.logicOpEnabled || GPhysicalDevice->IsFeatureSupported(Feature::LogicOp),
+    VEX_CHECK(!colorBlendState.logicOpEnabled || physicalDevice.IsFeatureSupported(Feature::LogicOp),
               "Your GPU does not support logic operations.");
 }
 
-GraphicsPSOKey::GraphicsPSOKey(const DispatchMeshDesc& drawDesc, const RenderTargetState& renderTargetState)
+GraphicsPSOKey::GraphicsPSOKey(const DispatchMeshDesc& drawDesc,
+                               const RenderTargetState& renderTargetState,
+                               const RHIPhysicalDevice& physicalDevice)
     : meshShader(drawDesc.meshShader.hash)
     , amplificationShader(drawDesc.amplificationShader ? drawDesc.amplificationShader->hash : SHA1HashDigest{})
     , pixelShader(drawDesc.pixelShader ? drawDesc.pixelShader->hash : SHA1HashDigest{})
@@ -202,9 +205,9 @@ GraphicsPSOKey::GraphicsPSOKey(const DispatchMeshDesc& drawDesc, const RenderTar
     VEX_CHECK(!drawDesc.pixelShader || drawDesc.pixelShader->type == ShaderType::PixelShader,
               "Invalid ShaderType for pixel shader: {}",
               drawDesc.pixelShader->type);
-    VEX_CHECK(!depthStencilState.depthBoundsTestEnabled || GPhysicalDevice->IsFeatureSupported(Feature::DepthBounds),
+    VEX_CHECK(!depthStencilState.depthBoundsTestEnabled || physicalDevice.IsFeatureSupported(Feature::DepthBounds),
               "Your GPU does not support depth bounds testing.");
-    VEX_CHECK(!colorBlendState.logicOpEnabled || GPhysicalDevice->IsFeatureSupported(Feature::LogicOp),
+    VEX_CHECK(!colorBlendState.logicOpEnabled || physicalDevice.IsFeatureSupported(Feature::LogicOp),
               "Your GPU does not support logic operations.");
 }
 

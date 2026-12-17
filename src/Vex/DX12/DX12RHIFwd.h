@@ -17,7 +17,6 @@ class DX12ResourceLayout;
 class DX12Fence;
 class DX12ScopedGPUEvent;
 class DX12TimestampQueryPool;
-class DX12PhysicalDevice;
 class DX12DeferredRelease;
 
 } // namespace vex::dx12
@@ -40,7 +39,6 @@ using RHIResourceLayout = dx12::DX12ResourceLayout;
 using RHIFence = dx12::DX12Fence;
 using RHITimestampQueryPool = dx12::DX12TimestampQueryPool;
 using RHIScopedGPUEvent = dx12::DX12ScopedGPUEvent;
-using RHIPhysicalDevice = dx12::DX12PhysicalDevice;
 using RHIDeferredRelease = dx12::DX12DeferredRelease;
 
 } // namespace vex

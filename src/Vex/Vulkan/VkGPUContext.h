@@ -1,4 +1,10 @@
-﻿#pragma once
+#pragma once
+
+#include <atomic>
+#include <vector>
+
+#include <Vex/Core/Types.h>
+#include <Vex/Core/Utility/NonNullPtr.h>
 
 #include <Vex/Vulkan/VkHeaders.h>
 
@@ -6,17 +12,19 @@ namespace vex::vk
 {
 
 struct VkCommandQueue;
-struct VkFence;
+class VkPhysicalDevice;
 
 struct VkGPUContext
 {
-    ::vk::Device device;
-    ::vk::PhysicalDevice physDevice;
+    ::vk::UniqueDevice device;
+    NonNullPtr<VkPhysicalDevice> physicalDevice;
     ::vk::SurfaceKHR surface;
 
-    VkCommandQueue& graphicsPresentQueue;
+    NonNullPtr<VkCommandQueue> graphicsPresentQueue;
 
     std::vector<u32> queueFamilyIndices;
+
+    std::atomic<bool> emitGPUScopedEvents = !VEX_SHIPPING;
 };
 
 } // namespace vex::vk

@@ -8,7 +8,7 @@
 namespace vex::dx12
 {
 
-DX12ShaderTable::DX12ShaderTable(ComPtr<DX12Device>& device,
+DX12ShaderTable::DX12ShaderTable(NonNullPtr<DX12GPUContext> ctx,
                                  std::string_view name,
                                  RHIAllocator& allocator,
                                  Span<void*> shaderIdentifiers)
@@ -34,7 +34,7 @@ DX12ShaderTable::DX12ShaderTable(ComPtr<DX12Device>& device,
     BufferDesc desc = BufferDesc::CreateStagingBufferDesc(std::string(name),
                                                           recordStride * shaderIdentifiers.size(),
                                                           BufferUsage::ShaderRead | BufferUsage::ShaderTable);
-    buffer = std::make_unique<DX12Buffer>(device, allocator, std::move(desc));
+    buffer = std::make_unique<DX12Buffer>(ctx, allocator, std::move(desc));
 
     Span<byte> mappedData = buffer->GetMappedData();
 

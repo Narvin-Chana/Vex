@@ -27,83 +27,6 @@ DX12PhysicalDevice::DX12PhysicalDevice(ComPtr<IDXGIAdapter4> adapter, const ComP
     chk << featureSupport.Init(device.Get());
 }
 
-bool DX12PhysicalDevice::IsFeatureSupported(Feature feature) const
-{
-    switch (feature)
-    {
-    case Feature::MeshShader:
-        // Check mesh shader support through options7
-        return featureSupport.MeshShaderTier() >= GMinimumMeshShaderTier;
-    case Feature::RayTracing:
-    {
-        bool rayTracingSupported = featureSupport.RaytracingTier() >= GMinimumRayTracingTier;
-        // For correctness, RT also requires SM_6_3+, although Vex itself requires 6_6.
-        rayTracingSupported &= featureSupport.HighestShaderModel() >= D3D_SHADER_MODEL_6_3;
-        return rayTracingSupported;
-    }
-    case Feature::DepthBounds:
-        return featureSupport.DepthBoundsTestSupported();
-    case Feature::LogicOp:
-        return featureSupport.OutputMergerLogicOp();
-    default:
-        VEX_LOG(Fatal, "Unable to determine feature support for {}", feature);
-        return false;
-    }
-}
-
-bool DX12PhysicalDevice::HasCapability(Capability capability) const
-{
-    switch (capability)
-    {
-    case Capability::MipGeneration:
-        // DX12 has no built-in way to generate mip-maps.
-        return false;
-    case Capability::PresentResetsBackBufferToUndefined:
-        // DXGI and Enhanced Barriers guarantee that calling Present does not affect the backBuffer's state.
-        return false;
-    default:
-        VEX_LOG(Fatal, "Unable to determine capbility support for {}", capability);
-        return false;
-    }
-}
-
-FeatureLevel DX12PhysicalDevice::GetFeatureLevel() const
-{
-    return ConvertDX12FeatureLevelToFeatureLevel(featureSupport.MaxSupportedFeatureLevel());
-}
-
-ResourceBindingTier DX12PhysicalDevice::GetResourceBindingTier() const
-{
-    return ConvertDX12ResourceBindingTierToResourceBindingTier(featureSupport.ResourceBindingTier());
-}
-
-ShaderModel DX12PhysicalDevice::GetShaderModel() const
-{
-    return ConvertDX12ShaderModelToShaderModel(featureSupport.HighestShaderModel());
-}
-
-u32 DX12PhysicalDevice::GetMaxLocalConstantsByteSize() const
-{
-    // 64 DWORDS is the hard-coded DX12 limit for root signatures.
-    return 64 * sizeof(DWORD);
-}
-
-bool DX12PhysicalDevice::FormatSupportsLinearFiltering(TextureFormat format, bool isSRGB) const
-{
-    D3D12_FEATURE_DATA_FORMAT_SUPPORT formatSupport{ .Format = TextureFormatToDXGI(format, isSRGB) };
-    chk << device->CheckFeatureSupport(D3D12_FEATURE_FORMAT_SUPPORT, &formatSupport, sizeof(formatSupport));
-
-    const bool supportsLinearFiltering = (formatSupport.Support1 & D3D12_FORMAT_SUPPORT1_SHADER_SAMPLE) != 0;
-    return supportsLinearFiltering;
-}
-
-GPUDeviceType DX12PhysicalDevice::GetDeviceType() const
-{
-    D3D12_FEATURE_DATA_ARCHITECTURE arch{};
-    chk << device->CheckFeatureSupport(D3D12_FEATURE_ARCHITECTURE, &arch, sizeof(arch));
-    return arch.UMA ? GPUDeviceType::Integrated : GPUDeviceType::Discrete;
-}
-
 bool DX12PhysicalDevice::SupportsTightAlignment() const
 {
     return featureSupport.TightAlignmentSupportTier() > D3D12_TIGHT_ALIGNMENT_TIER_NOT_SUPPORTED;
@@ -117,29 +40,6 @@ bool DX12PhysicalDevice::SupportsIndependentFrontAndBackStencilRef() const
 bool DX12PhysicalDevice::SupportsAlphaBlendFactor() const
 {
     return featureSupport.AlphaBlendFactorSupported();
-}
-
-bool DX12PhysicalDevice::SupportsMinimalRequirements() const
-{
-    // Vex requires a minimum feature level of 12_1.
-    if (featureSupport.MaxSupportedFeatureLevel() < GMinimumFeatureLevel)
-    {
-        return false;
-    }
-
-    // Vex requires DX12's EnhancedBarriers for GPU resource synchronization.
-    if (!featureSupport.EnhancedBarriersSupported())
-    {
-        return false;
-    }
-
-    // Vex requires SM6_6 for bindless (currently a hard requirement due to Vex not supporting "bindful" code).
-    if (featureSupport.HighestShaderModel() < GMinimumShaderModel)
-    {
-        return false;
-    }
-
-    return true;
 }
 
 FeatureLevel DX12PhysicalDevice::ConvertDX12FeatureLevelToFeatureLevel(D3D_FEATURE_LEVEL featureLevel)
@@ -221,3 +121,115 @@ ShaderModel DX12PhysicalDevice::ConvertDX12ShaderModelToShaderModel(D3D_SHADER_M
 }
 
 } // namespace vex::dx12
+
+namespace vex
+{
+
+bool RHIPhysicalDevice::IsFeatureSupported(Feature feature) const
+{
+    const auto& self = Impl();
+    switch (feature)
+    {
+    case Feature::MeshShader:
+        // Check mesh shader support through options7
+        return self.featureSupport.MeshShaderTier() >= dx12::GMinimumMeshShaderTier;
+    case Feature::RayTracing:
+    {
+        bool rayTracingSupported = self.featureSupport.RaytracingTier() >= dx12::GMinimumRayTracingTier;
+        // For correctness, RT also requires SM_6_3+, although Vex itself requires 6_6.
+        rayTracingSupported &= self.featureSupport.HighestShaderModel() >= D3D_SHADER_MODEL_6_3;
+        return rayTracingSupported;
+    }
+    case Feature::DepthBounds:
+        return self.featureSupport.DepthBoundsTestSupported();
+    case Feature::LogicOp:
+        return self.featureSupport.OutputMergerLogicOp();
+    default:
+        VEX_LOG(Fatal, "Unable to determine feature support for {}", feature);
+        return false;
+    }
+}
+
+bool RHIPhysicalDevice::HasCapability(Capability capability) const
+{
+    switch (capability)
+    {
+    case Capability::MipGeneration:
+        // DX12 has no built-in way to generate mip-maps.
+        return false;
+    case Capability::PresentResetsBackBufferToUndefined:
+        // DXGI and Enhanced Barriers guarantee that calling Present does not affect the backBuffer's state.
+        return false;
+    default:
+        VEX_LOG(Fatal, "Unable to determine capbility support for {}", capability);
+        return false;
+    }
+}
+
+FeatureLevel RHIPhysicalDevice::GetFeatureLevel() const
+{
+    const auto& self = Impl();
+    return dx12::DX12PhysicalDevice::ConvertDX12FeatureLevelToFeatureLevel(self.featureSupport.MaxSupportedFeatureLevel());
+}
+
+ResourceBindingTier RHIPhysicalDevice::GetResourceBindingTier() const
+{
+    const auto& self = Impl();
+    return dx12::DX12PhysicalDevice::ConvertDX12ResourceBindingTierToResourceBindingTier(self.featureSupport.ResourceBindingTier());
+}
+
+ShaderModel RHIPhysicalDevice::GetShaderModel() const
+{
+    const auto& self = Impl();
+    return dx12::DX12PhysicalDevice::ConvertDX12ShaderModelToShaderModel(self.featureSupport.HighestShaderModel());
+}
+
+u32 RHIPhysicalDevice::GetMaxLocalConstantsByteSize() const
+{
+    // 64 DWORDS is the hard-coded DX12 limit for root signatures.
+    return 64 * sizeof(DWORD);
+}
+
+bool RHIPhysicalDevice::FormatSupportsLinearFiltering(TextureFormat format, bool isSRGB) const
+{
+    const auto& self = Impl();
+    D3D12_FEATURE_DATA_FORMAT_SUPPORT formatSupport{ .Format = dx12::TextureFormatToDXGI(format, isSRGB) };
+    chk << self.device->CheckFeatureSupport(D3D12_FEATURE_FORMAT_SUPPORT, &formatSupport, sizeof(formatSupport));
+
+    const bool supportsLinearFiltering = (formatSupport.Support1 & D3D12_FORMAT_SUPPORT1_SHADER_SAMPLE) != 0;
+    return supportsLinearFiltering;
+}
+
+GPUDeviceType RHIPhysicalDevice::GetDeviceType() const
+{
+    const auto& self = Impl();
+    D3D12_FEATURE_DATA_ARCHITECTURE arch{};
+    chk << self.device->CheckFeatureSupport(D3D12_FEATURE_ARCHITECTURE, &arch, sizeof(arch));
+    return arch.UMA ? GPUDeviceType::Integrated : GPUDeviceType::Discrete;
+}
+
+bool RHIPhysicalDevice::SupportsMinimalRequirements() const
+{
+    const auto& self = Impl();
+    // Vex requires a minimum feature level of 12_1.
+    if (self.featureSupport.MaxSupportedFeatureLevel() < dx12::GMinimumFeatureLevel)
+    {
+        return false;
+    }
+
+    // Vex requires DX12's EnhancedBarriers for GPU resource synchronization.
+    if (!self.featureSupport.EnhancedBarriersSupported())
+    {
+        return false;
+    }
+
+    // Vex requires SM6_6 for bindless (currently a hard requirement due to Vex not supporting "bindful" code).
+    if (self.featureSupport.HighestShaderModel() < dx12::GMinimumShaderModel)
+    {
+        return false;
+    }
+
+    return true;
+}
+
+} // namespace vex

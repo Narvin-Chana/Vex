@@ -1,16 +1,19 @@
 #pragma once
 
+#include <Vex/Core/Utility/NonNullPtr.h>
+
 #include <Vex/RHI/RHIResourceLayout.h>
 
 #include <Vex/DX12/DX12Headers.h>
 
 namespace vex::dx12
 {
+struct DX12GPUContext;
 
 class DX12ResourceLayout final : public RHIResourceLayoutBase
 {
 public:
-    explicit DX12ResourceLayout(ComPtr<DX12Device>& device);
+    explicit DX12ResourceLayout(NonNullPtr<DX12GPUContext> ctx);
     ~DX12ResourceLayout();
 
     DX12ResourceLayout(DX12ResourceLayout&&) = default;
@@ -18,11 +21,11 @@ public:
 
     const ComPtr<ID3D12RootSignature>& GetRootSignature() const;
 
-private:
+protected:
     virtual void Cleanup(std::vector<RHIDeferredRelease>& deferredReleases) override;
     virtual void Compile() override;
 
-    ComPtr<DX12Device> device;
+    NonNullPtr<DX12GPUContext> ctx;
     ComPtr<ID3D12RootSignature> rootSignature;
 };
 

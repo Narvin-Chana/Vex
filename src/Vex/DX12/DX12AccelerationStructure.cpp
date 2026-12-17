@@ -3,13 +3,14 @@
 #include <Vex/Core/Utility/ByteUtils.h>
 
 #include <Vex/DX12/DX12Buffer.h>
+#include <Vex/DX12/DX12GPUContext.h>
 
 namespace vex::dx12
 {
 
-DX12AccelerationStructure::DX12AccelerationStructure(ComPtr<DX12Device>& device, const AccelerationStructureDesc& desc)
+DX12AccelerationStructure::DX12AccelerationStructure(NonNullPtr<DX12GPUContext> ctx, const AccelerationStructureDesc& desc)
     : RHIAccelerationStructure(desc)
-    , device(device)
+    , ctx(ctx)
 {
 }
 
@@ -127,11 +128,11 @@ namespace vex
 {
 
 const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupBLASBuild(RHIAllocator& allocator,
-                                                                                  const RHIBLASBuildDesc& desc)
+                                                                                  const RHIBLASBuildDesc& tlasBuildDesc)
 {
     auto& self = Impl();
     VEX_ASSERT(!accelerationStructure, "Cannot call setup when the acceleration structure is already setup!");
-    self.InitRayTracingGeometryDesc(desc);
+    self.InitRayTracingGeometryDesc(tlasBuildDesc);
 
     D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS buildInputs{
         .Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL,
@@ -142,7 +143,7 @@ const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupBLASBuil
         // TODO(https://trello.com/c/YPn5ypzR): handle opacity micromaps
     };
     D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO dx12PrebuildInfo{};
-    self.device->GetRaytracingAccelerationStructurePrebuildInfo(&buildInputs, &dx12PrebuildInfo);
+    self.ctx->device->GetRaytracingAccelerationStructurePrebuildInfo(&buildInputs, &dx12PrebuildInfo);
 
     prebuildInfo = {
         .asByteSize = dx12PrebuildInfo.ResultDataMaxSizeInBytes,
@@ -157,13 +158,13 @@ const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupBLASBuil
         .usage = BufferUsage::AccelerationStructure,
         .memoryLocality = ResourceMemoryLocality::GPUOnly,
     };
-    accelerationStructure = std::make_unique<dx12::DX12Buffer>(self.device, allocator, asDesc);
+    accelerationStructure = std::make_unique<dx12::DX12Buffer>(self.ctx, allocator, asDesc);
 
     return prebuildInfo;
 }
 
 const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupTLASBuild(RHIAllocator& allocator,
-                                                                                  const RHITLASBuildDesc& desc)
+                                                                                  const RHITLASBuildDesc& tlasBuildDesc)
 {
     auto& self = Impl();
     VEX_ASSERT(!accelerationStructure, "Cannot call setup when the acceleration structure is already setup!");
@@ -171,11 +172,11 @@ const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupTLASBuil
     D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS buildInputs{
         .Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL,
         .Flags = dx12::ASBuildFlagsToDX12ASBuildFlags(GetDesc().buildFlags),
-        .NumDescs = static_cast<u32>(desc.instances.size()),
+        .NumDescs = static_cast<u32>(tlasBuildDesc.instances.size()),
         .DescsLayout = D3D12_ELEMENTS_LAYOUT_ARRAY,
     };
     D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO dx12PrebuildInfo{};
-    self.device->GetRaytracingAccelerationStructurePrebuildInfo(&buildInputs, &dx12PrebuildInfo);
+    self.ctx->device->GetRaytracingAccelerationStructurePrebuildInfo(&buildInputs, &dx12PrebuildInfo);
 
     prebuildInfo = {
         .asByteSize = dx12PrebuildInfo.ResultDataMaxSizeInBytes,
@@ -190,23 +191,23 @@ const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupTLASBuil
         .usage = BufferUsage::AccelerationStructure,
         .memoryLocality = ResourceMemoryLocality::GPUOnly,
     };
-    accelerationStructure = std::make_unique<dx12::DX12Buffer>(self.device, allocator, asDesc);
+    accelerationStructure = std::make_unique<dx12::DX12Buffer>(self.ctx, allocator, asDesc);
 
     return prebuildInfo;
 }
 
-std::vector<std::byte> RHIAccelerationStructure::GetInstanceBufferData(const RHITLASBuildDesc& desc)
+std::vector<std::byte> RHIAccelerationStructure::GetInstanceBufferData(const RHITLASBuildDesc& tlasBuildDesc)
 {
     std::vector<D3D12_RAYTRACING_INSTANCE_DESC> instanceDescs;
-    for (const RHITLASInstanceDesc& tlasDesc : desc.instances)
+    for (const RHITLASInstanceDesc& tlasInstanceDesc : tlasBuildDesc.instances)
     {
-        const TLASInstance& instance = tlasDesc.instance;
+        const TLASInstance& instance = tlasInstanceDesc.instance;
         D3D12_RAYTRACING_INSTANCE_DESC instanceDesc{
             .InstanceID = instance.instanceID,
             .InstanceMask = instance.instanceMask,
             .InstanceContributionToHitGroupIndex = instance.instanceContributionToHitGroupIndex,
             .Flags = dx12::ASInstanceFlagsToDX12InstanceFlags(instance.instanceFlags),
-            .AccelerationStructure = tlasDesc.blas->GetRHIBuffer().Impl().GetGPUVirtualAddress(),
+            .AccelerationStructure = tlasInstanceDesc.blas->GetRHIBuffer().Impl().GetGPUVirtualAddress(),
         };
         std::memcpy(instanceDesc.Transform, instance.transform.data(), instance.transform.size() * sizeof(float));
 

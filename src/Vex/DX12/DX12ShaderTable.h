@@ -11,10 +11,11 @@
 
 namespace vex::dx12
 {
+struct DX12GPUContext;
 
 struct DX12ShaderTable
 {
-    DX12ShaderTable(ComPtr<DX12Device>& device,
+    DX12ShaderTable(NonNullPtr<DX12GPUContext> ctx,
                     std::string_view name,
                     RHIAllocator& allocator,
                     Span<void*> shaderIdentifiers);

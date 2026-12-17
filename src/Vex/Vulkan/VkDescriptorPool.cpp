@@ -32,7 +32,7 @@ VkDescriptorPool::VkDescriptorPool(NonNullPtr<VkGPUContext> ctx)
         .pPoolSizes = poolSize.data(),
     };
 
-    descriptorPool = VEX_VK_CHECK <<= ctx->device.createDescriptorPoolUnique(descriptorPoolInfo);
+    descriptorPool = VEX_VK_CHECK <<= ctx->device->createDescriptorPoolUnique(descriptorPoolInfo);
 
     bindlessSet.emplace(ctx, *descriptorPool);
 }
@@ -45,7 +45,7 @@ BindlessHandle VkDescriptorPool::CreateBindlessSampler(const BindlessTextureSamp
     ::vk::SamplerCustomBorderColorCreateInfoEXT customBorder;
     const ::vk::SamplerCreateInfo samplerCI =
         GraphicsPipeline::GetVkSamplerCreateInfoFromBindlessTextureSampler(textureSampler, customBorder);
-    ::vk::UniqueSampler vkSampler = VEX_VK_CHECK <<= ctx->device.createSamplerUnique(samplerCI);
+    ::vk::UniqueSampler vkSampler = VEX_VK_CHECK <<= ctx->device->createSamplerUnique(samplerCI);
 
     const ::vk::DescriptorImageInfo imageInfo{ .sampler = *vkSampler };
     bindlessSet->UpdateDescriptor(handle, imageInfo, ::vk::DescriptorType::eSampler);

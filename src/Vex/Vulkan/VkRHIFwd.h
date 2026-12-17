@@ -18,7 +18,6 @@ class VkResourceLayout;
 class VkFence;
 class VkTimestampQueryPool;
 class VkScopedGPUEvent;
-class VkPhysicalDevice;
 class VkDeferredRelease;
 
 } // namespace vex::vk
@@ -45,7 +44,6 @@ using RHIResourceLayout = vk::VkResourceLayout;
 using RHIFence = vk::VkFence;
 using RHIScopedGPUEvent = vk::VkScopedGPUEvent;
 using RHITimestampQueryPool = vk::VkTimestampQueryPool;
-using RHIPhysicalDevice = vk::VkPhysicalDevice;
 using RHIDeferredRelease = vk::VkDeferredRelease;
 
 } // namespace vex

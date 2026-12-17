@@ -4,12 +4,10 @@
 #include <Vex/Core/Platform/PlatformWindow.h>
 #include <Vex/Core/Platform/Windows/HRChecker.h>
 
-#include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/RHI/RHIImpl/RHIAllocator.h>
 #include <Vex/RHI/RHIImpl/RHICommandPool.h>
 #include <Vex/RHI/RHIImpl/RHIDescriptorPool.h>
 #include <Vex/RHI/RHIImpl/RHIFence.h>
-#include <Vex/RHI/RHIImpl/RHIPhysicalDevice.h>
 #include <Vex/RHI/RHIImpl/RHIPipelineState.h>
 #include <Vex/RHI/RHIImpl/RHIResourceLayout.h>
 #include <Vex/RHI/RHIImpl/RHISwapChain.h>
@@ -19,6 +17,7 @@
 #include <Vex/DX12/DX12AccelerationStructure.h>
 #include <Vex/DX12/DX12Buffer.h>
 #include <Vex/DX12/DX12Debug.h>
+#include <Vex/DX12/DX12PhysicalDevice.h>
 #include <Vex/DX12/DX12Texture.h>
 #include <Vex/DX12/DXGIFactory.h>
 
@@ -51,10 +50,12 @@ static std::vector<std::unique_ptr<RHIPhysicalDevice>> EnumeratePhysicalDevices(
             // Make sure we can cast the device to our chosen dx12 device type.
             ComPtr<DX12Device> minVersionDevice;
             device.As(&minVersionDevice);
-
-            std::unique_ptr<DX12PhysicalDevice> physicalDevice =
-                std::make_unique<DX12PhysicalDevice>(adapter, minVersionDevice);
-            if (minVersionDevice && physicalDevice->SupportsMinimalRequirements())
+            if (!minVersionDevice)
+            {
+                continue;
+            }
+            if (auto physicalDevice = std::make_unique<DX12PhysicalDevice>(adapter, minVersionDevice);
+                physicalDevice->SupportsMinimalRequirements())
             {
                 physicalDevices.push_back(std::move(physicalDevice));
             }
@@ -66,11 +67,12 @@ static std::vector<std::unique_ptr<RHIPhysicalDevice>> EnumeratePhysicalDevices(
 
 } // namespace DX12RHI_Internal
 
-DX12RHI::DX12RHI(const PlatformWindowHandle& windowHandle, bool enableGPUDebugLayer, bool enableGPUBasedValidation)
+DX12RHI::DX12RHI([[maybe_unused]] const PlatformWindowHandle& windowHandle,
+                 bool enableGPUDebugLayer,
+                 bool enableGPUBasedValidation)
     : enableGPUDebugLayer(enableGPUDebugLayer)
 {
-    HMODULE d3d12Module = GetModuleHandleA("D3D12Core.dll");
-    if (d3d12Module)
+    if (HMODULE d3d12Module = GetModuleHandleA("D3D12Core.dll"))
     {
         char path[MAX_PATH];
         GetModuleFileNameA(d3d12Module, path, MAX_PATH);
@@ -90,12 +92,12 @@ DX12RHI::~DX12RHI()
     // Must be done before removing the message callback.
     liveObjectsReporter.reset();
 
-    CleanupDebugMessageCallback(device);
+    CleanupDebugMessageCallback(ctx->device);
 }
 
-ComPtr<DX12Device>& DX12RHI::GetNativeDevice()
+ComPtr<DX12Device>& DX12RHI::GetNativeDevice() const
 {
-    return device;
+    return ctx->device;
 }
 
 ComPtr<ID3D12CommandQueue>& DX12RHI::GetNativeQueue(QueueType queueType)
@@ -128,15 +130,18 @@ std::vector<std::unique_ptr<RHIPhysicalDevice>> RHI::EnumeratePhysicalDevices()
     return dx12::DX12RHI_Internal::EnumeratePhysicalDevices();
 }
 
-void RHI::InitDevice()
+void RHI::InitDevice(std::unique_ptr<RHIPhysicalDevice> selectedDevice)
 {
-    auto& self = Impl();
-    auto& device = self.device;
+    physicalDevice = std::move(selectedDevice);
 
-    device = dx12::DXGIFactory::CreateDeviceStrict(
-        GPhysicalDevice->adapter.Get(),
-        dx12::DX12PhysicalDevice::ConvertFeatureLevelToDX12FeatureLevel(GPhysicalDevice->GetFeatureLevel()));
+    auto& self = Impl();
+
+    dx12::ComPtr<dx12::DX12Device> device = dx12::DXGIFactory::CreateDeviceStrict(
+        physicalDevice->Impl().adapter.Get(),
+        dx12::DX12PhysicalDevice::ConvertFeatureLevelToDX12FeatureLevel(physicalDevice->GetFeatureLevel()));
     VEX_ASSERT(device.Get(), "D3D12 device creation must succeed");
+
+    self.ctx = std::make_unique<dx12::DX12GPUContext>(device, physicalDevice->Impl());
 
     if (self.enableGPUDebugLayer)
     {
@@ -183,52 +188,52 @@ void RHI::InitDevice()
 RHISwapChain RHI::CreateSwapChain(SwapChainDesc& desc, const PlatformWindow& platformWindow)
 {
     auto& self = Impl();
-    return dx12::DX12SwapChain(self.device, desc, self.GetNativeQueue(QueueType::Graphics), platformWindow);
+    return dx12::DX12SwapChain(self.ctx, desc, self.GetNativeQueue(QueueType::Graphics), platformWindow);
 }
 
 RHICommandPool RHI::CreateCommandPool()
 {
-    return dx12::DX12CommandPool(*this, Impl().device);
+    return dx12::DX12CommandPool(*this, Impl().ctx);
 }
 
 RHIGraphicsPipelineState RHI::CreateGraphicsPipelineState(std::string name, const GraphicsPSOKey& key)
 {
-    return { Impl().device, std::move(name), key };
+    return RHIGraphicsPipelineState{ Impl().ctx, std::move(name), key };
 }
 
 RHIComputePipelineState RHI::CreateComputePipelineState(std::string name, const ComputePSOKey& key)
 {
-    return { Impl().device, std::move(name), key };
+    return RHIComputePipelineState{ Impl().ctx, std::move(name), key };
 }
 
 RHIRayTracingPipelineState RHI::CreateRayTracingPipelineState(std::string name, const RayTracingPSOKey& key)
 {
-    return { Impl().device, std::move(name), key };
+    return RHIRayTracingPipelineState{ Impl().ctx, std::move(name), key };
 }
 
-RHIResourceLayout RHI::CreateResourceLayout(RHIDescriptorPool& descriptorPool)
+RHIResourceLayout RHI::CreateResourceLayout([[maybe_unused]] RHIDescriptorPool& descriptorPool)
 {
-    return dx12::DX12ResourceLayout(Impl().device);
+    return dx12::DX12ResourceLayout(Impl().ctx);
 }
 
 std::unique_ptr<RHITexture> RHI::CreateTexture(RHIAllocator& allocator, const TextureDesc& desc)
 {
-    return std::make_unique<dx12::DX12Texture>(Impl().device, allocator, desc);
+    return std::make_unique<dx12::DX12Texture>(Impl().ctx, allocator, desc);
 }
 
 std::unique_ptr<RHIBuffer> RHI::CreateBuffer(RHIAllocator& allocator, const BufferDesc& desc)
 {
-    return std::make_unique<dx12::DX12Buffer>(Impl().device, allocator, desc);
+    return std::make_unique<dx12::DX12Buffer>(Impl().ctx, allocator, desc);
 }
 
 RHIDescriptorPool RHI::CreateDescriptorPool()
 {
-    return dx12::DX12DescriptorPool(Impl().device);
+    return dx12::DX12DescriptorPool(Impl().ctx);
 }
 
 RHIAllocator RHI::CreateAllocator()
 {
-    return RHIAllocator(Impl().device);
+    return dx12::DX12Allocator(Impl().ctx);
 }
 
 RHITimestampQueryPool RHI::CreateTimestampQueryPool(RHIAllocator& allocator)
@@ -238,7 +243,7 @@ RHITimestampQueryPool RHI::CreateTimestampQueryPool(RHIAllocator& allocator)
 
 std::unique_ptr<RHIAccelerationStructure> RHI::CreateAS(const AccelerationStructureDesc& desc)
 {
-    return std::make_unique<dx12::DX12AccelerationStructure>(Impl().device, desc);
+    return std::make_unique<dx12::DX12AccelerationStructure>(Impl().ctx, desc);
 }
 
 void RHI::WaitForTokenOnCPU(const SyncToken& syncToken)
@@ -374,4 +379,8 @@ std::vector<PhysicalDeviceInfo> GetSupportedDevices()
     return infos;
 }
 
+void RHI::SetGPUScopedEventsEnabled(bool enabled)
+{
+    Impl().ctx->emitGPUScopedEvents = enabled;
+}
 } // namespace vex

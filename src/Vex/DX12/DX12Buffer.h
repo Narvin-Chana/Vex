@@ -12,10 +12,12 @@ struct BufferDesc;
 namespace vex::dx12
 {
 
+struct DX12GPUContext;
+
 class DX12Buffer final : public RHIBuffer
 {
 public:
-    DX12Buffer(ComPtr<DX12Device>& device, RHIAllocator& allocator, const BufferDesc& desc);
+    DX12Buffer(NonNullPtr<DX12GPUContext> ctx, RHIAllocator& allocator, const BufferDesc& desc);
 
     ID3D12Resource* GetNativeBuffer() const
     {
@@ -30,7 +32,7 @@ public:
     D3D12_VERTEX_BUFFER_VIEW GetVertexBufferView(const BufferViewDesc& view) const;
     D3D12_INDEX_BUFFER_VIEW GetIndexBufferView(const IndexBufferViewDesc& view) const;
 
-    ComPtr<DX12Device> device;
+    NonNullPtr<DX12GPUContext> ctx;
     ComPtr<ID3D12Resource> buffer;
 };
 

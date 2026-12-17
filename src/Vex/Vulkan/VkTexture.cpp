@@ -1,4 +1,4 @@
-﻿#include "VkTexture.h"
+#include "VkTexture.h"
 
 #include <ranges>
 
@@ -8,6 +8,7 @@
 #include <Vex/Vulkan/VkErrorHandler.h>
 #include <Vex/Vulkan/VkFormats.h>
 #include <Vex/Vulkan/VkGPUContext.h>
+#include <Vex/Vulkan/VkPhysicalDevice.h>
 
 namespace vex::vk
 {
@@ -163,7 +164,7 @@ VkTexture::VkTexture(NonNullPtr<VkGPUContext> ctx, TextureDesc&& inDescription, 
     , image{ backbufferImage }
 {
     desc = std::move(inDescription);
-    SetDebugName(ctx->device, backbufferImage, std::format("{}: {}", desc.type, desc.name).c_str());
+    SetDebugName(*ctx->device, backbufferImage, std::format("{}: {}", desc.type, desc.name).c_str());
 }
 
 VkTexture::VkTexture(const NonNullPtr<VkGPUContext> ctx, const TextureDesc& inDescription, ::vk::UniqueImage rawImage)
@@ -172,7 +173,7 @@ VkTexture::VkTexture(const NonNullPtr<VkGPUContext> ctx, const TextureDesc& inDe
     , image{ std::move(rawImage) }
 {
     desc = inDescription;
-    SetDebugName(ctx->device, *rawImage, std::format("{}: {}", desc.type, desc.name).c_str());
+    SetDebugName(*ctx->device, *rawImage, std::format("{}: {}", desc.type, desc.name).c_str());
 }
 
 VkTexture::VkTexture(NonNullPtr<VkGPUContext> ctx, TextureDesc&& inDescription, ::vk::UniqueImage rawImage)
@@ -181,7 +182,7 @@ VkTexture::VkTexture(NonNullPtr<VkGPUContext> ctx, TextureDesc&& inDescription, 
     , image{ std::move(rawImage) }
 {
     desc = std::move(inDescription);
-    SetDebugName(ctx->device, *rawImage, std::format("{}: {}", desc.type, desc.name).c_str());
+    SetDebugName(*ctx->device, *rawImage, std::format("{}: {}", desc.type, desc.name).c_str());
 }
 
 VkTexture::VkTexture(NonNullPtr<VkGPUContext> ctx, RHIAllocator& allocator, TextureDesc&& inDescription)
@@ -250,7 +251,7 @@ VkTexture::VkTexture(NonNullPtr<VkGPUContext> ctx, RHIAllocator& allocator, Text
         }, 
     };
 
-    ::vk::UniqueImageView imageView = VEX_VK_CHECK <<= ctx->device.createImageViewUnique(viewCreate);
+    ::vk::UniqueImageView imageView = VEX_VK_CHECK <<= ctx->device->createImageViewUnique(viewCreate);
 
     const ::vk::ImageView ret = *imageView;
     viewCache[view] = std::move(imageView);
@@ -330,27 +331,27 @@ void VkTexture::CreateImage(RHIAllocator& allocator)
     default:;
     }
 
-    ::vk::UniqueImage imageTmp = VEX_VK_CHECK <<= ctx->device.createImageUnique(createInfo);
+    ::vk::UniqueImage imageTmp = VEX_VK_CHECK <<= ctx->device->createImageUnique(createInfo);
 
-    ::vk::MemoryRequirements imageMemoryReq = ctx->device.getImageMemoryRequirements(*imageTmp);
+    ::vk::MemoryRequirements imageMemoryReq = ctx->device->getImageMemoryRequirements(*imageTmp);
 
 #if VEX_USE_CUSTOM_RESOURCE_ALLOCATOR
     auto [memory, newAllocation] = allocator.AllocateResource(desc.memoryLocality, imageMemoryReq);
     allocation = newAllocation;
-    VEX_VK_CHECK << ctx->device.bindImageMemory(*imageTmp, memory, allocation.memoryRange.offset);
+    VEX_VK_CHECK << ctx->device->bindImageMemory(*imageTmp, memory, allocation.memoryRange.offset);
 #else
     // memory allocation should be done elsewhere in a central place
     ::vk::MemoryAllocateInfo allocateInfo{
         .allocationSize = imageMemoryReq.size,
-        .memoryTypeIndex = AllocatorUtils::GetBestSuitedMemoryTypeIndex(ctx->physDevice,
+        .memoryTypeIndex = AllocatorUtils::GetBestSuitedMemoryTypeIndex(ctx->physicalDevice->physicalDevice,
                                                                         imageMemoryReq.memoryTypeBits,
                                                                         ::vk::MemoryPropertyFlagBits::eDeviceLocal),
     };
-    memory = VEX_VK_CHECK <<= ctx->device.allocateMemoryUnique(allocateInfo);
-    SetDebugName(ctx->device, *memory, std::format("Memory: {}", desc.name).c_str());
-    VEX_VK_CHECK << ctx->device.bindImageMemory(*imageTmp, *memory, 0);
+    memory = VEX_VK_CHECK <<= ctx->device->allocateMemoryUnique(allocateInfo);
+    SetDebugName(*ctx->device, *memory, std::format("Memory: {}", desc.name).c_str());
+    VEX_VK_CHECK << ctx->device->bindImageMemory(*imageTmp, *memory, 0);
 #endif
-    SetDebugName(ctx->device, imageTmp.get(), std::format("{}: {}", desc.type, desc.name).c_str());
+    SetDebugName(*ctx->device, imageTmp.get(), std::format("{}: {}", desc.type, desc.name).c_str());
 
     image = std::move(imageTmp);
 }
@@ -387,7 +388,7 @@ BindlessHandle RHITexture::GetOrCreateBindlessView(const TextureViewDesc& view, 
         },
     };
 
-    ::vk::UniqueImageView imageView = VEX_VK_CHECK <<= self.ctx->device.createImageViewUnique(viewCreate);
+    ::vk::UniqueImageView imageView = VEX_VK_CHECK <<= self.ctx->device->createImageViewUnique(viewCreate);
     const BindlessHandle handle = descriptorPool.AllocateStaticDescriptor(DescriptorType::Resource);
 
     ::vk::ImageLayout viewLayout = ::vk::ImageLayout::eGeneral;

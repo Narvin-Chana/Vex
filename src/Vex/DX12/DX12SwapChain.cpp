@@ -4,11 +4,11 @@
 #include <Vex/Core/Platform/Windows/HRChecker.h>
 #include <Vex/Core/Utility/Formattable.h>
 
-#include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/RHI/RHIImpl/RHICommandList.h>
 #include <Vex/RHI/Synchronization.h>
 
 #include <Vex/DX12/DX12Formats.h>
+#include <Vex/DX12/DX12PhysicalDevice.h>
 #include <Vex/DX12/DX12RHI.h>
 #include <Vex/DX12/DX12Texture.h>
 #include <Vex/DX12/DXGIFactory.h>
@@ -49,11 +49,11 @@ static DXGI_COLOR_SPACE_TYPE ColorSpaceToDXGI(ColorSpace colorSpace)
 
 } // namespace DX12SwapChain_Internal
 
-DX12SwapChain::DX12SwapChain(ComPtr<DX12Device>& device,
+DX12SwapChain::DX12SwapChain(NonNullPtr<DX12GPUContext> ctx,
                              SwapChainDesc& desc,
                              const ComPtr<ID3D12CommandQueue>& graphicsCommandQueue,
                              const PlatformWindow& platformWindow)
-    : device{ device }
+    : ctx{ ctx }
     , desc(desc)
     , graphicsCommandQueue(graphicsCommandQueue)
     , windowHandle(platformWindow.windowHandle)
@@ -165,7 +165,7 @@ std::unique_ptr<RHITexture> DX12SwapChain::AcquireBackBuffer(u8 frameIndex)
     u32 backBufferIndex = swapChain->GetCurrentBackBufferIndex();
     ComPtr<ID3D12Resource> backBuffer;
     chk << swapChain->GetBuffer(backBufferIndex, IID_PPV_ARGS(&backBuffer));
-    return std::make_unique<DX12Texture>(device, std::format("BackBuffer_{}", backBufferIndex), backBuffer);
+    return std::make_unique<DX12Texture>(ctx, std::format("BackBuffer_{}", backBufferIndex), backBuffer);
 }
 
 SyncToken DX12SwapChain::Present(u8 frameIndex,
@@ -230,15 +230,15 @@ DXGI_OUTPUT_DESC1 DX12SwapChain::GetBestOutputDesc() const
     for (UINT adapterIndex = 0; DXGIFactory::dxgiFactory->EnumAdapters1(adapterIndex, &adapter) != DXGI_ERROR_NOT_FOUND;
          ++adapterIndex)
     {
-        DXGI_ADAPTER_DESC1 desc;
-        adapter->GetDesc1(&desc);
+        DXGI_ADAPTER_DESC1 adapterDesc;
+        adapter->GetDesc1(&adapterDesc);
 
         // Find the same adapter (match by LUID or device ID).
         DXGI_ADAPTER_DESC1 cachedDesc;
-        GPhysicalDevice->adapter->GetDesc1(&cachedDesc);
+        chk << ctx->physicalDevice->adapter->GetDesc1(&cachedDesc);
 
-        if (desc.AdapterLuid.LowPart == cachedDesc.AdapterLuid.LowPart &&
-            desc.AdapterLuid.HighPart == cachedDesc.AdapterLuid.HighPart)
+        if (adapterDesc.AdapterLuid.LowPart == cachedDesc.AdapterLuid.LowPart &&
+            adapterDesc.AdapterLuid.HighPart == cachedDesc.AdapterLuid.HighPart)
         {
             // This is our adapter, get the IDXGIAdapter4 interface.
             adapter.As(&adapter4);
@@ -249,12 +249,12 @@ DXGI_OUTPUT_DESC1 DX12SwapChain::GetBestOutputDesc() const
     // If we didn't find it via enumeration, fall back to the cached adapter.
     if (!adapter4)
     {
-        adapter4 = GPhysicalDevice->adapter;
+        adapter4 = ctx->physicalDevice->adapter;
     }
     // Otherwise, update the adapter physical device's adapter with its new version.
     else
     {
-        GPhysicalDevice->adapter = adapter4;
+        ctx->physicalDevice->adapter = adapter4;
     }
 
     auto ComputeIntersectionArea = [](i32 ax1, i32 ay1, i32 ax2, i32 ay2, i32 bx1, i32 by1, i32 bx2, i32 by2) -> i32
@@ -279,13 +279,13 @@ DXGI_OUTPUT_DESC1 DX12SwapChain::GetBestOutputDesc() const
     while (adapter4->EnumOutputs(i, &currentOutput) != DXGI_ERROR_NOT_FOUND)
     {
         // Get the rectangle bounds of current output
-        DXGI_OUTPUT_DESC desc{};
-        chk << currentOutput->GetDesc(&desc);
-        RECT r = desc.DesktopCoordinates;
-        i32 bx1 = r.left;
-        i32 by1 = r.top;
-        i32 bx2 = r.right;
-        i32 by2 = r.bottom;
+        DXGI_OUTPUT_DESC outputDesc{};
+        chk << currentOutput->GetDesc(&outputDesc);
+        auto [left, top, right, bottom] = outputDesc.DesktopCoordinates;
+        i32 bx1 = left;
+        i32 by1 = top;
+        i32 bx2 = right;
+        i32 by2 = bottom;
 
         // Compute the intersection
         i32 intersectArea = ComputeIntersectionArea(ax1, ay1, ax2, ay2, bx1, by1, bx2, by2);
@@ -300,10 +300,10 @@ DXGI_OUTPUT_DESC1 DX12SwapChain::GetBestOutputDesc() const
 
     ComPtr<IDXGIOutput6> output6;
     chk << bestOutput.As(&output6);
-    DXGI_OUTPUT_DESC1 desc{};
-    chk << output6->GetDesc1(&desc);
+    DXGI_OUTPUT_DESC1 outputDesc{};
+    chk << output6->GetDesc1(&outputDesc);
 
-    return desc;
+    return outputDesc;
 }
 
 void DX12SwapChain::ApplyColorSpace() const

@@ -5,10 +5,10 @@
 #include <Vex/Core/Platform/Platform.h>
 #include <Vex/Core/Platform/Windows/HRChecker.h>
 #include <Vex/Core/Types.h>
-#include <Vex/Core/Utility/Formattable.h>
 #include <Vex/Core/Utility/WString.h>
 #include <VexMacros.h>
 
+#include <Vex/DX12/DX12GPUContext.h>
 #include <Vex/DX12/DX12Headers.h>
 
 namespace vex::dx12
@@ -22,38 +22,38 @@ enum class DX12HeapType : u8
     DSV = D3D12_DESCRIPTOR_HEAP_TYPE_DSV,
 };
 
-enum class HeapFlags : u8
+enum class DX12HeapFlags : u8
 {
     NONE = D3D12_DESCRIPTOR_HEAP_FLAG_NONE,
     SHADER_VISIBLE = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE,
 };
 
-template <DX12HeapType Type, HeapFlags Flags = HeapFlags::NONE>
+template <DX12HeapType Type, DX12HeapFlags Flags = DX12HeapFlags::NONE>
 class DX12DescriptorHeap
 {
-    using enum HeapFlags;
-    using enum DX12HeapType;
-
 public:
     DX12DescriptorHeap() = default;
-    DX12DescriptorHeap(ComPtr<DX12Device>& device, u32 heapSize, const std::string& name)
-        : device{ device }
-        , name{ name }
+    DX12DescriptorHeap(NonNullPtr<DX12GPUContext> ctx, u32 heapSize, const std::string& heapName)
+        : ctx{ ctx }
+        , name{ heapName }
         , size{ heapSize }
     {
         // These are in this constructor because there is a small compilation speed gain when not directly in a
         // class (evaluated less frequently).
-        static_assert(!(Type == RTV && Flags == SHADER_VISIBLE), "Cannot have a shader visible RTV descriptor heap.");
-        static_assert(!(Type == DSV && Flags == SHADER_VISIBLE), "Cannot have a shader visible DSV descriptor heap.");
+        static_assert(!(Type == DX12HeapType::RTV && Flags == DX12HeapFlags::SHADER_VISIBLE),
+                      "Cannot have a shader visible RTV descriptor heap.");
+        static_assert(!(Type == DX12HeapType::DSV && Flags == DX12HeapFlags::SHADER_VISIBLE),
+                      "Cannot have a shader visible DSV descriptor heap.");
 
-        descriptorByteSize = device->GetDescriptorHandleIncrementSize(static_cast<D3D12_DESCRIPTOR_HEAP_TYPE>(Type));
+        descriptorByteSize =
+            ctx->device->GetDescriptorHandleIncrementSize(static_cast<D3D12_DESCRIPTOR_HEAP_TYPE>(Type));
 
-        heap = CreateHeap(device, size, name);
+        heap = CreateHeap(ctx->device, size, name);
     }
 
     CD3DX12_CPU_DESCRIPTOR_HANDLE GetCPUDescriptorHandle(u32 index)
     {
-        if constexpr (Flags == HeapFlags::NONE)
+        if constexpr (Flags == DX12HeapFlags::NONE)
         {
             if (index >= size)
             {
@@ -71,7 +71,7 @@ public:
 
     CD3DX12_GPU_DESCRIPTOR_HANDLE GetGPUDescriptorHandle(u32 index) const
     {
-        static_assert(Flags == SHADER_VISIBLE);
+        static_assert(Flags == DX12HeapFlags::SHADER_VISIBLE);
         VEX_ASSERT(index < size, "Trying to access index outside of descriptor heap range.");
         CD3DX12_GPU_DESCRIPTOR_HANDLE handle(heap->GetGPUDescriptorHandleForHeapStart(), index, descriptorByteSize);
         return handle;
@@ -83,11 +83,11 @@ public:
     }
 
 private:
-    static ComPtr<ID3D12DescriptorHeap> CreateHeap(ComPtr<DX12Device>& device, u32 size, const std::string& name)
+    static ComPtr<ID3D12DescriptorHeap> CreateHeap(const ComPtr<DX12Device>& device, u32 size, const std::string& name)
     {
         ComPtr<ID3D12DescriptorHeap> heap;
 
-        D3D12_DESCRIPTOR_HEAP_DESC heapDesc = {};
+        D3D12_DESCRIPTOR_HEAP_DESC heapDesc;
         heapDesc.NumDescriptors = size;
         heapDesc.Type = static_cast<D3D12_DESCRIPTOR_HEAP_TYPE>(Type);
         heapDesc.Flags = static_cast<D3D12_DESCRIPTOR_HEAP_FLAGS>(Flags);
@@ -106,7 +106,7 @@ private:
 
     // Resizing a GPU-Visible heap is not supported (avoids having to handle synchronization).
     void Resize(u32 newSize)
-        requires(Flags == HeapFlags::NONE)
+        requires(Flags == DX12HeapFlags::NONE)
     {
         // DescriptorHeaps cannot resize downwards.
         if (newSize <= size)
@@ -114,17 +114,17 @@ private:
             return;
         }
 
-        ComPtr<ID3D12DescriptorHeap> newHeap = CreateHeap(device, newSize, name);
-        device->CopyDescriptorsSimple(size,
-                                      newHeap->GetCPUDescriptorHandleForHeapStart(),
-                                      heap->GetCPUDescriptorHandleForHeapStart(),
-                                      static_cast<D3D12_DESCRIPTOR_HEAP_TYPE>(Type));
+        ComPtr<ID3D12DescriptorHeap> newHeap = CreateHeap(ctx->device, newSize, name);
+        ctx->device->CopyDescriptorsSimple(size,
+                                           newHeap->GetCPUDescriptorHandleForHeapStart(),
+                                           heap->GetCPUDescriptorHandleForHeapStart(),
+                                           static_cast<D3D12_DESCRIPTOR_HEAP_TYPE>(Type));
 
         size = newSize;
         heap = newHeap;
     }
 
-    ComPtr<DX12Device> device;
+    DX12GPUContext* ctx;
     std::string name;
 
     // Number of descriptors able to be used in this heap.

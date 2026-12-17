@@ -6,16 +6,18 @@
 #include <VexMacros.h>
 
 #include <Vex/RHI/Buffer.h>
-#include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/RHI/RHIImpl/RHIAllocator.h>
 #include <Vex/RHI/RHIImpl/RHIDescriptorPool.h>
+
+#include <Vex/DX12/DX12GPUContext.h>
+#include <Vex/DX12/DX12PhysicalDevice.h>
 
 namespace vex::dx12
 {
 
-DX12Buffer::DX12Buffer(ComPtr<DX12Device>& device, RHIAllocator& allocator, const BufferDesc& desc)
+DX12Buffer::DX12Buffer(NonNullPtr<DX12GPUContext> ctx, RHIAllocator& allocator, const BufferDesc& desc)
     : RHIBuffer(allocator, desc)
-    , device(device)
+    , ctx(ctx)
 {
     u64 size = desc.byteSize;
     u64 forcedAlignment = 0;
@@ -71,16 +73,16 @@ DX12Buffer::DX12Buffer(ComPtr<DX12Device>& device, RHIAllocator& allocator, cons
         heapProps = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_DEFAULT);
     }
 
-#if VEX_USE_CUSTOM_RESOURCE_ALLOCATOR
     // Use tight alignment if available to reduce alignment padding costs.
-    if (GPhysicalDevice->SupportsTightAlignment())
+    if (VEX_USE_CUSTOM_RESOURCE_ALLOCATOR && ctx->physicalDevice->SupportsTightAlignment())
     {
         bufferDesc.Flags |= D3D12_RESOURCE_FLAG_USE_TIGHT_ALIGNMENT;
     }
 
+#if VEX_USE_CUSTOM_RESOURCE_ALLOCATOR
     allocation = allocator.AllocateResource(buffer, bufferDesc, desc.memoryLocality, forcedAlignment);
 #else
-    chk << device->CreateCommittedResource3(&heapProps,
+    chk << ctx->device->CreateCommittedResource3(&heapProps,
                                             D3D12_HEAP_FLAG_NONE,
                                             &bufferDesc,
                                             D3D12_BARRIER_LAYOUT_UNDEFINED,
@@ -99,7 +101,7 @@ DX12Buffer::DX12Buffer(ComPtr<DX12Device>& device, RHIAllocator& allocator, cons
             .End = desc.byteSize,
         };
         chk << buffer->Map(0, &range, &ptr);
-        mappedData = std::span<byte>{ static_cast<byte*>(ptr), range.End };
+        mappedData = std::span{ static_cast<byte*>(ptr), range.End };
         // The buffer will remain mapped until destruction, where DX12 cleanup will automatically unmap.
         // Meaning we don't have to ever call Unmap.
     }
@@ -150,7 +152,7 @@ void RHIBuffer::AllocateBindlessHandle(RHIDescriptorPool& descriptorPool,
                                        const BufferViewDesc& viewDesc)
 {
     auto& self = Impl();
-    auto& device = self.device;
+    auto& device = self.ctx->device;
     auto& buffer = self.buffer;
 
     BufferBindingUsage usage = viewDesc.usage;
