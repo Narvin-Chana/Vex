@@ -83,17 +83,17 @@ const RHIAccelerationStructureBuildInfo& DX12AccelerationStructure::SetupTLASBui
 std::vector<std::byte> DX12AccelerationStructure::GetInstanceBufferData(const RHITLASBuildDesc& desc)
 {
     std::vector<D3D12_RAYTRACING_INSTANCE_DESC> instanceDescs;
-    for (u32 instance = 0; instance < desc.instances.size(); ++instance)
+    for (const RHITLASInstanceDesc& tlasDesc : desc.instances)
     {
-        const TLASInstanceDesc& tlasDesc = desc.instances[instance];
+        const TLASInstance& instance = tlasDesc.instance;
         D3D12_RAYTRACING_INSTANCE_DESC instanceDesc{
-            .InstanceID = tlasDesc.instanceID,
-            .InstanceMask = tlasDesc.instanceMask,
-            .InstanceContributionToHitGroupIndex = tlasDesc.instanceContributionToHitGroupIndex,
-            .Flags = ASInstanceFlagsToDX12InstanceFlags(tlasDesc.instanceFlags),
-            .AccelerationStructure = desc.perInstanceBLAS[instance]->GetRHIBuffer().Impl().GetGPUVirtualAddress(),
+            .InstanceID = instance.instanceID,
+            .InstanceMask = instance.instanceMask,
+            .InstanceContributionToHitGroupIndex = instance.instanceContributionToHitGroupIndex,
+            .Flags = ASInstanceFlagsToDX12InstanceFlags(instance.instanceFlags),
+            .AccelerationStructure = tlasDesc.blas->GetRHIBuffer().Impl().GetGPUVirtualAddress(),
         };
-        std::memcpy(instanceDesc.Transform, tlasDesc.transform.data(), tlasDesc.transform.size() * sizeof(float));
+        std::memcpy(instanceDesc.Transform, instance.transform.data(), instance.transform.size() * sizeof(float));
 
         instanceDescs.push_back(instanceDesc);
     }
@@ -136,10 +136,10 @@ void DX12AccelerationStructure::InitRayTracingGeometryDesc(const RHIBLASBuildDes
             {
                 const D3D12_INDEX_BUFFER_VIEW ibView =
                     rhiGeometryDesc.indexBufferView->buffer->Impl().GetIndexBufferView(
-                        *rhiGeometryDesc.indexBufferView);
+                        rhiGeometryDesc.indexBufferView->view);
                 geometryDesc.Triangles.IndexBuffer = ibView.BufferLocation;
                 geometryDesc.Triangles.IndexCount =
-                    ibView.SizeInBytes / (std::to_underlying(rhiGeometryDesc.indexBufferView->format) / 8);
+                    ibView.SizeInBytes / (std::to_underlying(rhiGeometryDesc.indexBufferView->view.format) / 8);
                 geometryDesc.Triangles.IndexFormat = ibView.Format;
             }
             else

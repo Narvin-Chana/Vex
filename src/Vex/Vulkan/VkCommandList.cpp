@@ -245,13 +245,13 @@ RHITextureState VkCommandList::GetClearTextureBarrierState(const TextureDesc& de
 {
     if (clearRects.empty())
     {
-        return { RHIBarrierSync::Copy, RHIBarrierAccess::CopyDest, RHITextureLayout::CopyDest };
+        return { BarrierSync::Copy, BarrierAccess::CopyDest, TextureLayout::CopyDest };
     }
     const bool isDS = desc.usage & TextureUsage::DepthStencil;
     return {
-        isDS ? RHIBarrierSync::DepthStencil : RHIBarrierSync::RenderTarget,
-        isDS ? RHIBarrierAccess::DepthStencilReadWrite : RHIBarrierAccess::RenderTarget,
-        isDS ? RHITextureLayout::DepthStencilWrite : RHITextureLayout::RenderTarget,
+        isDS ? BarrierSync::DepthStencil : BarrierSync::RenderTarget,
+        isDS ? BarrierAccess::DepthStencilReadWrite : BarrierAccess::RenderTarget,
+        isDS ? TextureLayout::DepthStencilWrite : TextureLayout::RenderTarget,
     };
 }
 
@@ -363,7 +363,7 @@ void VkCommandList::ClearTexture(RHITexture& texture,
 
 void VkCommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
                                  Span<const RHITextureBarrier> textureBarriers,
-                                 Span<const RHIGlobalBarrier> globalBarriers)
+                                 Span<const GlobalBarrier> globalBarriers)
 {
     ::vk::PipelineStageFlags2 srcSyncMask;
     ::vk::PipelineStageFlags2 dstSyncMask;
@@ -379,8 +379,8 @@ void VkCommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
         // Unified Image Layouts allows us to only consider a few image transitions.
         // We only need to emit an image barrier when: eUndefined<->eGeneral<->ePresentSrcKHR
         const bool isFullResource = tb.subresource.IsFullResource(desc);
-        const ::vk::ImageLayout oldLayout = RHITextureLayoutToVulkan(tb.srcLayout);
-        const ::vk::ImageLayout newLayout = RHITextureLayoutToVulkan(tb.dstLayout);
+        const ::vk::ImageLayout oldLayout = TextureLayoutToVulkan(tb.srcLayout);
+        const ::vk::ImageLayout newLayout = TextureLayoutToVulkan(tb.dstLayout);
         const bool needsLayoutTransition = oldLayout != newLayout;
 
         if (!isFullResource || needsLayoutTransition)
@@ -388,10 +388,10 @@ void VkCommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
             ::vk::ImageMemoryBarrier2 ib;
             ib.srcStageMask = (tb.texture->IsBackBufferTexture() && oldLayout == ::vk::ImageLayout::eUndefined)
                                   ? ::vk::PipelineStageFlagBits2::eColorAttachmentOutput
-                                  : RHIBarrierSyncToVulkan(tb.srcSync);
-            ib.dstStageMask = RHIBarrierSyncToVulkan(tb.dstSync);
-            ib.srcAccessMask = RHIBarrierAccessToVulkan(tb.srcAccess);
-            ib.dstAccessMask = RHIBarrierAccessToVulkan(tb.dstAccess);
+                                  : BarrierSyncToVulkan(tb.barrier.srcSync);
+            ib.dstStageMask = BarrierSyncToVulkan(tb.barrier.dstSync);
+            ib.srcAccessMask = BarrierAccessToVulkan(tb.barrier.srcAccess);
+            ib.dstAccessMask = BarrierAccessToVulkan(tb.barrier.dstAccess);
             ib.oldLayout = oldLayout;
             ib.newLayout = newLayout;
             ib.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
@@ -409,27 +409,27 @@ void VkCommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
         else
         {
             // UIL fast path: no layout transition, just fold into memory barrier.
-            srcSyncMask |= RHIBarrierSyncToVulkan(tb.srcSync);
-            dstSyncMask |= RHIBarrierSyncToVulkan(tb.dstSync);
-            srcAccessMask |= RHIBarrierAccessToVulkan(tb.srcAccess);
-            dstAccessMask |= RHIBarrierAccessToVulkan(tb.dstAccess);
+            srcSyncMask |= BarrierSyncToVulkan(tb.barrier.srcSync);
+            dstSyncMask |= BarrierSyncToVulkan(tb.barrier.dstSync);
+            srcAccessMask |= BarrierAccessToVulkan(tb.barrier.srcAccess);
+            dstAccessMask |= BarrierAccessToVulkan(tb.barrier.dstAccess);
         }
     }
 
     // Buffers and global barriers always fold into memory barrier.
     for (const auto& bb : bufferBarriers)
     {
-        srcSyncMask |= RHIBarrierSyncToVulkan(bb.srcSync);
-        dstSyncMask |= RHIBarrierSyncToVulkan(bb.dstSync);
-        srcAccessMask |= RHIBarrierAccessToVulkan(bb.srcAccess);
-        dstAccessMask |= RHIBarrierAccessToVulkan(bb.dstAccess);
+        srcSyncMask |= BarrierSyncToVulkan(bb.barrier.srcSync);
+        dstSyncMask |= BarrierSyncToVulkan(bb.barrier.dstSync);
+        srcAccessMask |= BarrierAccessToVulkan(bb.barrier.srcAccess);
+        dstAccessMask |= BarrierAccessToVulkan(bb.barrier.dstAccess);
     }
     for (const auto& gb : globalBarriers)
     {
-        srcSyncMask |= RHIBarrierSyncToVulkan(gb.srcSync);
-        dstSyncMask |= RHIBarrierSyncToVulkan(gb.dstSync);
-        srcAccessMask |= RHIBarrierAccessToVulkan(gb.srcAccess);
-        dstAccessMask |= RHIBarrierAccessToVulkan(gb.dstAccess);
+        srcSyncMask |= BarrierSyncToVulkan(gb.srcSync);
+        dstSyncMask |= BarrierSyncToVulkan(gb.dstSync);
+        srcAccessMask |= BarrierAccessToVulkan(gb.srcAccess);
+        dstAccessMask |= BarrierAccessToVulkan(gb.dstAccess);
     }
     const bool useMemoryBarrier = srcSyncMask || dstSyncMask || srcAccessMask || dstAccessMask;
     ::vk::MemoryBarrier2 memoryBarrier{
@@ -577,7 +577,7 @@ void VkCommandList::SetVertexBuffers(u32 startSlot, Span<const RHIBufferView> ve
 void VkCommandList::SetIndexBuffer(const RHIIndexBufferView& indexBuffer)
 {
     ::vk::IndexType indexType;
-    switch (indexBuffer.format)
+    switch (indexBuffer.view.format)
     {
     case IndexFormat::U16:
         indexType = ::vk::IndexType::eUint16;
@@ -588,12 +588,12 @@ void VkCommandList::SetIndexBuffer(const RHIIndexBufferView& indexBuffer)
     default:
         VEX_LOG(Fatal,
                 "Unsupported index buffer format: {}. Vex only supports u16 and u32 index formats.",
-                indexBuffer.format);
+                indexBuffer.view.format);
         std::unreachable();
     }
 
     commandBuffer->bindIndexBuffer(indexBuffer.buffer->Impl().GetNativeBuffer(),
-                                   indexBuffer.region.byteOffset,
+                                   indexBuffer.view.region.byteOffset,
                                    indexType);
 }
 
@@ -663,10 +663,10 @@ void VkCommandList::GenerateMips(RHITexture& texture, const TextureSubresource& 
         // Wait for the previous mip to be done writing to.
         EmitBarriers({},
                      {},
-                     { RHIGlobalBarrier{ .srcSync = RHIBarrierSync::AllCommands,
-                                         .dstSync = RHIBarrierSync::Blit,
-                                         .srcAccess = RHIBarrierAccess::MemoryWrite,
-                                         .dstAccess = RHIBarrierAccess::CopySource } });
+                     { GlobalBarrier{ .srcSync = BarrierSync::AllCommands,
+                                      .dstSync = BarrierSync::Blit,
+                                      .srcAccess = BarrierAccess::MemoryWrite,
+                                      .dstAccess = BarrierAccess::CopySource } });
 
         ::vk::ImageBlit blit{};
         blit.srcSubresource.aspectMask = aspectMask;
@@ -699,11 +699,11 @@ void VkCommandList::GenerateMips(RHITexture& texture, const TextureSubresource& 
 
     EmitBarriers({},
                  {},
-                 { RHIGlobalBarrier{
-                     .srcSync = RHIBarrierSync::Blit,
-                     .dstSync = RHIBarrierSync::AllCommands,
-                     .srcAccess = RHIBarrierAccess::MemoryWrite,
-                     .dstAccess = RHIBarrierAccess::MemoryRead,
+                 { GlobalBarrier{
+                     .srcSync = BarrierSync::Blit,
+                     .dstSync = BarrierSync::AllCommands,
+                     .srcAccess = BarrierAccess::MemoryWrite,
+                     .dstAccess = BarrierAccess::MemoryRead,
                  } });
 }
 

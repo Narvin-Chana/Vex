@@ -164,6 +164,14 @@ void ValidateTextureBinding(const TextureBinding& binding, Flags<TextureUsage> v
 
     ValidateSubresource(texture.desc, binding.subresource);
 
+    if (binding.viewTypeOverride)
+    {
+        ValidateViewTypeOverride(texture.desc,
+                                 binding.subresource.Resolve(texture.desc),
+                                 static_cast<TextureUsage>(binding.usage),
+                                 *binding.viewTypeOverride);
+    }
+
     if (binding.isSRGB)
     {
         VEX_CHECK(FormatUtil::HasSRGBEquivalent(texture.desc.format),

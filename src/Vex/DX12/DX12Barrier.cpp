@@ -9,9 +9,9 @@
 namespace vex::dx12
 {
 
-D3D12_BARRIER_SYNC RHIBarrierSyncToDX12(RHIBarrierSync barrierSync)
+D3D12_BARRIER_SYNC BarrierSyncToDX12(BarrierSync barrierSync)
 {
-    using enum RHIBarrierSync;
+    using enum BarrierSync;
 
     switch (barrierSync)
     {
@@ -55,17 +55,17 @@ D3D12_BARRIER_SYNC RHIBarrierSyncToDX12(RHIBarrierSync barrierSync)
     case AllCommands:
         return D3D12_BARRIER_SYNC_ALL;
     default:
-        VEX_LOG(Fatal, "Unsupported RHIBarrierSync!");
+        VEX_LOG(Fatal, "Unsupported BarrierSync!");
         std::unreachable();
     }
 }
 
-D3D12_BARRIER_ACCESS RHIBarrierAccessToDX12(RHIBarrierAccess barrierAccess,
-                                            QueueType queueType,
-                                            bool isTexture,
-                                            bool allowsShaderReadWriteUsage)
+D3D12_BARRIER_ACCESS BarrierAccessToDX12(BarrierAccess barrierAccess,
+                                         QueueType queueType,
+                                         bool isTexture,
+                                         bool allowsShaderReadWriteUsage)
 {
-    using enum RHIBarrierAccess;
+    using enum BarrierAccess;
 
     switch (barrierAccess)
     {
@@ -121,14 +121,14 @@ D3D12_BARRIER_ACCESS RHIBarrierAccessToDX12(RHIBarrierAccess barrierAccess,
         return validAccess;
     }
     default:
-        VEX_LOG(Fatal, "Unsupported RHIBarrierAccess type.");
+        VEX_LOG(Fatal, "Unsupported BarrierAccess type.");
         std::unreachable();
     }
 }
 
-D3D12_BARRIER_LAYOUT RHITextureLayoutToDX12(RHITextureLayout textureLayout)
+D3D12_BARRIER_LAYOUT TextureLayoutToDX12(TextureLayout textureLayout)
 {
-    using enum RHITextureLayout;
+    using enum TextureLayout;
 
     switch (textureLayout)
     {
@@ -153,7 +153,7 @@ D3D12_BARRIER_LAYOUT RHITextureLayoutToDX12(RHITextureLayout textureLayout)
     case Present:
         return D3D12_BARRIER_LAYOUT_PRESENT;
     default:
-        VEX_LOG(Fatal, "Unsupported RHIBarrierAccess type.");
+        VEX_LOG(Fatal, "Unsupported BarrierAccess type.");
         std::unreachable();
     }
 }

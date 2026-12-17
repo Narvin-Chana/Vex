@@ -264,6 +264,7 @@ struct TextureUtil
     static u32 GetSubresourceIndex(const TextureDesc& desc, u16 mip, u32 slice, u32 plane);
 
     static std::tuple<u32, u32, u32> GetMipSize(const TextureDesc& desc, u32 mip);
+    static bool IsWholeCubeRange(const TextureSubresource& subresource);
     static TextureViewType ResolveViewType(const TextureDesc& desc,
                                            const TextureSubresource& resolvedSubresource,
                                            TextureUsage usage,

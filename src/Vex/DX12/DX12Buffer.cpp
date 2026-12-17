@@ -118,7 +118,7 @@ D3D12_VERTEX_BUFFER_VIEW DX12Buffer::GetVertexBufferView(const BufferViewDesc& v
     };
 }
 
-D3D12_INDEX_BUFFER_VIEW DX12Buffer::GetIndexBufferView(const RHIIndexBufferView& view) const
+D3D12_INDEX_BUFFER_VIEW DX12Buffer::GetIndexBufferView(const IndexBufferViewDesc& view) const
 {
     DXGI_FORMAT format;
     switch (view.format)

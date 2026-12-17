@@ -337,6 +337,45 @@ void ValidateTextureClear(const TextureDesc& desc,
     }
 }
 
+void ValidateViewTypeOverride(const TextureDesc& desc,
+                              const TextureSubresource& subresource,
+                              TextureUsage usage,
+                              TextureViewType viewTypeOverride)
+{
+    const bool isShaderRead = usage == TextureUsage::ShaderRead;
+    switch (viewTypeOverride)
+    {
+    case TextureViewType::Texture2D:
+        // DX12 Texture2D views cannot address an array slice.
+        VEX_CHECK(desc.type != TextureType::Texture3D && subresource.startSlice == 0 && subresource.sliceCount == 1,
+                  "Texture \"{}\": a Texture2D view must cover exactly slice 0.",
+                  desc.name);
+        break;
+    case TextureViewType::Texture2DArray:
+        VEX_CHECK(desc.type != TextureType::Texture3D,
+                  "Texture \"{}\": a 3D texture cannot be viewed as a Texture2DArray.",
+                  desc.name);
+        break;
+    case TextureViewType::TextureCube:
+        // DX12 TextureCube views cannot address a cube other than the first.
+        VEX_CHECK(desc.type == TextureType::TextureCube && isShaderRead && subresource.startSlice == 0 &&
+                      subresource.sliceCount == GTextureCubeFaceCount,
+                  "Texture \"{}\": a TextureCube view must be a ShaderRead of the first cube's 6 faces.",
+                  desc.name);
+        break;
+    case TextureViewType::TextureCubeArray:
+        VEX_CHECK(desc.type == TextureType::TextureCube && isShaderRead && TextureUtil::IsWholeCubeRange(subresource),
+                  "Texture \"{}\": a TextureCubeArray view must be a ShaderRead of whole, cube-aligned faces.",
+                  desc.name);
+        break;
+    case TextureViewType::Texture3D:
+        VEX_CHECK(desc.type == TextureType::Texture3D,
+                  "Texture \"{}\": only 3D textures can be viewed as Texture3D.",
+                  desc.name);
+        break;
+    }
+}
+
 void ValidateBufferTextureCopyDesc(const BufferDesc& srcDesc,
                                    const TextureDesc& dstDesc,
                                    const BufferTextureCopyDesc& copyDesc)

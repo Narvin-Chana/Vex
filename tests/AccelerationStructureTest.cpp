@@ -273,12 +273,14 @@ TEST_F(TLASAccelerationStructureTest, CreateSimpleTriangleTLAS_Instance)
     auto ctx = graphics.CreateCommandContext(QueueType::Compute);
 
     TLASInstanceDesc instanceDesc{
-        .transform = {
-            1.0f, 0.0f, 0.0f, -0.3f,
-            0.0f, 1.0f, 0.0f, 0.0f,
-            0.0f, 0.0f, 1.0f, 0.0f,
+        .instance = {
+            .transform = {
+                1.0f, 0.0f, 0.0f, -0.3f,
+                0.0f, 1.0f, 0.0f, 0.0f,
+                0.0f, 0.0f, 1.0f, 0.0f,
+            },
+            .instanceID = 0,
         },
-        .instanceID = 0,
         .blas = triangleBLAS,
     };
     ctx.BuildTLAS(tlas, { .instances = { instanceDesc } });
@@ -294,25 +296,29 @@ TEST_F(TLASAccelerationStructureTest, CreateSimpleTriangleTLAS_2Instances_Instan
     auto ctx = graphics.CreateCommandContext(QueueType::Compute);
     std::array<TLASInstanceDesc, 2> instances{
         TLASInstanceDesc{
-            .transform = {
-                1.0f, 0.0f, 0.0f, -0.3f,
-                0.0f, 1.0f, 0.0f, 0.0f,
-                0.0f, 0.0f, 1.0f, 0.0f,
+            .instance = {
+                .transform = {
+                    1.0f, 0.0f, 0.0f, -0.3f,
+                    0.0f, 1.0f, 0.0f, 0.0f,
+                    0.0f, 0.0f, 1.0f, 0.0f,
+                },
+                .instanceID = 0,
+                .instanceMask = 0xEF,
+                .instanceContributionToHitGroupIndex = 3,
             },
-            .instanceID = 0,
-            .instanceMask = 0xEF,
-            .instanceContributionToHitGroupIndex = 3,
             .blas = triangleBLAS,
         },
         TLASInstanceDesc{
-            .transform = {
-                1.0f, 0.0f, 0.0f, 0.3f,
-                0.0f, 1.0f, 0.0f, 0.0f,
-                0.0f, 0.0f, 1.0f, 1.0f,
+            .instance = {
+                .transform = {
+                    1.0f, 0.0f, 0.0f, 0.3f,
+                    0.0f, 1.0f, 0.0f, 0.0f,
+                    0.0f, 0.0f, 1.0f, 1.0f,
+                },
+                .instanceID = 34,
+                .instanceMask = 0xF1,
+                .instanceContributionToHitGroupIndex = 5,
             },
-            .instanceID = 34,
-            .instanceMask = 0xF1,
-            .instanceContributionToHitGroupIndex = 5,
             .blas = triangleBLAS,
         },
     };
@@ -436,7 +442,7 @@ TEST_P(TLASFlagTest, TLASFlagPermutations)
 
     auto ctx = graphics.CreateCommandContext(QueueType::Compute);
     TLASInstanceDesc instanceDesc{
-        .instanceFlags = testData.instanceFlags,
+        .instance = { .instanceFlags = testData.instanceFlags },
         .blas = triangleBLAS,
     };
     ctx.BuildTLAS(tlas, { .instances = { instanceDesc } });
