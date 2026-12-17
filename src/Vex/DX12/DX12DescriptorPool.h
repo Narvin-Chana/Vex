@@ -11,15 +11,10 @@ namespace vex::dx12
 {
 struct DX12GPUContext;
 
-class DX12DescriptorPool final : public RHIDescriptorPoolBase
+class DX12DescriptorPool final : public RHIDescriptorPool
 {
 public:
     explicit DX12DescriptorPool(NonNullPtr<DX12GPUContext> ctx);
-
-    virtual BindlessHandle CreateBindlessSampler(const BindlessTextureSampler& textureSampler) override;
-    virtual void FreeBindlessSampler(BindlessHandle handle) override;
-
-    virtual void CopyNullDescriptor(DescriptorType descriptorType, u32 slotIndex) override;
 
     void CopyDescriptor(BindlessHandle handle, CD3DX12_CPU_DESCRIPTOR_HANDLE descriptor);
     CD3DX12_CPU_DESCRIPTOR_HANDLE GetCPUDescriptor(BindlessHandle handle);
@@ -35,7 +30,6 @@ public:
         return samplerHeap.GetNativeDescriptorHeap();
     }
 
-private:
     CD3DX12_CPU_DESCRIPTOR_HANDLE GetNullResourceDescriptor();
     CD3DX12_CPU_DESCRIPTOR_HANDLE GetNullSamplerDescriptor();
 
@@ -51,3 +45,9 @@ private:
 };
 
 } // namespace vex::dx12
+
+template <>
+struct vex::RHIImplType<vex::RHIDescriptorPool>
+{
+    using Type = dx12::DX12DescriptorPool;
+};

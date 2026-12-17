@@ -14,12 +14,6 @@
 #include <Vex/RHI/AccelerationStructure.h>
 #include <Vex/RHI/Buffer.h>
 #include <Vex/RHI/RHICommandList.h>
-#include <Vex/RHI/RHIImpl/RHIDescriptorPool.h>
-#include <Vex/RHI/RHIImpl/RHIFence.h>
-#include <Vex/RHI/RHIImpl/RHIPipelineState.h>
-#include <Vex/RHI/RHIImpl/RHIResourceLayout.h>
-#include <Vex/RHI/RHIImpl/RHISwapChain.h>
-#include <Vex/RHI/RHIImpl/RHITimestampQueryPool.h>
 #include <Vex/RHI/RHIPhysicalDevice.h>
 #include <Vex/RHI/RHIPipelineState.h>
 #include <Vex/RHI/Synchronization.h>
@@ -32,11 +26,17 @@
 #include <Vex/Vulkan/VkCommandPool.h>
 #include <Vex/Vulkan/VkCommandQueue.h>
 #include <Vex/Vulkan/VkDebug.h>
+#include <Vex/Vulkan/VkDescriptorPool.h>
 #include <Vex/Vulkan/VkErrorHandler.h>
 #include <Vex/Vulkan/VkExtensions.h>
+#include <Vex/Vulkan/VkFence.h>
 #include <Vex/Vulkan/VkHeaders.h>
 #include <Vex/Vulkan/VkPhysicalDevice.h>
+#include <Vex/Vulkan/VkPipelineState.h>
+#include <Vex/Vulkan/VkResourceLayout.h>
+#include <Vex/Vulkan/VkSwapChain.h>
 #include <Vex/Vulkan/VkTexture.h>
+#include <Vex/Vulkan/VkTimestampQueryPool.h>
 
 VULKAN_HPP_DEFAULT_DISPATCH_LOADER_DYNAMIC_STORAGE
 
@@ -176,7 +176,13 @@ VkRHI::VkRHI(const CreateRHIDesc& desc)
     }
 }
 
-VkRHI::~VkRHI() = default;
+VkRHI::~VkRHI()
+{
+    for (std::unique_ptr<RHIFence>& fence : fences)
+    {
+        fence.reset();
+    }
+}
 
 void VkRHI::InitWindow(const PlatformWindowHandle& platformWindowHandle)
 {
@@ -225,19 +231,19 @@ void VkRHI::InitWindow(const PlatformWindowHandle& platformWindowHandle)
 
 void VkRHI::AddDependencyWait(std::vector<::vk::SemaphoreSubmitInfo>& waitSemaphores, SyncToken syncToken)
 {
-    auto& signalingFence = (*fences)[syncToken.queueType];
+    auto& signalingFence = *fences[syncToken.queueType];
 
     // Avoid duplicate semaphore entries — keep highest value for this semaphore
     for (auto& existing : waitSemaphores)
     {
-        if (existing.semaphore == *signalingFence.timelineSemaphore)
+        if (existing.semaphore == *signalingFence.Impl().timelineSemaphore)
         {
             existing.value = std::max(existing.value, syncToken.value);
             return;
         }
     }
 
-    waitSemaphores.push_back({ .semaphore = *signalingFence.timelineSemaphore,
+    waitSemaphores.push_back({ .semaphore = *signalingFence.Impl().timelineSemaphore,
                                .value = syncToken.value,
                                .stageMask = ::vk::PipelineStageFlagBits2::eAllCommands });
 }
@@ -247,13 +253,13 @@ SyncToken VkRHI::SubmitToQueue(QueueType queueType,
                                Span<const ::vk::SemaphoreSubmitInfo> waitSemaphores,
                                std::vector<::vk::SemaphoreSubmitInfo> signalSemaphores)
 {
-    auto& fence = (*fences)[queueType];
+    auto& fence = *fences[queueType];
     auto& queue = queues[queueType];
 
     // Obtain signal value and increment for the next signal.
     u64 signalValue = fence.nextSignalValue++;
 
-    ::vk::SemaphoreSubmitInfo signalInfo{ .semaphore = *fence.timelineSemaphore,
+    ::vk::SemaphoreSubmitInfo signalInfo{ .semaphore = *fence.Impl().timelineSemaphore,
                                           .value = signalValue,
                                           .stageMask = ::vk::PipelineStageFlagBits2::eAllCommands };
     signalSemaphores.push_back(signalInfo);
@@ -541,7 +547,10 @@ void RHI::InitDevice(std::unique_ptr<RHIPhysicalDevice> selectedDevice)
         vk::SetDebugName(*self.ctx, device->getQueue(copyQueueFamily, 0), "Copy Queue");
     }
 
-    self.fences = { vk::VkFence(*device), vk::VkFence(*device), vk::VkFence(*device) };
+    for (std::unique_ptr<RHIFence>& fence : fences)
+    {
+        fence = std::make_unique<vk::VkFence>(*device);
+    }
 
     self.PSOCache = VEX_VK_CHECK <<= device->createPipelineCacheUnique({});
 
@@ -560,9 +569,9 @@ void RHI::InitDevice(std::unique_ptr<RHIPhysicalDevice> selectedDevice)
     }
 }
 
-RHISwapChain RHI::CreateSwapChain(SwapChainDesc& desc, const PlatformWindow& platformWindow)
+std::unique_ptr<RHISwapChain> RHI::CreateSwapChain(SwapChainDesc& desc, const PlatformWindow& platformWindow)
 {
-    return { Impl().ctx, desc, platformWindow };
+    return std::make_unique<vk::VkSwapChain>(Impl().ctx, desc, platformWindow);
 }
 
 std::unique_ptr<RHICommandPool> RHI::CreateCommandPool()
@@ -570,24 +579,25 @@ std::unique_ptr<RHICommandPool> RHI::CreateCommandPool()
     return std::make_unique<vk::VkCommandPool>(*this, Impl().ctx, Impl().queues);
 }
 
-RHIGraphicsPipelineState RHI::CreateGraphicsPipelineState(std::string name, const GraphicsPSOKey& key)
+std::unique_ptr<RHIGraphicsPipelineState> RHI::CreateGraphicsPipelineState(std::string name, const GraphicsPSOKey& key)
 {
-    return { std::move(name), key, Impl().ctx, *Impl().PSOCache };
+    return std::make_unique<vk::VkGraphicsPipelineState>(std::move(name), key, Impl().ctx, *Impl().PSOCache);
 }
 
-RHIComputePipelineState RHI::CreateComputePipelineState(std::string name, const ComputePSOKey& key)
+std::unique_ptr<RHIComputePipelineState> RHI::CreateComputePipelineState(std::string name, const ComputePSOKey& key)
 {
-    return { std::move(name), key, Impl().ctx, *Impl().PSOCache };
+    return std::make_unique<vk::VkComputePipelineState>(std::move(name), key, Impl().ctx, *Impl().PSOCache);
 }
 
-RHIRayTracingPipelineState RHI::CreateRayTracingPipelineState(std::string name, const RayTracingPSOKey& key)
+std::unique_ptr<RHIRayTracingPipelineState> RHI::CreateRayTracingPipelineState(std::string name,
+                                                                               const RayTracingPSOKey& key)
 {
-    return { std::move(name), key, Impl().ctx, *Impl().PSOCache };
+    return std::make_unique<vk::VkRayTracingPipelineState>(std::move(name), key, Impl().ctx, *Impl().PSOCache);
 }
 
-RHIResourceLayout RHI::CreateResourceLayout(RHIDescriptorPool& descriptorPool)
+std::unique_ptr<RHIResourceLayout> RHI::CreateResourceLayout(RHIDescriptorPool& descriptorPool)
 {
-    return { Impl().ctx, descriptorPool };
+    return std::make_unique<vk::VkResourceLayout>(Impl().ctx, descriptorPool.Impl());
 }
 
 std::unique_ptr<RHITexture> RHI::CreateTexture(RHIAllocator& allocator, const TextureDesc& desc)
@@ -600,9 +610,9 @@ std::unique_ptr<RHIBuffer> RHI::CreateBuffer(RHIAllocator& allocator, const Buff
     return std::make_unique<vk::VkBuffer>(Impl().ctx, allocator, desc);
 }
 
-RHIDescriptorPool RHI::CreateDescriptorPool()
+std::unique_ptr<RHIDescriptorPool> RHI::CreateDescriptorPool()
 {
-    return { Impl().ctx };
+    return std::make_unique<vk::VkDescriptorPool>(Impl().ctx);
 }
 
 std::unique_ptr<RHIAllocator> RHI::CreateAllocator()
@@ -610,9 +620,9 @@ std::unique_ptr<RHIAllocator> RHI::CreateAllocator()
     return std::make_unique<vk::VkAllocator>(Impl().ctx);
 }
 
-RHITimestampQueryPool RHI::CreateTimestampQueryPool(RHIAllocator& allocator)
+std::unique_ptr<RHITimestampQueryPool> RHI::CreateTimestampQueryPool(RHIAllocator& allocator)
 {
-    return { Impl().ctx, *this, allocator };
+    return std::make_unique<vk::VkTimestampQueryPool>(Impl().ctx, *this, allocator);
 }
 
 std::unique_ptr<RHIAccelerationStructure> RHI::CreateAS(const AccelerationStructureDesc& desc)
@@ -620,37 +630,9 @@ std::unique_ptr<RHIAccelerationStructure> RHI::CreateAS(const AccelerationStruct
     return std::make_unique<vk::VkAccelerationStructure>(Impl().ctx, desc);
 }
 
-void RHI::WaitForTokenOnCPU(const SyncToken& syncToken)
-{
-    auto& fence = (*Impl().fences)[syncToken.queueType];
-    fence.WaitOnCPU(syncToken.value);
-}
-
-bool RHI::IsTokenComplete(const SyncToken& syncToken) const
-{
-    auto& fence = (*Impl().fences)[syncToken.queueType];
-    return fence.GetValue() >= syncToken.value;
-}
-
 void RHI::WaitForTokenOnGPU(QueueType waitingQueue, const SyncToken& waitFor)
 {
     Impl().pendingWaits[waitingQueue].push_back(waitFor);
-}
-
-std::array<SyncToken, QueueTypes::Count> RHI::GetMostRecentSyncTokenPerQueue() const
-{
-    auto& self = Impl();
-    auto& fences = self.fences;
-
-    std::array<SyncToken, QueueTypes::Count> highestSyncTokens;
-
-    for (u8 i = 0; i < QueueTypes::Count; ++i)
-    {
-        highestSyncTokens[i] = { static_cast<QueueType>(i),
-                                 ((*fences)[i].nextSignalValue != 0) * ((*fences)[i].nextSignalValue - 1) };
-    }
-
-    return highestSyncTokens;
 }
 
 std::vector<SyncToken> RHI::Submit(Span<const NonNullPtr<RHICommandList>> commandLists,
@@ -717,7 +699,6 @@ void RHI::FlushGPU()
 {
     auto& self = Impl();
     auto& queues = self.queues;
-    auto& fences = self.fences;
     auto& device = self.ctx->device;
 
     for (u8 i = 0; i < QueueTypes::Count; ++i)
@@ -736,11 +717,11 @@ void RHI::FlushGPU()
         }
 
         // We want to wait for the most recently queued up signal (aka nextSignalValue - 1).
-        const auto& fence = (*fences)[queueType];
+        const auto& fence = *fences[queueType];
         const u64 waitValue = fence.nextSignalValue - 1;
         const ::vk::SemaphoreWaitInfo flushWaitInfo{
             .semaphoreCount = 1,
-            .pSemaphores = &*fence.timelineSemaphore,
+            .pSemaphores = &*fence.Impl().timelineSemaphore,
             .pValues = &waitValue,
         };
         VEX_VK_CHECK << device->waitSemaphores(&flushWaitInfo, std::numeric_limits<u64>::max());

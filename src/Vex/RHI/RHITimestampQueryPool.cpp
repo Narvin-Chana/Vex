@@ -4,12 +4,14 @@
 
 #include <Vex/RHI/MappedMemory.h>
 #include <Vex/RHI/RHI.h>
+#include <Vex/RHI/RHIBarrier.h>
+#include <Vex/RHI/RHIBuffer.h>
 #include <Vex/RHI/RHICommandList.h>
 
 namespace vex
 {
 
-QueryHandle RHITimestampQueryPoolBase::AllocateQuery(QueueType queueType)
+QueryHandle RHITimestampQueryPool::AllocateQuery(QueueType queueType)
 {
     if (inFlightQueries.ElementCount() == MaxInFlightQueriesCount)
     {
@@ -22,7 +24,7 @@ QueryHandle RHITimestampQueryPoolBase::AllocateQuery(QueueType queueType)
     return inFlightQueries.AllocateElement({ GInfiniteSyncTokens[queueType], false });
 }
 
-std::expected<Query, QueryStatus> RHITimestampQueryPoolBase::GetQueryData(QueryHandle handle)
+std::expected<Query, QueryStatus> RHITimestampQueryPool::GetQueryData(QueryHandle handle)
 {
     ResolveQueries();
 
@@ -39,7 +41,7 @@ std::expected<Query, QueryStatus> RHITimestampQueryPoolBase::GetQueryData(QueryH
     return std::unexpected{ QueryStatus::OutOfDate };
 }
 
-void RHITimestampQueryPoolBase::CleanupQueries()
+void RHITimestampQueryPool::CleanupQueries()
 {
     generation++;
 
@@ -69,7 +71,9 @@ void RHITimestampQueryPoolBase::CleanupQueries()
     }
 }
 
-RHITimestampQueryPoolBase::RHITimestampQueryPoolBase(RHI& rhi, RHIAllocator& allocator)
+RHITimestampQueryPool::~RHITimestampQueryPool() = default;
+
+RHITimestampQueryPool::RHITimestampQueryPool(RHI& rhi, RHIAllocator& allocator)
     : timestampBuffer{ rhi.CreateBuffer(allocator,
                                         { .name = "TimestampQueryReadback",
                                           .byteSize = sizeof(u64) * MaxInFlightTimestampCount,
@@ -80,7 +84,7 @@ RHITimestampQueryPoolBase::RHITimestampQueryPoolBase(RHI& rhi, RHIAllocator& all
     inFlightQueries.Resize(MaxInFlightQueriesCount);
 }
 
-void RHITimestampQueryPoolBase::FetchQueriesTimestamps(RHICommandList& cmdList, Span<QueryHandle> handles)
+void RHITimestampQueryPool::FetchQueriesTimestamps(RHICommandList& cmdList, Span<QueryHandle> handles)
 {
     struct QueryRange
     {
@@ -132,7 +136,7 @@ void RHITimestampQueryPoolBase::FetchQueriesTimestamps(RHICommandList& cmdList, 
                          {});
 }
 
-void RHITimestampQueryPoolBase::UpdateSyncTokens(SyncToken token, Span<const QueryHandle> queries)
+void RHITimestampQueryPool::UpdateSyncTokens(SyncToken token, Span<const QueryHandle> queries)
 {
     for (QueryHandle query : queries)
     {
@@ -140,7 +144,7 @@ void RHITimestampQueryPoolBase::UpdateSyncTokens(SyncToken token, Span<const Que
     }
 }
 
-void RHITimestampQueryPoolBase::ResolveQueries()
+void RHITimestampQueryPool::ResolveQueries()
 {
     const MappedMemory mem{ *timestampBuffer };
     std::span mappedRange = { reinterpret_cast<const u64*>(mem.GetMappedRange().data()), MaxInFlightTimestampCount };
@@ -165,7 +169,7 @@ void RHITimestampQueryPoolBase::ResolveQueries()
     }
 }
 
-RHIBuffer& RHITimestampQueryPoolBase::GetTimestampBuffer()
+RHIBuffer& RHITimestampQueryPool::GetTimestampBuffer()
 {
     return *timestampBuffer;
 }

@@ -5,7 +5,7 @@
 namespace vex
 {
 
-RHIDescriptorPoolBase::RHIDescriptorPoolBase()
+RHIDescriptorPool::RHIDescriptorPool()
     : allocator({
           .generations = std::vector<u8>(GDefaultDescriptorPoolSize),
           .handles = FreeListAllocator(GDefaultDescriptorPoolSize),
@@ -13,7 +13,7 @@ RHIDescriptorPoolBase::RHIDescriptorPoolBase()
 {
 }
 
-BindlessHandle RHIDescriptorPoolBase::AllocateStaticDescriptor(DescriptorType descriptorType)
+BindlessHandle RHIDescriptorPool::AllocateStaticDescriptor(DescriptorType descriptorType)
 {
     auto& [generations, handles] = descriptorType == DescriptorType::Resource ? allocator : samplerAllocator;
     if (handles.freeIndices.empty())
@@ -27,7 +27,7 @@ BindlessHandle RHIDescriptorPoolBase::AllocateStaticDescriptor(DescriptorType de
     return BindlessHandle::CreateHandle(index, generations[index]);
 }
 
-void RHIDescriptorPoolBase::FreeStaticDescriptor(DescriptorType descriptorType, BindlessHandle handle)
+void RHIDescriptorPool::FreeStaticDescriptor(DescriptorType descriptorType, BindlessHandle handle)
 {
     VEX_ASSERT(IsValid(descriptorType, handle));
     auto& [generations, handles] = descriptorType == DescriptorType::Resource ? allocator : samplerAllocator;
@@ -38,7 +38,7 @@ void RHIDescriptorPoolBase::FreeStaticDescriptor(DescriptorType descriptorType, 
     CopyNullDescriptor(descriptorType, index);
 }
 
-bool RHIDescriptorPoolBase::IsValid(DescriptorType descriptorType, BindlessHandle handle) const
+bool RHIDescriptorPool::IsValid(DescriptorType descriptorType, BindlessHandle handle) const
 {
     return handle.IsValid() &&
            handle.GetGeneration() == (descriptorType == DescriptorType::Resource ? allocator : samplerAllocator)

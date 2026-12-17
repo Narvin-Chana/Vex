@@ -8,16 +8,8 @@
 namespace vex::dx12
 {
 
-double DX12TimestampQueryPool::GetTimestampPeriod(QueueType queueType)
-{
-    u64 frequency;
-    rhi->Impl().GetNativeQueue(queueType)->GetTimestampFrequency(&frequency);
-    return static_cast<double>(frequency);
-}
-
 DX12TimestampQueryPool::DX12TimestampQueryPool(RHI& rhi, RHIAllocator& allocator)
-    : RHITimestampQueryPoolBase(rhi, allocator)
-    , rhi{ rhi }
+    : RHITimestampQueryPool(rhi, allocator)
 {
     D3D12_QUERY_HEAP_DESC heapDesc{};
     heapDesc.Count = MaxInFlightQueriesCount * 2;
@@ -26,3 +18,15 @@ DX12TimestampQueryPool::DX12TimestampQueryPool(RHI& rhi, RHIAllocator& allocator
 }
 
 } // namespace vex::dx12
+
+namespace vex
+{
+
+double RHITimestampQueryPool::GetTimestampPeriod(QueueType queueType)
+{
+    u64 frequency;
+    rhi->Impl().GetNativeQueue(queueType)->GetTimestampFrequency(&frequency);
+    return static_cast<double>(frequency);
+}
+
+} // namespace vex

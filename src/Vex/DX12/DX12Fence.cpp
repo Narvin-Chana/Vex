@@ -1,7 +1,6 @@
 #include "DX12Fence.h"
 
 #include <Vex/Core/Logger.h>
-
 #include <Vex/Core/Platform/Windows/HRChecker.h>
 
 namespace vex::dx12
@@ -21,31 +20,21 @@ DX12Fence::~DX12Fence()
     }
 }
 
-DX12Fence::DX12Fence(DX12Fence&& other)
-    : RHIFenceBase(other)
-    , fence(std::move(other.fence))
-    , eventHandle(std::exchange(other.eventHandle, nullptr))
-{
-}
+} // namespace vex::dx12
 
-DX12Fence& DX12Fence::operator=(DX12Fence&& other)
+namespace vex
 {
-    if (this != &other)
-    {
-        RHIFenceBase::operator=(other);
-        fence = std::move(other.fence);
-        std::swap(eventHandle, other.eventHandle);
-    }
-    return *this;
-}
 
-u64 DX12Fence::GetValue() const
+u64 RHIFence::GetValue() const
 {
+    auto& fence = Impl().fence;
     return fence->GetCompletedValue();
 }
 
-void DX12Fence::WaitOnCPU(u64 value) const
+void RHIFence::WaitOnCPU(u64 value) const
 {
+    auto& fence = Impl().fence;
+    auto& eventHandle = Impl().eventHandle;
     if (GetValue() < value)
     {
         chk << fence->SetEventOnCompletion(value, eventHandle);
@@ -53,9 +42,10 @@ void DX12Fence::WaitOnCPU(u64 value) const
     }
 }
 
-void DX12Fence::SignalOnCPU(u64 value)
+void RHIFence::SignalOnCPU(u64 value)
 {
+    auto& fence = Impl().fence;
     fence->Signal(value);
 }
 
-} // namespace vex::dx12
+} // namespace vex

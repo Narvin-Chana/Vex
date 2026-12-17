@@ -4,7 +4,9 @@
 
 #include <Vex/Core/Logger.h>
 
+#include <Vex/RHI/RHIFence.h>
 #include <Vex/RHI/RHIPhysicalDevice.h>
+#include <Vex/RHI/Synchronization.h>
 
 namespace vex
 {
@@ -13,6 +15,11 @@ namespace RHI_Internal
 {
 static bool GRHIExists = false;
 } // namespace RHI_Internal
+
+RHI::RHI(const CreateRHIDesc& desc)
+    : settings{ desc.creation, desc.runtime }
+{
+}
 
 RHI::~RHI()
 {
@@ -70,6 +77,29 @@ std::unique_ptr<RHI> CreateRHI(const CreateRHIDesc& desc)
     rhi->InitDevice(std::move(physicalDevice));
 
     return rhi;
+}
+
+void RHI::WaitForTokenOnCPU(const SyncToken& syncToken)
+{
+    fences[syncToken.queueType]->WaitOnCPU(syncToken.value);
+}
+
+bool RHI::IsTokenComplete(const SyncToken& syncToken) const
+{
+    return fences[syncToken.queueType]->GetValue() >= syncToken.value;
+}
+
+std::array<SyncToken, QueueTypes::Count> RHI::GetMostRecentSyncTokenPerQueue() const
+{
+    std::array<SyncToken, QueueTypes::Count> highestSyncTokens;
+
+    for (u8 i = 0; i < QueueTypes::Count; ++i)
+    {
+        highestSyncTokens[i] = { static_cast<QueueType>(i),
+                                 (fences[i]->nextSignalValue != 0) * (fences[i]->nextSignalValue - 1) };
+    }
+
+    return highestSyncTokens;
 }
 
 } // namespace vex

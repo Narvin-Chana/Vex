@@ -5,29 +5,26 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <unordered_map>
 #include <vector>
 
 #include <Vex/Core/Containers/FreeList.h>
 #include <Vex/Core/Containers/Span.h>
 #include <Vex/Core/Platform/PlatformWindow.h>
-#include <Vex/Core/Utility/MaybeUninitialized.h>
 #include <Vex/Core/Utility/MoveOnlyFunction.h>
-#include <Vex/Framework/PipelineStateCache.h>
+#include <Vex/Core/Utility/NonNullPtr.h>
 #include <Vex/Framework/ResourceCleanup.h>
 #include <Vex/Framework/ResourceHandles.h>
 #include <Vex/Framework/TextureStateMap.h>
 
 #include <Vex/RHI/AccelerationStructure.h>
+#include <Vex/RHI/DeviceSettings.h>
 #include <Vex/RHI/MappedMemory.h>
+#include <Vex/RHI/PhysicalDevice.h>
+#include <Vex/RHI/Query.h>
 #include <Vex/RHI/QueueType.h>
-#include <Vex/RHI/RHI.h>
-#include <Vex/RHI/RHIAllocator.h>
-#include <Vex/RHI/RHICommandPool.h>
 #include <Vex/RHI/RHIFwd.h>
-#include <Vex/RHI/RHIImpl/RHIDescriptorPool.h>
-#include <Vex/RHI/RHIImpl/RHISwapChain.h>
-#include <Vex/RHI/RHIImpl/RHITimestampQueryPool.h>
-#include <Vex/RHI/RHIPhysicalDevice.h>
+#include <Vex/RHI/SwapChain.h>
 #include <Vex/RHI/Synchronization.h>
 #include <Vex/RHI/TextureSampler.h>
 
@@ -35,6 +32,7 @@ namespace vex
 {
 class TextureReadbackContext;
 class CommandContext;
+class PipelineStateCache;
 struct Texture;
 struct TextureBinding;
 struct BufferBinding;
@@ -194,10 +192,11 @@ public:
 private:
     void EnqueueCPUWork(CPUCallback&& callback, Span<const SyncToken> tokens);
     void ExecuteCPUWork();
+    std::array<SyncToken, QueueTypes::Count> GetMostRecentSyncTokens() const;
     template <class... Ts>
     void DeferDestruction(Ts&&... objects)
     {
-        EnqueueCPUWork([... held = std::forward<Ts>(objects)]() mutable {}, rhi->GetMostRecentSyncTokenPerQueue());
+        EnqueueCPUWork([... held = std::forward<Ts>(objects)]() mutable {}, GetMostRecentSyncTokens());
     }
 
     std::optional<SyncToken> FlushPendingInitializations(Span<const CommandContext> commandContexts);
@@ -234,15 +233,15 @@ private:
     std::unique_ptr<RHICommandPool> commandPool;
 
     // Used for allocating/freeing bindless descriptors for resources and samplers.
-    MaybeUninitialized<RHIDescriptorPool> descriptorPool;
+    std::unique_ptr<RHIDescriptorPool> descriptorPool;
 
-    MaybeUninitialized<PipelineStateCache> psCache;
+    std::unique_ptr<PipelineStateCache> psCache;
 
     std::unique_ptr<RHIAllocator> allocator;
 
-    MaybeUninitialized<RHISwapChain> swapChain;
+    std::unique_ptr<RHISwapChain> swapChain;
 
-    MaybeUninitialized<RHITimestampQueryPool> queryPool;
+    std::unique_ptr<RHITimestampQueryPool> queryPool;
 
     // Converts from the Handle to the actual underlying RHI resource.
     FreeList<std::unique_ptr<RHITexture>, TextureHandle> textureRegistry;

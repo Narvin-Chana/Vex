@@ -132,15 +132,15 @@ void RHIBuffer::AllocateBindlessHandle(RHIDescriptorPool& descriptorPool,
                                        BindlessHandle handle,
                                        const BufferViewDesc& viewDesc)
 {
-    descriptorPool.GetBindlessSet().UpdateDescriptor(handle,
-                                                     viewDesc.usage == BufferBindingUsage::UniformBuffer
-                                                         ? ::vk::DescriptorType::eUniformBuffer
-                                                         : ::vk::DescriptorType::eStorageBuffer,
-                                                     ::vk::DescriptorBufferInfo{
-                                                         .buffer = *Impl().buffer,
-                                                         .offset = viewDesc.region.byteOffset,
-                                                         .range = viewDesc.region.GetByteSize(desc),
-                                                     });
+    descriptorPool.Impl().GetBindlessSet().UpdateDescriptor(handle,
+                                                            viewDesc.usage == BufferBindingUsage::UniformBuffer
+                                                                ? ::vk::DescriptorType::eUniformBuffer
+                                                                : ::vk::DescriptorType::eStorageBuffer,
+                                                            ::vk::DescriptorBufferInfo{
+                                                                .buffer = *Impl().buffer,
+                                                                .offset = viewDesc.region.byteOffset,
+                                                                .range = viewDesc.region.GetByteSize(desc),
+                                                            });
 }
 
 } // namespace vex

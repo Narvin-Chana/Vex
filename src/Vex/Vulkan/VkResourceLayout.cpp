@@ -30,36 +30,6 @@ VkResourceLayout::VkResourceLayout(NonNullPtr<VkGPUContext> ctx, NonNullPtr<VkDe
     return *samplerSet->descriptorSet;
 }
 
-void VkResourceLayout::Cleanup(std::vector<RHIDeferredRelease>& deferredReleases)
-{
-    if (pipelineLayout)
-    {
-        deferredReleases.emplace_back(std::move(pipelineLayout));
-    }
-
-    for (::vk::UniqueSampler& vkSampler : vkSamplers)
-    {
-        deferredReleases.emplace_back(std::move(vkSampler));
-    }
-    vkSamplers.clear();
-
-    if (samplerSet)
-    {
-        deferredReleases.emplace_back(std::move(samplerSet->descriptorSet));
-        deferredReleases.emplace_back(std::move(samplerSet->descriptorLayout));
-        samplerSet.reset();
-    }
-}
-
-void VkResourceLayout::Compile()
-{
-    std::array<::vk::DescriptorType, GMaxStaticSamplerCount> descriptorTypes{};
-    std::fill_n(descriptorTypes.begin(), staticSamplers.size(), ::vk::DescriptorType::eSampler);
-    samplerSet = VkDescriptorSet(ctx, *descriptorPool->descriptorPool, descriptorTypes);
-
-    pipelineLayout = CreateLayout();
-}
-
 ::vk::ShaderStageFlags VkResourceLayout::GetPushConstantStageFlags()
 {
     return ::vk::ShaderStageFlagBits::eAll;
@@ -103,3 +73,45 @@ void VkResourceLayout::Compile()
 }
 
 } // namespace vex::vk
+
+namespace vex
+{
+
+void RHIResourceLayout::Cleanup(std::vector<std::unique_ptr<RHIObject>>& deferredReleases)
+{
+    auto& pipelineLayout = Impl().pipelineLayout;
+    auto& samplerSet = Impl().samplerSet;
+    auto& vkSamplers = Impl().vkSamplers;
+    if (pipelineLayout)
+    {
+        deferredReleases.emplace_back(std::make_unique<vk::VkDeferredRelease>(std::move(pipelineLayout)));
+    }
+
+    for (::vk::UniqueSampler& vkSampler : vkSamplers)
+    {
+        deferredReleases.emplace_back(std::make_unique<vk::VkDeferredRelease>(std::move(vkSampler)));
+    }
+    vkSamplers.clear();
+
+    if (samplerSet)
+    {
+        deferredReleases.emplace_back(std::make_unique<vk::VkDeferredRelease>(std::move(samplerSet->descriptorSet)));
+        deferredReleases.emplace_back(std::make_unique<vk::VkDeferredRelease>(std::move(samplerSet->descriptorLayout)));
+        samplerSet.reset();
+    }
+}
+
+void RHIResourceLayout::Compile()
+{
+    auto& ctx = Impl().ctx;
+    auto& descriptorPool = Impl().descriptorPool;
+    auto& pipelineLayout = Impl().pipelineLayout;
+    auto& samplerSet = Impl().samplerSet;
+    std::array<::vk::DescriptorType, GMaxStaticSamplerCount> descriptorTypes{};
+    std::fill_n(descriptorTypes.begin(), staticSamplers.size(), ::vk::DescriptorType::eSampler);
+    samplerSet = vk::VkDescriptorSet(ctx, *descriptorPool->descriptorPool, descriptorTypes);
+
+    pipelineLayout = Impl().CreateLayout();
+}
+
+} // namespace vex

@@ -4,13 +4,15 @@
 #include <utility>
 #include <variant>
 
+#include <Vex/RHI/RHIObject.h>
+
 #include <Vex/Vulkan/VkHeaders.h>
 
 namespace vex::vk
 {
 
 // Holds a native object that must stay alive until in-flight GPU work referencing it has completed.
-class VkDeferredRelease
+class VkDeferredRelease final : public RHIObject
 {
     using Object = std::variant<::vk::UniquePipeline,
                                 ::vk::UniquePipelineLayout,
@@ -24,11 +26,6 @@ public:
     explicit VkDeferredRelease(T&& object)
         : object(std::forward<T>(object))
     {
-    }
-
-    void Release()
-    {
-        std::visit([](auto& handle) { handle.reset(); }, object);
     }
 
 private:

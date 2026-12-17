@@ -1,9 +1,21 @@
 module;
 #include <Vex.h>
 // Needed for access to RHI internals.
+#include <Vex/Framework/PipelineStateCache.h>
+
+#include <Vex/RHI/RHI.h>
+#include <Vex/RHI/RHIAccelerationStructure.h>
+#include <Vex/RHI/RHIAllocator.h>
+#include <Vex/RHI/RHIBuffer.h>
 #include <Vex/RHI/RHICommandList.h>
-#include <Vex/RHI/RHIImpl/RHIDescriptorPool.h>
-#include <Vex/RHI/RHIImpl/RHIResourceLayout.h>
+#include <Vex/RHI/RHICommandPool.h>
+#include <Vex/RHI/RHIDescriptorPool.h>
+#include <Vex/RHI/RHIPhysicalDevice.h>
+#include <Vex/RHI/RHIResourceLayout.h>
+#include <Vex/RHI/RHIScopedGPUEvent.h>
+#include <Vex/RHI/RHISwapChain.h>
+#include <Vex/RHI/RHITexture.h>
+#include <Vex/RHI/RHITimestampQueryPool.h>
 #if VEX_DX12
 #include <Vex/DX12/DX12Formats.h>
 #include <Vex/DX12/DX12RHI.h>

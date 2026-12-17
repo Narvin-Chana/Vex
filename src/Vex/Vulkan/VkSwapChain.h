@@ -28,27 +28,12 @@ struct VkSwapChainSupportDetails
     }
 };
 
-class VkSwapChain final : public RHISwapChainBase
+class VkSwapChain final : public RHISwapChain
 {
-
+public:
 public:
     VkSwapChain(NonNullPtr<VkGPUContext> ctx, SwapChainDesc& desc, const PlatformWindow& platformWindow);
 
-    virtual void RecreateSwapChain(u32 width, u32 height) override;
-    virtual bool NeedsRecreation() const override;
-    virtual bool CanRecreate() override;
-
-    virtual TextureDesc GetBackBufferTextureDescription() const override;
-
-    virtual ColorSpace GetValidColorSpace(ColorSpace preferredColorSpace) const override;
-
-    virtual std::unique_ptr<RHITexture> AcquireBackBuffer(u8 frameIndex) override;
-    virtual SyncToken Present(u8 frameIndex,
-                              RHI& rhi,
-                              NonNullPtr<RHICommandList> commandList,
-                              Span<const SyncToken> dependencies) override;
-
-private:
     void InitSwapchainResource(u32 width, u32 height);
     ::vk::SurfaceFormatKHR GetBestSurfaceFormat(const VkSwapChainSupportDetails& details);
 
@@ -70,8 +55,12 @@ private:
 
     u32 currentBackbufferId = 0;
     u32 width, height;
-
-    friend class VkRHI;
 };
 
 } // namespace vex::vk
+
+template <>
+struct vex::RHIImplType<vex::RHISwapChain>
+{
+    using Type = vk::VkSwapChain;
+};

@@ -2,6 +2,8 @@
 
 #include <optional>
 
+#include <WinPixEventRuntime/pix3.h>
+
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Platform/Windows/HRChecker.h>
 #include <Vex/Core/Utility/Algorithms.h>
@@ -20,7 +22,6 @@
 #include <Vex/DX12/DX12PhysicalDevice.h>
 #include <Vex/DX12/DX12PipelineState.h>
 #include <Vex/DX12/DX12ResourceLayout.h>
-#include <Vex/DX12/DX12ScopedGPUEvent.h>
 #include <Vex/DX12/DX12Texture.h>
 #include <Vex/DX12/DX12TimestampQueryPool.h>
 
@@ -130,7 +131,6 @@ namespace vex
 void RHICommandList::BeginRecording()
 {
     auto& ctx = Impl().ctx;
-    auto& emitGPUScopedEvents = Impl().emitGPUScopedEvents;
     auto& commandList = Impl().commandList;
     auto& commandAllocator = Impl().commandAllocator;
     emitGPUScopedEvents = ctx->settings->runtime.emitGPUScopedEvents;
@@ -175,7 +175,7 @@ void RHICommandList::SetPipelineState(const RHIGraphicsPipelineState& graphicsPi
 {
     auto& commandList = Impl().commandList;
     auto& boundPipelineState = Impl().boundPipelineState;
-    ID3D12PipelineState* pipelineState = graphicsPipelineState.graphicsPSO.Get();
+    ID3D12PipelineState* pipelineState = graphicsPipelineState.Impl().graphicsPSO.Get();
     if (pipelineState == boundPipelineState)
     {
         return;
@@ -188,7 +188,7 @@ void RHICommandList::SetPipelineState(const RHIComputePipelineState& computePipe
 {
     auto& commandList = Impl().commandList;
     auto& boundPipelineState = Impl().boundPipelineState;
-    ID3D12PipelineState* pipelineState = computePipelineState.computePSO.Get();
+    ID3D12PipelineState* pipelineState = computePipelineState.Impl().computePSO.Get();
     if (pipelineState == boundPipelineState)
     {
         return;
@@ -201,7 +201,7 @@ void RHICommandList::SetPipelineState(const RHIRayTracingPipelineState& rayTraci
 {
     auto& commandList = Impl().commandList;
     auto& boundPipelineState = Impl().boundPipelineState;
-    ID3D12StateObject* stateObject = rayTracingPipelineState.stateObject.Get();
+    ID3D12StateObject* stateObject = rayTracingPipelineState.Impl().stateObject.Get();
     if (stateObject == boundPipelineState)
     {
         return;
@@ -225,7 +225,7 @@ void RHICommandList::SetLayout(CommandListBindPoint bindPoint, RHIResourceLayout
               bindPoint);
 
     // Set root signature.
-    ID3D12RootSignature* globalRootSignature = layout.GetRootSignature().Get();
+    ID3D12RootSignature* globalRootSignature = layout.Impl().GetRootSignature().Get();
     switch (bindPoint)
     {
     case CommandListBindPoint::Graphics:
@@ -275,8 +275,8 @@ void RHICommandList::SetDescriptorPool(RHIDescriptorPool& descriptorPool, RHIRes
 {
     auto& commandList = Impl().commandList;
     const std::array heaps{
-        descriptorPool.GetNativeDescriptorHeap().Get(),
-        descriptorPool.GetNativeSamplerDescriptorHeap().Get(),
+        descriptorPool.Impl().GetNativeDescriptorHeap().Get(),
+        descriptorPool.Impl().GetNativeSamplerDescriptorHeap().Get(),
     };
     commandList->SetDescriptorHeaps(heaps.size(), heaps.data());
 }
@@ -682,7 +682,7 @@ void RHICommandList::TraceRays(const TraceRaysDesc& rayTracingArgs,
         .Depth = rayTracingArgs.depth,
     };
 
-    rayTracingPipelineState.PrepareDispatchRays(rayDesc, rayTracingArgs);
+    rayTracingPipelineState.Impl().PrepareDispatchRays(rayDesc, rayTracingArgs);
 
     switch (type)
     {
@@ -794,7 +794,7 @@ QueryHandle RHICommandList::BeginTimestampQuery()
 {
     auto& commandList = Impl().commandList;
     QueryHandle handle = queryPool->AllocateQuery(GetQueue());
-    commandList->EndQuery(queryPool->GetNativeQueryHeap(), D3D12_QUERY_TYPE_TIMESTAMP, handle.GetIndex() * 2);
+    commandList->EndQuery(queryPool->Impl().GetNativeQueryHeap(), D3D12_QUERY_TYPE_TIMESTAMP, handle.GetIndex() * 2);
     queries.push_back(handle);
     return handle;
 }
@@ -802,13 +802,15 @@ QueryHandle RHICommandList::BeginTimestampQuery()
 void RHICommandList::EndTimestampQuery(QueryHandle handle)
 {
     auto& commandList = Impl().commandList;
-    commandList->EndQuery(queryPool->GetNativeQueryHeap(), D3D12_QUERY_TYPE_TIMESTAMP, handle.GetIndex() * 2 + 1);
+    commandList->EndQuery(queryPool->Impl().GetNativeQueryHeap(),
+                          D3D12_QUERY_TYPE_TIMESTAMP,
+                          handle.GetIndex() * 2 + 1);
 }
 
 void RHICommandList::ResolveTimestampQueries(u32 firstQuery, u32 queryCount)
 {
     auto& commandList = Impl().commandList;
-    commandList->ResolveQueryData(queryPool->GetNativeQueryHeap(),
+    commandList->ResolveQueryData(queryPool->Impl().GetNativeQueryHeap(),
                                   D3D12_QUERY_TYPE_TIMESTAMP,
                                   firstQuery,
                                   queryCount,
@@ -860,10 +862,18 @@ void RHICommandList::BuildTLAS(RHIAccelerationStructure& as,
     commandList->BuildRaytracingAccelerationStructure(&buildDesc, 0, nullptr);
 }
 
-RHIScopedGPUEvent RHICommandList::CreateScopedMarker(const char* label, std::array<float, 3> labelColor)
+void RHICommandList::EmitBeginEvent(const char* label, std::array<float, 3> color)
 {
-    auto& emitGPUScopedEvents = Impl().emitGPUScopedEvents;
-    return { Impl(), emitGPUScopedEvents, label, labelColor };
+    PIXBeginEvent(Impl().commandList.Get(),
+                  PIX_COLOR(static_cast<BYTE>(color[0] * 255.0f),
+                            static_cast<BYTE>(color[1] * 255.0f),
+                            static_cast<BYTE>(color[2] * 255.0f)),
+                  label);
+}
+
+void RHICommandList::EmitEndEvent()
+{
+    PIXEndEvent(Impl().commandList.Get());
 }
 
 } // namespace vex

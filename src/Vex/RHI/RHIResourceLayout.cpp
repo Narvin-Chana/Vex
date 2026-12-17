@@ -6,10 +6,8 @@
 namespace vex
 {
 
-RHIResourceLayoutBase::RHIResourceLayoutBase() = default;
-
-void RHIResourceLayoutBase::SetStaticSamplers(Span<const StaticTextureSampler> newSamplers,
-                                              std::vector<RHIDeferredRelease>& deferredReleases)
+void RHIResourceLayout::SetStaticSamplers(Span<const StaticTextureSampler> newSamplers,
+                                          std::vector<std::unique_ptr<RHIObject>>& deferredReleases)
 {
     VEX_CHECK(newSamplers.size() <= GMaxStaticSamplerCount,
               "Cannot set {} static samplers, the maximum is {}.",
@@ -21,12 +19,12 @@ void RHIResourceLayoutBase::SetStaticSamplers(Span<const StaticTextureSampler> n
     Rebuild();
 }
 
-Span<const StaticTextureSampler> RHIResourceLayoutBase::GetStaticSamplers() const
+Span<const StaticTextureSampler> RHIResourceLayout::GetStaticSamplers() const
 {
     return staticSamplers;
 }
 
-void RHIResourceLayoutBase::Rebuild()
+void RHIResourceLayout::Rebuild()
 {
     Compile();
     ++version;

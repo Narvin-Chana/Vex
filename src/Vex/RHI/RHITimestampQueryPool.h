@@ -1,36 +1,21 @@
 ﻿#pragma once
 
 #include <expected>
+#include <memory>
+#include <unordered_map>
 
 #include <Vex/Core/Containers/FreeList.h>
+#include <Vex/Core/Utility/NonNullPtr.h>
 
-#include <Vex/RHI/RHIBuffer.h>
+#include <Vex/RHI/Query.h>
+#include <Vex/RHI/RHIFwd.h>
+#include <Vex/RHI/RHIObject.h>
 #include <Vex/RHI/Synchronization.h>
 
 namespace vex
 {
 
-enum class QueryStatus
-{
-    // Result was not returned by GPU yet
-    NotReady,
-    // Resolved query data was cleaned up due to long lifetime
-    OutOfDate
-};
-
-struct Query
-{
-    double durationMs;
-    u64 timestampInterval;
-};
-
-struct QueryHandle : Handle64<QueryHandle>
-{
-};
-
-inline constexpr QueryHandle GInvalidQueryHandle{};
-
-class RHITimestampQueryPoolBase
+class RHITimestampQueryPool : public RHIObject
 {
 protected:
     // Increase this value if we reach the max Handle too fast.
@@ -59,7 +44,7 @@ protected:
     NonNullPtr<RHI> rhi;
 
     // Returns the tick rate in ticks/seconds
-    virtual double GetTimestampPeriod(QueueType queueType) = 0;
+    double GetTimestampPeriod(QueueType queueType);
 
     // Cleans up the resolved queries map of the generation - 2 queries. (They are very old)
     // This is mostly to save memory. We could store them forever if we decided to until we have handle limitations
@@ -68,8 +53,15 @@ protected:
     // Copies the queries that are completed from the mapped buffer memory to the cache
     void ResolveQueries();
 
+protected:
+    RHITimestampQueryPool(RHI& rhi, RHIAllocator& allocator);
+
 public:
-    RHITimestampQueryPoolBase(RHI& rhi, RHIAllocator& allocator);
+    ~RHITimestampQueryPool() override;
+    RHITimestampQueryPool(const RHITimestampQueryPool&) = delete;
+    RHITimestampQueryPool& operator=(const RHITimestampQueryPool&) = delete;
+    RHITimestampQueryPool(RHITimestampQueryPool&&) = delete;
+    RHITimestampQueryPool& operator=(RHITimestampQueryPool&&) = delete;
 
     // Transfer recorded data from GPU to mappable buffer for a specific set of queries on a command list
     void FetchQueriesTimestamps(RHICommandList& cmdList, Span<QueryHandle> handles);

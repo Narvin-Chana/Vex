@@ -6,7 +6,7 @@
 
 #include <Vex/Core/Types.h>
 
-#include <Vex/RHI/RHITexture.h>
+#include <Vex/RHI/Barrier.h>
 #include <Vex/RHI/Texture.h>
 
 namespace vex

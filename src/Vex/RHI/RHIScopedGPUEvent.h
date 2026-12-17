@@ -1,8 +1,6 @@
-﻿#pragma once
+#pragma once
 
 #include <array>
-#include <string>
-#include <string_view>
 
 #include <Vex/Core/Utility/NonNullPtr.h>
 
@@ -11,22 +9,17 @@
 namespace vex
 {
 
-class RHIScopedGPUEventBase
+class RHIScopedGPUEvent
 {
-protected:
-    RHIScopedGPUEventBase(NonNullPtr<RHICommandList> commandList, std::string_view label, std::array<float, 3> color);
-    ~RHIScopedGPUEventBase();
+public:
+    RHIScopedGPUEvent(NonNullPtr<RHICommandList> commandList, const char* label, std::array<float, 3> color);
+    ~RHIScopedGPUEvent();
 
-    RHIScopedGPUEventBase(const RHIScopedGPUEventBase&) = delete;
-    RHIScopedGPUEventBase& operator=(RHIScopedGPUEventBase&) = delete;
+    RHIScopedGPUEvent(const RHIScopedGPUEvent&) = delete;
+    RHIScopedGPUEvent& operator=(const RHIScopedGPUEvent&) = delete;
 
-    RHIScopedGPUEventBase(RHIScopedGPUEventBase&& other);
-    RHIScopedGPUEventBase& operator=(RHIScopedGPUEventBase&& other);
-
+private:
     NonNullPtr<RHICommandList> commandList;
-    bool emitMarker;
-    std::string label;
-    std::array<float, 3> color;
 };
 
 } // namespace vex
