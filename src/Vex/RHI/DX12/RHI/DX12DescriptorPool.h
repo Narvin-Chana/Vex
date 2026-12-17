@@ -41,8 +41,8 @@ private:
     DX12DescriptorHeap<DX12HeapType::CBV_SRV_UAV, HeapFlags::SHADER_VISIBLE> gpuHeap;
     DX12DescriptorHeap<DX12HeapType::SAMPLER, HeapFlags::SHADER_VISIBLE> samplerHeap;
 
-    // Used to store a single null descriptor, useful for avoiding invalid texture usage (and avoiding gpu hangs) if a shader
-    // ever tries to access an invalid resource.
+    // Used to store a single null descriptor, useful for avoiding invalid texture usage (and avoiding gpu hangs) if a
+    // shader ever tries to access an invalid resource.
     DX12DescriptorHeap<DX12HeapType::CBV_SRV_UAV, HeapFlags::NONE> nullHeap;
     DX12DescriptorHeap<DX12HeapType::SAMPLER, HeapFlags::NONE> samplerNullHeap;
 

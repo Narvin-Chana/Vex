@@ -1,8 +1,8 @@
 #pragma once
 
 #include <concepts>
-#include <Vex/Core/Containers/Span.h>
 
+#include <Vex/Core/Containers/Span.h>
 #include <Vex/Core/Types.h>
 
 namespace vex

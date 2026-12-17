@@ -3,7 +3,6 @@
 #include <Vex/Core/QueueType.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 
-
 #include <Vex/RHI/RHICommandPool.h>
 
 #include <Vex/RHI/Vulkan/VkCommandQueue.h>

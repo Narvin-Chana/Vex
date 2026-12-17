@@ -2,9 +2,10 @@
 
 #include <algorithm>
 
-#include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/Core/RayTracing.h>
 #include <Vex/Core/Utility/ByteUtils.h>
+
+#include <Vex/RHI/PhysicalDevice.h>
 
 #include <Vex/RHI/Vulkan/RHI/VkAccelerationStructure.h>
 #include <Vex/RHI/Vulkan/RHI/VkBuffer.h>
@@ -67,12 +68,9 @@ void VkGraphicsPipelineState::Compile(const ShaderView& vertexShader,
     }
 
     static constexpr std::array dynamicStates = {
-        ::vk::DynamicState::eViewportWithCount,
-        ::vk::DynamicState::eScissorWithCount,
-        ::vk::DynamicState::ePrimitiveTopology,
-        ::vk::DynamicState::ePrimitiveRestartEnable,
-        ::vk::DynamicState::eBlendConstants,
-        ::vk::DynamicState::eStencilReference,
+        ::vk::DynamicState::eViewportWithCount, ::vk::DynamicState::eScissorWithCount,
+        ::vk::DynamicState::ePrimitiveTopology, ::vk::DynamicState::ePrimitiveRestartEnable,
+        ::vk::DynamicState::eBlendConstants,    ::vk::DynamicState::eStencilReference,
         ::vk::DynamicState::eDepthBounds,
     };
 
@@ -143,10 +141,8 @@ void VkGraphicsPipelineState::Compile(const ShaderView& meshShader,
     }
 
     static constexpr std::array dynamicStates = {
-        ::vk::DynamicState::eViewportWithCount,
-        ::vk::DynamicState::eScissorWithCount,
-        ::vk::DynamicState::eBlendConstants,
-        ::vk::DynamicState::eStencilReference,
+        ::vk::DynamicState::eViewportWithCount, ::vk::DynamicState::eScissorWithCount,
+        ::vk::DynamicState::eBlendConstants,    ::vk::DynamicState::eStencilReference,
         ::vk::DynamicState::eDepthBounds,
     };
 

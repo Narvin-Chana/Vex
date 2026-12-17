@@ -1,11 +1,11 @@
 #include "DX12CommandPool.h"
 
-#include <Vex/Core/Utility/Formattable.h>
-
 #include <Vex/Core/Logger.h>
-#include <VexMacros.h>
-#include <Vex/RHI/RHIImpl/RHI.h>
+#include <Vex/Core/Utility/Formattable.h>
 #include <Vex/Core/Utility/WString.h>
+#include <VexMacros.h>
+
+#include <Vex/RHI/RHIImpl/RHI.h>
 
 #include <Vex/RHI/DX12/HRChecker.h>
 
@@ -41,7 +41,8 @@ NonNullPtr<RHICommandList> DX12CommandPool::GetOrCreateCommandList(QueueType que
         cmdListPtr = pool.back().get();
 #if !VEX_SHIPPING
         chk << cmdListPtr->GetNativeCommandList()->SetName(
-            PlatformUtil::StringToWString(std::format("CommandList: {}_{}", magic_enum::enum_name(queueType), pool.size() - 1))
+            PlatformUtil::StringToWString(
+                std::format("CommandList: {}_{}", magic_enum::enum_name(queueType), pool.size() - 1))
                 .c_str());
 #endif
         VEX_LOG(Verbose, "Created new commandlist for queue {}", magic_enum::enum_name(queueType));

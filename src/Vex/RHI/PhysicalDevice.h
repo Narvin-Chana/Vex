@@ -2,8 +2,8 @@
 
 #include <memory>
 
-#include <Vex/RHI/RHIImpl/RHIPhysicalDevice.h>
 #include <Vex/RHI/RHIFwd.h>
+#include <Vex/RHI/RHIImpl/RHIPhysicalDevice.h>
 
 namespace vex
 {

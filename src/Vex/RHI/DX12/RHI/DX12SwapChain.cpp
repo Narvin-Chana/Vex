@@ -1,12 +1,13 @@
 #include "DX12SwapChain.h"
 
 #include <Vex/Core/Logger.h>
+#include <Vex/Core/Synchronization.h>
+#include <Vex/Core/Utility/Formattable.h>
+
 #include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/RHI/RHIImpl/RHI.h>
 #include <Vex/RHI/RHIImpl/RHICommandList.h>
 #include <Vex/RHI/RHIImpl/RHITexture.h>
-#include <Vex/Core/Synchronization.h>
-#include <Vex/Core/Utility/Formattable.h>
 
 #include <Vex/RHI/DX12/DX12Formats.h>
 #include <Vex/RHI/DX12/DXGIFactory.h>

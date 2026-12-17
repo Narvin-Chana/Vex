@@ -97,7 +97,8 @@ void SetupDebugMessageCallback(const ComPtr<DX12Device>& device)
         D3D12_MESSAGE_ID_CLEARRENDERTARGETVIEW_MISMATCHINGCLEARVALUE,
         D3D12_MESSAGE_ID_MAP_INVALID_NULLRANGE,
         D3D12_MESSAGE_ID_UNMAP_INVALID_NULLRANGE,
-        // TODO(https://trello.com/c/0Zu8I5kS): Fix D3D12_MESSAGE_ID_NON_OPTIMAL_BARRIER_ONLY_EXECUTE_COMMAND_LISTS warning by tracking when a command context ONLY emits barriers
+        // TODO(https://trello.com/c/0Zu8I5kS): Fix D3D12_MESSAGE_ID_NON_OPTIMAL_BARRIER_ONLY_EXECUTE_COMMAND_LISTS
+        // warning by tracking when a command context ONLY emits barriers
         D3D12_MESSAGE_ID_NON_OPTIMAL_BARRIER_ONLY_EXECUTE_COMMAND_LISTS,
     };
 

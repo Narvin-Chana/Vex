@@ -5,10 +5,11 @@
 #include <vector>
 
 #include <Vex/Core/AccelerationStructure.h>
-#include <Vex/RHI/Bindings.h>
 #include <Vex/Core/Containers/Span.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/EnumFlags.h>
+
+#include <Vex/RHI/Bindings.h>
 
 namespace vex
 {

@@ -3,12 +3,12 @@
 #include <optional>
 
 #include <Vex/Core/Logger.h>
-#include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/Core/Texture.h>
 #include <Vex/Core/Utility/Algorithms.h>
 #include <Vex/Core/Utility/ByteUtils.h>
 #include <VexMacros.h>
 
+#include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/RHI/RHIBindings.h>
 
 #include <Vex/RHI/DX12/DX12Formats.h>

@@ -6,20 +6,20 @@
 #include <unordered_set>
 #include <vector>
 
-#include <Vex/RHI/BuildAccelerationStructure.h>
 #include <Vex/Core/Containers/Span.h>
 #include <Vex/Core/QueueType.h>
-#include <Vex/Graphics/ResourceCleanup.h>
 #include <Vex/Core/ResourceCopy.h>
-#include <Vex/Graphics/ResourceReadbackContext.h>
-#include <Vex/Graphics/ScopedGPUEvent.h>
 #include <Vex/Core/ShaderView.h>
-#include <Vex/Graphics/TextureStateMap.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/MagicEnum.h>
 #include <Vex/Core/Utility/MovablePtr.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
+#include <Vex/Graphics/ResourceCleanup.h>
+#include <Vex/Graphics/ResourceReadbackContext.h>
+#include <Vex/Graphics/ScopedGPUEvent.h>
+#include <Vex/Graphics/TextureStateMap.h>
 
+#include <Vex/RHI/BuildAccelerationStructure.h>
 #include <Vex/RHI/RHIBarrier.h>
 #include <Vex/RHI/RHIBindings.h>
 #include <Vex/RHI/RHIFwd.h>

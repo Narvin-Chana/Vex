@@ -2,8 +2,8 @@
 
 #include <utility>
 
-#include <Vex/Graphics/Graphics.h>
 #include <Vex/Core/ResourceCopy.h>
+#include <Vex/Graphics/Graphics.h>
 #include <VexMacros.h>
 
 namespace vex
@@ -58,9 +58,7 @@ u64 BufferReadbackContext::GetDataByteSize() const
     return buffer.desc.byteSize;
 }
 
-BufferReadbackContext::BufferReadbackContext(Buffer buffer,
-                                             Graphics& graphics,
-                                             ReadbackSubmissionToken submissionToken)
+BufferReadbackContext::BufferReadbackContext(Buffer buffer, Graphics& graphics, ReadbackSubmissionToken submissionToken)
     : buffer{ std::move(buffer) }
     , graphics{ graphics }
     , submissionToken{ std::move(submissionToken) }

@@ -3,12 +3,12 @@
 #include <algorithm>
 #include <ranges>
 
-#include <Vex/RHI/Bindings.h>
 #include <Vex/Core/DrawHelpers.h>
 #include <Vex/Core/RayTracing.h>
 #include <Vex/Core/Utility/Algorithms.h>
 #include <Vex/Core/Utility/ByteUtils.h>
 
+#include <Vex/RHI/Bindings.h>
 #include <Vex/RHI/RHIBindings.h>
 #include <Vex/RHI/RHIPhysicalDevice.h>
 

@@ -4,8 +4,8 @@
 
 #include <Vex/Core/Containers/Span.h>
 #include <Vex/Core/Types.h>
-#include <Vex/Core/Utility/Hash.h>
 #include <Vex/Core/Utility/Formattable.h>
+#include <Vex/Core/Utility/Hash.h>
 
 namespace vex
 {

@@ -1,7 +1,8 @@
 #include "VkResourceLayout.h"
 
-#include <Vex/RHI/PhysicalDevice.h>
 #include <VexMacros.h>
+
+#include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/RHI/RHIImpl/RHIBuffer.h>
 
 #include <Vex/RHI/Vulkan/RHI/VkDeferredRelease.h>
