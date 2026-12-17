@@ -9,7 +9,6 @@
 #include <Vex/RHI/RHIImpl/RHI.h>
 #include <Vex/RHI/RHIImpl/RHICommandList.h>
 #include <Vex/RHI/RHIImpl/RHIFence.h>
-#include <Vex/RHI/RHIImpl/RHITexture.h>
 #include <Vex/RHI/Synchronization.h>
 
 #include <Vex/Vulkan/VkCommandQueue.h>
@@ -17,6 +16,7 @@
 #include <Vex/Vulkan/VkFormats.h>
 #include <Vex/Vulkan/VkGPUContext.h>
 #include <Vex/Vulkan/VkHeaders.h>
+#include <Vex/Vulkan/VkTexture.h>
 
 namespace vex::vk
 {
@@ -215,7 +215,7 @@ ColorSpace VkSwapChain::GetValidColorSpace(ColorSpace preferredColorSpace) const
     return ColorSpace::sRGB;
 }
 
-std::optional<RHITexture> VkSwapChain::AcquireBackBuffer(u8 frameIndex)
+std::unique_ptr<RHITexture> VkSwapChain::AcquireBackBuffer(u8 frameIndex)
 {
     // Acquire the next backbuffer image.
     auto res = ctx->device.acquireNextImageKHR(*swapchain,
@@ -234,9 +234,9 @@ std::optional<RHITexture> VkSwapChain::AcquireBackBuffer(u8 frameIndex)
     // Return the acquired backbuffer.
     auto backbufferImages = VEX_VK_CHECK <<= ctx->device.getSwapchainImagesKHR(*swapchain);
 
-    TextureDesc desc = GetBackBufferTextureDescription();
-    desc.name = std::format("backbuffer_{}", currentBackbufferId);
-    return RHITexture{ ctx, std::move(desc), backbufferImages[currentBackbufferId] };
+    TextureDesc textureDesc = GetBackBufferTextureDescription();
+    textureDesc.name = std::format("backbuffer_{}", currentBackbufferId);
+    return std::make_unique<VkTexture>(ctx, std::move(textureDesc), backbufferImages[currentBackbufferId]);
 }
 
 SyncToken VkSwapChain::Present(u8 frameIndex,

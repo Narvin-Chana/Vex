@@ -14,12 +14,12 @@
 #include <Vex/RHI/RHIImpl/RHIPipelineState.h>
 #include <Vex/RHI/RHIImpl/RHIResourceLayout.h>
 #include <Vex/RHI/RHIImpl/RHISwapChain.h>
-#include <Vex/RHI/RHIImpl/RHITexture.h>
 #include <Vex/RHI/RHIImpl/RHITimestampQueryPool.h>
 #include <Vex/RHI/Synchronization.h>
 
 #include <Vex/DX12/DX12Buffer.h>
 #include <Vex/DX12/DX12Debug.h>
+#include <Vex/DX12/DX12Texture.h>
 #include <Vex/DX12/DXGIFactory.h>
 
 namespace vex::dx12
@@ -172,9 +172,9 @@ RHIResourceLayout DX12RHI::CreateResourceLayout(RHIDescriptorPool& descriptorPoo
     return DX12ResourceLayout(device);
 }
 
-RHITexture DX12RHI::CreateTexture(RHIAllocator& allocator, const TextureDesc& desc)
+std::unique_ptr<RHITexture> DX12RHI::CreateTexture(RHIAllocator& allocator, const TextureDesc& desc)
 {
-    return DX12Texture(device, allocator, desc);
+    return std::make_unique<DX12Texture>(device, allocator, desc);
 }
 
 std::unique_ptr<RHIBuffer> DX12RHI::CreateBuffer(RHIAllocator& allocator, const BufferDesc& desc)

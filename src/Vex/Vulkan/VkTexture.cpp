@@ -185,7 +185,7 @@ VkTexture::VkTexture(NonNullPtr<VkGPUContext> ctx, TextureDesc&& inDescription, 
 }
 
 VkTexture::VkTexture(NonNullPtr<VkGPUContext> ctx, RHIAllocator& allocator, TextureDesc&& inDescription)
-    : RHITextureBase(allocator)
+    : RHITexture(allocator)
     , ctx(ctx)
     , isBackBuffer(false)
 {
@@ -193,7 +193,7 @@ VkTexture::VkTexture(NonNullPtr<VkGPUContext> ctx, RHIAllocator& allocator, Text
     CreateImage(allocator);
 }
 
-::vk::Image VkTexture::GetRawTexture()
+::vk::Image VkTexture::GetNativeTexture() const
 {
     ::vk::Image returnVal;
     std::visit(
@@ -217,45 +217,6 @@ VkTexture::VkTexture(NonNullPtr<VkGPUContext> ctx, RHIAllocator& allocator, Text
     return returnVal;
 }
 
-BindlessHandle VkTexture::GetOrCreateBindlessView(const TextureViewDesc& view, RHIDescriptorPool& descriptorPool)
-{
-    if (auto it = bindlessCache.find(view);
-        it != bindlessCache.end() && descriptorPool.IsValid(DescriptorType::Resource, it->second.handle))
-    {
-        return it->second.handle;
-    }
-
-    ::vk::ImageViewUsageCreateInfo viewUsageInfo{ .usage = GetImageUsageFromView(view) };
-
-    const ::vk::ImageViewCreateInfo viewCreate{
-        .pNext = &viewUsageInfo, 
-        .image = GetRawTexture(),
-        .viewType = GetVkImageViewType(view),
-        .format = TextureFormatToVulkan(view.format, view.isSRGB),
-        .subresourceRange = {
-            .aspectMask = VkTextureUtil::BindingAspectToVkAspectFlags(view.subresource.GetSingleAspect(desc)),
-            .baseMipLevel = view.subresource.startMip,
-            .levelCount = view.subresource.GetMipCount(desc),
-            .baseArrayLayer = view.subresource.startSlice,
-            .layerCount = view.subresource.GetSliceCount(desc),
-        },
-    };
-
-    ::vk::UniqueImageView imageView = VEX_VK_CHECK <<= ctx->device.createImageViewUnique(viewCreate);
-    const BindlessHandle handle = descriptorPool.AllocateStaticDescriptor(DescriptorType::Resource);
-
-    ::vk::ImageLayout viewLayout = ::vk::ImageLayout::eGeneral;
-
-    descriptorPool.GetBindlessSet().UpdateDescriptor(
-        handle,
-        ::vk::DescriptorImageInfo{ .sampler = nullptr, .imageView = *imageView, .imageLayout = viewLayout },
-        view.usage & TextureUsage::ShaderReadWrite);
-
-    bindlessCache[view] = { .handle = handle, .view = std::move(imageView) };
-
-    return handle;
-}
-
 ::vk::ImageView VkTexture::GetOrCreateImageView(const TextureViewDesc& view)
 {
     const auto& subresource = view.subresource;
@@ -277,7 +238,7 @@ BindlessHandle VkTexture::GetOrCreateBindlessView(const TextureViewDesc& view, R
 
     const ::vk::ImageViewCreateInfo viewCreate{ 
         .pNext = &viewUsageInfo, 
-        .image = GetRawTexture(),
+        .image = GetNativeTexture(),
         .viewType = GetVkImageViewType(view),
         .format = TextureFormatToVulkan(view.format, view.isSRGB),
         .subresourceRange = {
@@ -294,27 +255,6 @@ BindlessHandle VkTexture::GetOrCreateBindlessView(const TextureViewDesc& view, R
     const ::vk::ImageView ret = *imageView;
     viewCache[view] = std::move(imageView);
     return ret;
-}
-
-void VkTexture::FreeBindlessHandles(RHIDescriptorPool& descriptorPool)
-{
-    for (const auto& entry : bindlessCache | std::views::values)
-    {
-        if (entry.handle != GInvalidBindlessHandle)
-        {
-            descriptorPool.FreeStaticDescriptor(DescriptorType::Resource, entry.handle);
-        }
-    }
-    bindlessCache.clear();
-}
-
-void VkTexture::FreeAllocation(RHIAllocator& allocator)
-{
-#if VEX_USE_CUSTOM_RESOURCE_ALLOCATOR
-    allocator.FreeResource(allocation);
-#else
-    memory.release();
-#endif
 }
 
 void VkTexture::CreateImage(RHIAllocator& allocator)
@@ -416,3 +356,72 @@ void VkTexture::CreateImage(RHIAllocator& allocator)
 }
 
 } // namespace vex::vk
+
+namespace vex
+{
+
+BindlessHandle RHITexture::GetOrCreateBindlessView(const TextureViewDesc& view, RHIDescriptorPool& descriptorPool)
+{
+    auto& self = Impl();
+    auto& bindlessCache = self.bindlessCache;
+
+    if (auto it = bindlessCache.find(view);
+        it != bindlessCache.end() && descriptorPool.IsValid(DescriptorType::Resource, it->second.handle))
+    {
+        return it->second.handle;
+    }
+
+    ::vk::ImageViewUsageCreateInfo viewUsageInfo{ .usage = vk::GetImageUsageFromView(view) };
+
+    const ::vk::ImageViewCreateInfo viewCreate{
+        .pNext = &viewUsageInfo, 
+        .image = self.GetNativeTexture(),
+        .viewType = vk::GetVkImageViewType(view),
+        .format = vk::TextureFormatToVulkan(view.format, view.isSRGB),
+        .subresourceRange = {
+            .aspectMask = vk::VkTextureUtil::BindingAspectToVkAspectFlags(view.subresource.GetSingleAspect(desc)),
+            .baseMipLevel = view.subresource.startMip,
+            .levelCount = view.subresource.GetMipCount(desc),
+            .baseArrayLayer = view.subresource.startSlice,
+            .layerCount = view.subresource.GetSliceCount(desc),
+        },
+    };
+
+    ::vk::UniqueImageView imageView = VEX_VK_CHECK <<= self.ctx->device.createImageViewUnique(viewCreate);
+    const BindlessHandle handle = descriptorPool.AllocateStaticDescriptor(DescriptorType::Resource);
+
+    ::vk::ImageLayout viewLayout = ::vk::ImageLayout::eGeneral;
+
+    descriptorPool.GetBindlessSet().UpdateDescriptor(
+        handle,
+        ::vk::DescriptorImageInfo{ .sampler = nullptr, .imageView = *imageView, .imageLayout = viewLayout },
+        view.usage & TextureUsage::ShaderReadWrite);
+
+    bindlessCache[view] = { .handle = handle, .view = std::move(imageView) };
+
+    return handle;
+}
+
+void RHITexture::FreeBindlessHandles(RHIDescriptorPool& descriptorPool)
+{
+    auto& bindlessCache = Impl().bindlessCache;
+    for (const auto& entry : bindlessCache | std::views::values)
+    {
+        if (entry.handle != GInvalidBindlessHandle)
+        {
+            descriptorPool.FreeStaticDescriptor(DescriptorType::Resource, entry.handle);
+        }
+    }
+    bindlessCache.clear();
+}
+
+void RHITexture::FreeAllocation(RHIAllocator& allocator)
+{
+#if VEX_USE_CUSTOM_RESOURCE_ALLOCATOR
+    allocator.FreeResource(allocation);
+#else
+    Impl().memory.release();
+#endif
+}
+
+} // namespace vex

@@ -290,7 +290,7 @@ void VkCommandList::ClearTexture(RHITexture& texture,
                 .depth = clearValue.depth,
                 .stencil = clearValue.stencil,
             };
-            commandBuffer->clearDepthStencilImage(texture.GetRawTexture(),
+            commandBuffer->clearDepthStencilImage(texture.Impl().GetNativeTexture(),
                                                   ::vk::ImageLayout::eGeneral,
                                                   &clearVal,
                                                   1,
@@ -299,7 +299,11 @@ void VkCommandList::ClearTexture(RHITexture& texture,
         else
         {
             ::vk::ClearColorValue clearVal{ .float32 = clearValue.color };
-            commandBuffer->clearColorImage(texture.GetRawTexture(), ::vk::ImageLayout::eGeneral, &clearVal, 1, &ranges);
+            commandBuffer->clearColorImage(texture.Impl().GetNativeTexture(),
+                                           ::vk::ImageLayout::eGeneral,
+                                           &clearVal,
+                                           1,
+                                           &ranges);
         }
     }
     else
@@ -386,7 +390,7 @@ void VkCommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
         if (!isFullResource || needsLayoutTransition)
         {
             ::vk::ImageMemoryBarrier2 ib;
-            ib.srcStageMask = (tb.texture->IsBackBufferTexture() && oldLayout == ::vk::ImageLayout::eUndefined)
+            ib.srcStageMask = (tb.texture->Impl().IsBackBufferTexture() && oldLayout == ::vk::ImageLayout::eUndefined)
                                   ? ::vk::PipelineStageFlagBits2::eColorAttachmentOutput
                                   : BarrierSyncToVulkan(tb.barrier.srcSync);
             ib.dstStageMask = BarrierSyncToVulkan(tb.barrier.dstSync);
@@ -396,7 +400,7 @@ void VkCommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
             ib.newLayout = newLayout;
             ib.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
             ib.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-            ib.image = tb.texture->GetRawTexture();
+            ib.image = tb.texture->Impl().GetNativeTexture();
             ib.subresourceRange = {
                 .aspectMask = VkTextureUtil::GetFormatAspectFlags(desc.format),
                 .baseMipLevel = tb.subresource.startMip,
@@ -476,7 +480,7 @@ void VkCommandList::BeginRendering(const RHIDrawResources& resources)
                            [](const RHIRenderTargetView& rtViews)
                            {
                                return ::vk::RenderingAttachmentInfo{
-                                   .imageView = rtViews.texture->GetOrCreateImageView(rtViews.view),
+                                   .imageView = rtViews.texture->Impl().GetOrCreateImageView(rtViews.view),
                                    .imageLayout = ::vk::ImageLayout::eGeneral,
                                };
                            });
@@ -485,7 +489,7 @@ void VkCommandList::BeginRendering(const RHIDrawResources& resources)
     if (resources.depthStencil && resources.depthStencil->texture->GetDesc().usage.IsSet(TextureUsage::DepthStencil))
     {
         depthInfo = ::vk::RenderingAttachmentInfo{
-            .imageView = resources.depthStencil->texture->GetOrCreateImageView(resources.depthStencil->view),
+            .imageView = resources.depthStencil->texture->Impl().GetOrCreateImageView(resources.depthStencil->view),
             .imageLayout = ::vk::ImageLayout::eGeneral,
         };
     }
@@ -658,7 +662,7 @@ void VkCommandList::GenerateMips(RHITexture& texture, const TextureSubresource& 
     i32 mipHeight = std::max<i32>(1, texture.GetDesc().height >> sourceMip);
     i32 mipDepth = std::max<i32>(1, texture.GetDesc().GetDepth() >> sourceMip);
 
-    for (u16 i = sourceMip + 1; i < subresource.startMip + subresource.GetMipCount(texture.desc); ++i)
+    for (u16 i = sourceMip + 1; i < subresource.startMip + subresource.GetMipCount(texture.GetDesc()); ++i)
     {
         // Wait for the previous mip to be done writing to.
         EmitBarriers({},
@@ -672,22 +676,22 @@ void VkCommandList::GenerateMips(RHITexture& texture, const TextureSubresource& 
         blit.srcSubresource.aspectMask = aspectMask;
         blit.srcSubresource.mipLevel = i - 1;
         blit.srcSubresource.baseArrayLayer = subresource.startSlice;
-        blit.srcSubresource.layerCount = subresource.GetSliceCount(texture.desc);
+        blit.srcSubresource.layerCount = subresource.GetSliceCount(texture.GetDesc());
         blit.srcOffsets[0] = ::vk::Offset3D{ 0, 0, 0 };
         blit.srcOffsets[1] = ::vk::Offset3D{ mipWidth, mipHeight, mipDepth };
 
         blit.dstSubresource.aspectMask = aspectMask;
         blit.dstSubresource.mipLevel = i;
         blit.dstSubresource.baseArrayLayer = subresource.startSlice;
-        blit.dstSubresource.layerCount = subresource.GetSliceCount(texture.desc);
+        blit.dstSubresource.layerCount = subresource.GetSliceCount(texture.GetDesc());
         blit.dstOffsets[0] = ::vk::Offset3D{ 0, 0, 0 };
         blit.dstOffsets[1] = ::vk::Offset3D{ mipWidth > 1 ? mipWidth / 2 : 1,
                                              mipHeight > 1 ? mipHeight / 2 : 1,
                                              mipDepth > 1 ? mipDepth / 2 : 1 };
 
-        commandBuffer->blitImage(texture.GetRawTexture(),
+        commandBuffer->blitImage(texture.Impl().GetNativeTexture(),
                                  ::vk::ImageLayout::eGeneral,
-                                 texture.GetRawTexture(),
+                                 texture.Impl().GetNativeTexture(),
                                  ::vk::ImageLayout::eGeneral,
                                  blit,
                                  ::vk::Filter::eLinear);
@@ -778,8 +782,8 @@ void VkCommandList::BuildTLAS(RHIAccelerationStructure& as,
 
 void VkCommandList::Copy(RHITexture& src, RHITexture& dst, Span<const TextureCopyDesc> textureCopyDescriptions)
 {
-    const auto& srcDesc = src.desc;
-    const auto& dstDesc = dst.desc;
+    const auto& srcDesc = src.GetDesc();
+    const auto& dstDesc = dst.GetDesc();
 
     std::vector<::vk::ImageCopy> copyRegions{};
 
@@ -811,9 +815,9 @@ void VkCommandList::Copy(RHITexture& src, RHITexture& dst, Span<const TextureCop
         }
     }
 
-    commandBuffer->copyImage(src.GetRawTexture(),
+    commandBuffer->copyImage(src.Impl().GetNativeTexture(),
                              ::vk::ImageLayout::eGeneral,
-                             dst.GetRawTexture(),
+                             dst.Impl().GetNativeTexture(),
                              ::vk::ImageLayout::eGeneral,
                              static_cast<u32>(copyRegions.size()),
                              copyRegions.data());
@@ -831,7 +835,7 @@ void VkCommandList::Copy(RHIBuffer& src, RHITexture& dst, Span<const BufferTextu
 {
     auto regions = CommandList_Internal::GetBufferImageCopyFromBufferToImageDescriptions(dst, copyDescriptions);
     commandBuffer->copyBufferToImage(src.Impl().GetNativeBuffer(),
-                                     dst.GetRawTexture(),
+                                     dst.Impl().GetNativeTexture(),
                                      ::vk::ImageLayout::eGeneral,
                                      static_cast<u32>(regions.size()),
                                      regions.data());
@@ -840,7 +844,7 @@ void VkCommandList::Copy(RHIBuffer& src, RHITexture& dst, Span<const BufferTextu
 void VkCommandList::Copy(RHITexture& src, RHIBuffer& dst, Span<const BufferTextureCopyDesc> copyDescriptions)
 {
     auto regions = CommandList_Internal::GetBufferImageCopyFromBufferToImageDescriptions(src, copyDescriptions);
-    commandBuffer->copyImageToBuffer(src.GetRawTexture(),
+    commandBuffer->copyImageToBuffer(src.Impl().GetNativeTexture(),
                                      ::vk::ImageLayout::eGeneral,
                                      dst.Impl().GetNativeBuffer(),
                                      static_cast<u32>(regions.size()),

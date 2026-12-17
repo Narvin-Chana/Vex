@@ -50,7 +50,7 @@ static DX12BufferTextureCopyDesc GetCopyLocationsFromCopyDesc(RHIBuffer& buffer,
 
     TextureFormat format = texture.GetDesc().format;
 
-    D3D12_RESOURCE_DESC textureDesc = texture.GetRawTexture()->GetDesc();
+    D3D12_RESOURCE_DESC textureDesc = texture.Impl().GetNativeTexture()->GetDesc();
     if (textureDesc.Flags & D3D12_RESOURCE_FLAG_USE_TIGHT_ALIGNMENT)
     {
         // Tight alignment means we have to force the alignment field to 0.
@@ -79,7 +79,7 @@ static DX12BufferTextureCopyDesc GetCopyLocationsFromCopyDesc(RHIBuffer& buffer,
         ByteUtil::AlignUp<u64>(width * TextureUtil::GetPixelByteSizeFromFormat(format), TextureUtil::RowPitchAlignment);
 
     D3D12_TEXTURE_COPY_LOCATION textureLoc{};
-    textureLoc.pResource = texture.GetRawTexture();
+    textureLoc.pResource = texture.Impl().GetNativeTexture();
     textureLoc.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
     textureLoc.SubresourceIndex = subresourceIndex;
 
@@ -352,7 +352,7 @@ void DX12CommandList::ClearTexture(RHITexture& texture,
             VEX_ASSERT(clearAspect & TextureAspect::Color,
                        "Clearing the color requires the TextureClear::ClearColor flag for texture: {}.",
                        texture.GetDesc().name);
-            commandList->ClearRenderTargetView(texture.GetOrCreateRTVDSVView(MakeClearView(mip)),
+            commandList->ClearRenderTargetView(texture.Impl().GetOrCreateRTVDSVView(MakeClearView(mip)),
                                                clearValue.color.data(),
                                                dxClearRects.size(),
                                                !dxClearRects.empty() ? dxClearRects.data() : nullptr);
@@ -376,7 +376,7 @@ void DX12CommandList::ClearTexture(RHITexture& texture,
                        "for texture: {}!",
                        texture.GetDesc().name);
 
-            commandList->ClearDepthStencilView(texture.GetOrCreateRTVDSVView(MakeClearView(mip)),
+            commandList->ClearDepthStencilView(texture.Impl().GetOrCreateRTVDSVView(MakeClearView(mip)),
                                                clearFlags,
                                                clearValue.depth,
                                                clearValue.stencil,
@@ -431,7 +431,7 @@ void DX12CommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
         dx12Barrier.AccessAfter = BarrierAccessToDX12(tb.barrier.dstAccess, type, true, textureAllowsUnorderedAccess);
         dx12Barrier.LayoutBefore = TextureLayoutToDX12(tb.srcLayout);
         dx12Barrier.LayoutAfter = TextureLayoutToDX12(tb.dstLayout);
-        dx12Barrier.pResource = tb.texture->GetRawTexture();
+        dx12Barrier.pResource = tb.texture->Impl().GetNativeTexture();
 
         // Copy queues only support UNDEFINED and COMMON layouts.
         if (type == QueueType::Copy)
@@ -526,12 +526,12 @@ void DX12CommandList::BeginRendering(const RHIDrawResources& resources)
 
     for (const auto& [texture, view] : resources.renderTargets)
     {
-        rtvHandles.emplace_back(texture->GetOrCreateRTVDSVView(view));
+        rtvHandles.emplace_back(texture->Impl().GetOrCreateRTVDSVView(view));
     }
 
     if (resources.depthStencil)
     {
-        dsvHandle = resources.depthStencil->texture->GetOrCreateRTVDSVView(resources.depthStencil->view);
+        dsvHandle = resources.depthStencil->texture->Impl().GetOrCreateRTVDSVView(resources.depthStencil->view);
     }
 
     // Bind RTV and DSVs
@@ -664,13 +664,13 @@ void DX12CommandList::Copy(RHITexture& src, RHITexture& dst)
                    src.GetDesc().depthOrSliceCount == dst.GetDesc().depthOrSliceCount &&
                    src.GetDesc().mips == dst.GetDesc().mips && src.GetDesc().format == dst.GetDesc().format,
                "The two textures must be compatible in order to Copy to be useable.");
-    commandList->CopyResource(dst.GetRawTexture(), src.GetRawTexture());
+    commandList->CopyResource(dst.Impl().GetNativeTexture(), src.Impl().GetNativeTexture());
 }
 
 void DX12CommandList::Copy(RHITexture& src, RHITexture& dst, Span<const TextureCopyDesc> textureCopyDescs)
 {
-    ID3D12Resource* srcTexture = src.GetRawTexture();
-    ID3D12Resource* dstTexture = dst.GetRawTexture();
+    ID3D12Resource* srcTexture = src.Impl().GetNativeTexture();
+    ID3D12Resource* dstTexture = dst.Impl().GetNativeTexture();
 
     for (const auto& [srcRegion, dstRegion] : textureCopyDescs)
     {
