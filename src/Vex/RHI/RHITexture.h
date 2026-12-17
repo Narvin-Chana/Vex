@@ -20,6 +20,8 @@ public:
 
     BindlessHandle GetOrCreateBindlessView(const TextureViewDesc& view, RHIDescriptorPool& descriptorPool);
     void FreeBindlessHandles(RHIDescriptorPool& descriptorPool);
+    // TODO: free the allocation in the destructor instead, once ~Graphics no longer destroys the allocator before
+    // the resources.
     void FreeAllocation();
 
     [[nodiscard]] const TextureDesc& GetDesc() const

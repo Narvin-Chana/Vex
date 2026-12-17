@@ -489,6 +489,7 @@ void RHITexture::FreeAllocation()
     if (allocator)
     {
         allocator->FreeResource(allocation);
+        allocation = {};
     }
 #endif
 }

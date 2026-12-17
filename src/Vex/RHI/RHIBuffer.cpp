@@ -55,6 +55,7 @@ void RHIBuffer::FreeAllocation()
 {
 #if VEX_USE_CUSTOM_RESOURCE_ALLOCATOR
     allocator->FreeResource(allocation);
+    allocation = {};
 #endif
 }
 
