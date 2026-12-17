@@ -8,7 +8,6 @@
 #include <Vex/Core/Resource.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/EnumFlags.h>
-#include <Vex/Core/Utility/Handle.h>
 #include <Vex/Core/Utility/Hash.h>
 
 namespace vex
@@ -165,33 +164,6 @@ struct TextureDesc
                                            Flags<TextureUsage> usage = TextureUsage::ShaderRead,
                                            TextureClearValue clearValue = {},
                                            ResourceMemoryLocality memoryLocality = ResourceMemoryLocality::GPUOnly);
-};
-
-// Strongly defined type represents a texture.
-// We use a struct (instead of a typedef/using) to enforce compile-time correctness of handles.
-struct TextureHandle : Handle64<TextureHandle>
-{
-};
-
-inline constexpr TextureHandle GInvalidTextureHandle{};
-
-struct Texture final
-{
-    TextureHandle handle;
-    TextureDesc desc;
-
-    constexpr bool operator==(const Texture& other) const
-    {
-        return handle == other.handle;
-    }
-};
-
-struct TextureHandleHash
-{
-    size_t operator()(const Texture& texture) const noexcept
-    {
-        return std::hash<TextureHandle>{}(texture.handle);
-    }
 };
 
 inline constexpr u32 GTextureExtentMax = ~static_cast<u32>(0);

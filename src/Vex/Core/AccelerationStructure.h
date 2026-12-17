@@ -4,17 +4,10 @@
 
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/EnumFlags.h>
-#include <Vex/Core/Utility/Handle.h>
 #include <Vex/Core/Utility/Hash.h>
 
 namespace vex
 {
-
-struct AccelerationStructureHandle : Handle64<AccelerationStructureHandle>
-{
-};
-
-inline constexpr AccelerationStructureHandle GInvalidASHandle{};
 
 enum class ASType : u8
 {
@@ -89,14 +82,6 @@ struct AccelerationStructureDesc
     constexpr bool operator==(const AccelerationStructureDesc&) const = default;
 };
 
-struct AccelerationStructure
-{
-    AccelerationStructureHandle handle;
-    AccelerationStructureDesc desc;
-
-    constexpr bool operator==(const AccelerationStructure&) const = default;
-};
-
 } // namespace vex
 
 // clang-format off
@@ -105,11 +90,6 @@ VEX_MAKE_HASHABLE(vex::AccelerationStructureDesc,
     VEX_HASH_COMBINE(seed, obj.name);
     VEX_HASH_COMBINE(seed, obj.type);
     VEX_HASH_COMBINE(seed, obj.buildFlags);
-);
-
-VEX_MAKE_HASHABLE(vex::AccelerationStructure,
-    VEX_HASH_COMBINE(seed, obj.handle);
-    VEX_HASH_COMBINE(seed, obj.desc);
 );
 
 // clang-format on
