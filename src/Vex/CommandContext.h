@@ -1,5 +1,6 @@
 #pragma once
 
+#include <bitset>
 #include <optional>
 #include <unordered_map>
 #include <unordered_set>
@@ -16,6 +17,7 @@
 #include <Vex/TextureStateMap.h>
 #include <Vex/Types.h>
 #include <Vex/Utility/MagicEnum.h>
+#include <Vex/Utility/MovablePtr.h>
 #include <Vex/Utility/NonNullPtr.h>
 
 #include <RHI/RHIBarrier.h>
@@ -240,6 +242,9 @@ public:
     RHICommandList& GetRHICommandList() const;
 
 private:
+    static constexpr u64 BarrierSyncCount = std::to_underlying(RHIBarrierSync::Clear) + 1;
+    using BarrierSyncMask = std::bitset<BarrierSyncCount>;
+
     TextureStateMap& GetOrFetchTextureState(TextureHandle handle);
 
     void FlushBarriers();
@@ -286,7 +291,7 @@ private:
     void SetConstants(CommandListBindPoint bindPoint, const ConstantBinding& constants) const;
 
     NonNullPtr<Graphics> graphics;
-    NonNullPtr<RHICommandList> cmdList;
+    MovablePtr<RHICommandList> cmdList;
     std::unordered_map<TextureHandle, TextureStateMap> textureStates;
     std::unordered_set<Texture, TextureHandleHash> touchedTextures;
 
@@ -314,7 +319,8 @@ private:
     std::vector<RHITextureBarrier> pendingTextureBarriers;
     std::vector<RHIGlobalBarrier> pendingGlobalBarriers;
 
-    bool hasPendingBufferWrites = false;
+    BarrierSyncMask bufferWriteSyncedStages = BarrierSyncMask{}.set();
+    BarrierSyncMask accelerationStructureSyncedStages = BarrierSyncMask{}.set();
 
     bool hasInitializedViewport = false;
     bool hasInitializedScissor = false;

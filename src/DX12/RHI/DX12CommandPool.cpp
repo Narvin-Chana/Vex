@@ -20,6 +20,8 @@ DX12CommandPool::DX12CommandPool(RHI& rhi, const ComPtr<DX12Device>& device)
 
 NonNullPtr<RHICommandList> DX12CommandPool::GetOrCreateCommandList(QueueType queueType)
 {
+    const std::scoped_lock lock{ *mutex };
+
     DX12CommandList* cmdListPtr = nullptr;
 
     auto& pool = GetCommandLists(queueType);

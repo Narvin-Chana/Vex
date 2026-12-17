@@ -20,19 +20,13 @@ public:
     VkCommandPool(RHI& rhi,
                   NonNullPtr<VkGPUContext> ctx,
                   const std::array<VkCommandQueue, QueueTypes::Count>& commandQueues);
-    ~VkCommandPool();
-
-    VkCommandPool(VkCommandPool&&) = default;
-    VkCommandPool& operator=(VkCommandPool&&) = default;
 
     virtual NonNullPtr<RHICommandList> GetOrCreateCommandList(QueueType queueType) override;
 
 private:
-    ::vk::UniqueCommandPool& GetCommandPool(QueueType queueType);
-
     NonNullPtr<VkGPUContext> ctx;
 
-    std::array<::vk::UniqueCommandPool, QueueTypes::Count> commandPoolPerQueue;
+    std::array<u32, QueueTypes::Count> queueFamilies;
 };
 
 } // namespace vex::vk

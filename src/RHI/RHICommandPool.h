@@ -2,6 +2,7 @@
 
 #include <array>
 #include <memory>
+#include <mutex>
 #include <vector>
 
 #include <Vex/Containers/Span.h>
@@ -28,6 +29,7 @@ protected:
     std::vector<std::unique_ptr<RHICommandList>>& GetCommandLists(QueueType queueType);
 
     NonNullPtr<RHI> rhi;
+    std::unique_ptr<std::mutex> mutex = std::make_unique<std::mutex>();
     std::array<std::vector<std::unique_ptr<RHICommandList>>, QueueTypes::Count> commandListsPerQueue;
 };
 

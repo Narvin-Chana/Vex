@@ -196,7 +196,7 @@ private:
         EnqueueCPUWork([... held = std::forward<Ts>(objects)]() mutable {}, rhi.GetMostRecentSyncTokenPerQueue());
     }
 
-    std::optional<SyncToken> FlushPendingInitializations();
+    std::optional<SyncToken> FlushPendingInitializations(Span<const CommandContext> commandContexts);
     void PrepareCommandContextForSubmission(CommandContext& ctx);
     void Cleanup();
 
