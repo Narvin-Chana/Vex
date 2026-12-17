@@ -2,8 +2,8 @@
 
 #include <VexMacros.h>
 
+#include <Vex/RHI/RHI.h>
 #include <Vex/RHI/RHIBuffer.h>
-#include <Vex/RHI/RHIImpl/RHI.h>
 #include <Vex/RHI/RayTracing.h>
 #include <Vex/RHI/ShaderView.h>
 

@@ -15,10 +15,10 @@
 #include <VexMacros.h>
 
 #include <Vex/RHI/PhysicalDevice.h>
+#include <Vex/RHI/RHI.h>
 #include <Vex/RHI/RHIAccelerationStructure.h>
 #include <Vex/RHI/RHIBarrier.h>
 #include <Vex/RHI/RHIBuffer.h>
-#include <Vex/RHI/RHIImpl/RHI.h>
 #include <Vex/RHI/RHIImpl/RHICommandList.h>
 #include <Vex/RHI/RHIImpl/RHIResourceLayout.h>
 #include <Vex/RHI/RHIPhysicalDevice.h>
@@ -30,7 +30,7 @@ namespace vex
 
 Graphics::Graphics(const GraphicsCreateDesc& desc)
     : desc(desc)
-    , rhi(desc.platformWindow.windowHandle, desc.enableGPUDebugLayer, desc.enableGPUBasedValidation)
+    , rhi(CreateRHI(desc.platformWindow.windowHandle, desc.enableGPUDebugLayer, desc.enableGPUBasedValidation))
     , textureRegistry(DefaultRegistrySize)
     , bufferRegistry(DefaultRegistrySize)
 {
@@ -94,7 +94,7 @@ Graphics::Graphics(const GraphicsCreateDesc& desc)
 #endif
 
     // Initializes RHI which includes creating logical device and swapchain (if applicable).
-    rhi.Init();
+    rhi->Init();
 
     if (desc.useSwapChain)
     {
@@ -108,21 +108,21 @@ Graphics::Graphics(const GraphicsCreateDesc& desc)
         VEX_LOG(Info, "Created headless graphics backend.");
     }
 
-    commandPool.emplace(rhi.CreateCommandPool());
+    commandPool.emplace(rhi->CreateCommandPool());
 
-    descriptorPool = rhi.CreateDescriptorPool();
+    descriptorPool = rhi->CreateDescriptorPool();
 
-    psCache.emplace(rhi, *descriptorPool);
+    psCache.emplace(*rhi, *descriptorPool);
 
-    allocator = rhi.CreateAllocator();
+    allocator = rhi->CreateAllocator();
 
-    queryPool = rhi.CreateTimestampQueryPool(*allocator);
+    queryPool = rhi->CreateTimestampQueryPool(*allocator);
 
     GEnableGPUScopedEvents = desc.enableGPUDebugLayer;
 
     if (desc.useSwapChain)
     {
-        swapChain.emplace(rhi.CreateSwapChain(this->desc.swapChainDesc, desc.platformWindow));
+        swapChain.emplace(rhi->CreateSwapChain(this->desc.swapChainDesc, desc.platformWindow));
 
         RecreatePresentTextures();
     }
@@ -150,7 +150,7 @@ void Graphics::Present(Span<const SyncToken> dependencies)
     // Make sure the ((n - FRAME_BUFFERING) % FRAME_BUFFERING) present has finished before presenting anew.
     // TODO: Reasses the necessity of this
     // See: https://trello.com/c/E3ipWUc7
-    rhi.WaitForTokenOnCPU(presentTokens[currentFrameIndex]);
+    rhi->WaitForTokenOnCPU(presentTokens[currentFrameIndex]);
 
     if (std::unique_ptr<RHITexture> backBuffer = swapChain->AcquireBackBuffer(currentFrameIndex))
     {
@@ -225,7 +225,7 @@ void Graphics::Present(Span<const SyncToken> dependencies)
         cmdList->EmitBarriers({}, { backBufferBarrier, presentTextureBarrier }, {});
         cmdList->Close();
 
-        presentTokens[currentFrameIndex] = swapChain->Present(currentFrameIndex, rhi, cmdList, dependencies);
+        presentTokens[currentFrameIndex] = swapChain->Present(currentFrameIndex, *rhi, cmdList, dependencies);
         commandPool->OnCommandListsSubmitted({ &cmdList, 1 }, { &presentTokens[currentFrameIndex], 1 });
 
         // Certain swapchains reset the state of the backbuffer to Undefined after presenting.
@@ -278,7 +278,7 @@ Texture Graphics::CreateTexture(const TextureDesc& textureDesc)
     }
 
     Texture texture{
-        .handle = textureRegistry.AllocateElement(rhi.CreateTexture(*allocator, texDesc)),
+        .handle = textureRegistry.AllocateElement(rhi->CreateTexture(*allocator, texDesc)),
         .desc = std::move(texDesc),
     };
     pendingInitializations.push_back(texture);
@@ -293,14 +293,14 @@ void Graphics::DestroyTexture(const Texture& texture)
     }
     EnqueueCPUWork([&, rhiTexture = *textureRegistry.ExtractElement(texture.handle)]() mutable
                    { CleanupResource(std::move(rhiTexture), *descriptorPool); },
-                   rhi.GetMostRecentSyncTokenPerQueue());
+                   rhi->GetMostRecentSyncTokenPerQueue());
 }
 
 Buffer Graphics::CreateBuffer(const BufferDesc& bufferDesc)
 {
     ValidateBufferDesc(bufferDesc);
 
-    return Buffer{ .handle = bufferRegistry.AllocateElement(rhi.CreateBuffer(*allocator, bufferDesc)),
+    return Buffer{ .handle = bufferRegistry.AllocateElement(rhi->CreateBuffer(*allocator, bufferDesc)),
                    .desc = std::move(bufferDesc) };
 }
 
@@ -312,7 +312,7 @@ void Graphics::DestroyBuffer(const Buffer& buffer)
     }
     EnqueueCPUWork([&, rhiBuffer = *bufferRegistry.ExtractElement(buffer.handle)]() mutable
                    { CleanupResource(std::move(rhiBuffer), *descriptorPool); },
-                   rhi.GetMostRecentSyncTokenPerQueue());
+                   rhi->GetMostRecentSyncTokenPerQueue());
 }
 
 AccelerationStructure Graphics::CreateAccelerationStructure(const AccelerationStructureDesc& asDesc)
@@ -320,7 +320,7 @@ AccelerationStructure Graphics::CreateAccelerationStructure(const AccelerationSt
     VEX_CHECK(GPhysicalDevice->IsFeatureSupported(Feature::RayTracing),
               "Your GPU does not support ray tracing, unable to create an acceleration structure!");
     return {
-        .handle = accelerationStructureRegistry.AllocateElement(rhi.CreateAS(asDesc)),
+        .handle = accelerationStructureRegistry.AllocateElement(rhi->CreateAS(asDesc)),
         .desc = asDesc,
     };
 }
@@ -333,7 +333,7 @@ void Graphics::DestroyAccelerationStructure(const AccelerationStructure& acceler
     }
     EnqueueCPUWork([&, rhiAS = *accelerationStructureRegistry.ExtractElement(accelerationStructure.handle)]() mutable
                    { CleanupResource(std::move(rhiAS), *descriptorPool); },
-                   rhi.GetMostRecentSyncTokenPerQueue());
+                   rhi->GetMostRecentSyncTokenPerQueue());
 }
 
 MappedMemory Graphics::MapResource(const Buffer& buffer)
@@ -449,11 +449,11 @@ std::vector<SyncToken> Graphics::Submit(Span<CommandContext> commandContexts, Sp
     {
         std::vector<SyncToken> finalDependencies{ dependencies.begin(), dependencies.end() };
         finalDependencies.push_back(pendingInitializationToken.value());
-        tokens = rhi.Submit(cmdLists, finalDependencies);
+        tokens = rhi->Submit(cmdLists, finalDependencies);
     }
     else
     {
-        tokens = rhi.Submit(cmdLists, dependencies);
+        tokens = rhi->Submit(cmdLists, dependencies);
     }
 
     // Collect the temporary resources of all command contexts in this phase.
@@ -519,7 +519,7 @@ std::vector<SyncToken> Graphics::Submit(Span<CommandContext> commandContexts, Sp
 bool Graphics::IsTokenComplete(const SyncToken& token) const
 {
     VEX_CHECK(token.IsValid(), "Cannot check the completion of an invalid sync token.");
-    return rhi.IsTokenComplete(token);
+    return rhi->IsTokenComplete(token);
 }
 
 bool Graphics::AreTokensComplete(Span<const SyncToken> tokens) const
@@ -537,7 +537,7 @@ bool Graphics::AreTokensComplete(Span<const SyncToken> tokens) const
 void Graphics::WaitForTokenOnCPU(const SyncToken& syncToken)
 {
     VEX_CHECK(syncToken.IsValid(), "Cannot wait on an invalid sync token.");
-    rhi.WaitForTokenOnCPU(syncToken);
+    rhi->WaitForTokenOnCPU(syncToken);
 
     Cleanup();
 }
@@ -546,7 +546,7 @@ void Graphics::FlushGPU()
 {
     VEX_LOG(Info, "Forcing a GPU flush...");
 
-    rhi.FlushGPU();
+    rhi->FlushGPU();
 
     Cleanup();
 
@@ -734,7 +734,7 @@ std::optional<SyncToken> Graphics::FlushPendingInitializations(Span<const Comman
 
     pendingInitializations.erase(texturesToInitialize.begin(), texturesToInitialize.end());
 
-    auto token = rhi.Submit({ *ctx.cmdList }, {})[0];
+    auto token = rhi->Submit({ *ctx.cmdList }, {})[0];
     commandPool->OnCommandListsSubmitted({ *ctx.cmdList }, { token });
 
     return token;
@@ -854,7 +854,7 @@ RHIAccessor::RHIAccessor(Graphics& graphics)
 
 RHI& RHIAccessor::GetRHI() const
 {
-    return graphics->rhi;
+    return *graphics->rhi;
 }
 
 RHIDescriptorPool& RHIAccessor::GetDescriptorPool() const

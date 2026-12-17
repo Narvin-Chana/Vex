@@ -248,11 +248,91 @@ void VkRHI::InitWindow(const PlatformWindowHandle& platformWindowHandle)
         platformWindowHandle.handle);
 }
 
-std::vector<std::unique_ptr<RHIPhysicalDevice>> VkRHI::EnumeratePhysicalDevices()
+::vk::Instance VkRHI::GetNativeInstance()
+{
+    return *instance;
+}
+
+void VkRHI::AddDependencyWait(std::vector<::vk::SemaphoreSubmitInfo>& waitSemaphores, SyncToken syncToken)
+{
+    auto& signalingFence = (*fences)[syncToken.queueType];
+
+    // Avoid duplicate semaphore entries — keep highest value for this semaphore
+    for (auto& existing : waitSemaphores)
+    {
+        if (existing.semaphore == *signalingFence.timelineSemaphore)
+        {
+            existing.value = std::max(existing.value, syncToken.value);
+            return;
+        }
+    }
+
+    waitSemaphores.push_back({ .semaphore = *signalingFence.timelineSemaphore,
+                               .value = syncToken.value,
+                               .stageMask = ::vk::PipelineStageFlagBits2::eAllCommands });
+}
+
+SyncToken VkRHI::SubmitToQueue(QueueType queueType,
+                               Span<const ::vk::CommandBufferSubmitInfo> commandBuffers,
+                               Span<const ::vk::SemaphoreSubmitInfo> waitSemaphores,
+                               std::vector<::vk::SemaphoreSubmitInfo> signalSemaphores)
+{
+    auto& fence = (*fences)[queueType];
+    auto& queue = queues[queueType];
+
+    // Obtain signal value and increment for the next signal.
+    u64 signalValue = fence.nextSignalValue++;
+
+    ::vk::SemaphoreSubmitInfo signalInfo{ .semaphore = *fence.timelineSemaphore,
+                                          .value = signalValue,
+                                          .stageMask = ::vk::PipelineStageFlagBits2::eAllCommands };
+    signalSemaphores.push_back(signalInfo);
+
+    ::vk::SubmitInfo2 submitInfo = {
+        .waitSemaphoreInfoCount = static_cast<u32>(waitSemaphores.size()),
+        .pWaitSemaphoreInfos = waitSemaphores.data(),
+        .commandBufferInfoCount = static_cast<u32>(commandBuffers.size()),
+        .pCommandBufferInfos = commandBuffers.data(),
+        .signalSemaphoreInfoCount = static_cast<u32>(signalSemaphores.size()),
+        .pSignalSemaphoreInfos = signalSemaphores.data(),
+    };
+
+    VEX_VK_CHECK << queue.queue.submit2(submitInfo);
+
+    return SyncToken{ queueType, signalValue };
+}
+
+VkRHI::DispatchRHILifetime::~DispatchRHILifetime()
+{
+    GDispatcherLifetime.SetInstance(nullptr);
+}
+
+NonNullPtr<VkGPUContext> VkRHI::GetGPUContext()
+{
+    if (!ctx)
+    {
+        ctx = std::make_unique<VkGPUContext>(*device, physDevice, *surface, queues[QueueType::Graphics]);
+    }
+    return NonNullPtr(*ctx);
+}
+
+} // namespace vex::vk
+
+namespace vex
+{
+
+std::unique_ptr<RHI> CreateRHI(const PlatformWindowHandle& windowHandle,
+                               bool enableGPUDebugLayer,
+                               bool enableGPUBasedValidation)
+{
+    return std::make_unique<vk::VkRHI>(windowHandle, enableGPUDebugLayer, enableGPUBasedValidation);
+}
+
+std::vector<std::unique_ptr<RHIPhysicalDevice>> RHI::EnumeratePhysicalDevices()
 {
     std::vector<std::unique_ptr<RHIPhysicalDevice>> physicalDevices;
 
-    ::vk::Instance instance = GDispatcherLifetime.GetInstance();
+    ::vk::Instance instance = vk::GDispatcherLifetime.GetInstance();
 
     std::vector<::vk::PhysicalDevice> vkPhysicalDevices = VEX_VK_CHECK <<= instance.enumeratePhysicalDevices();
     if (vkPhysicalDevices.empty())
@@ -263,7 +343,7 @@ std::vector<std::unique_ptr<RHIPhysicalDevice>> VkRHI::EnumeratePhysicalDevices(
     physicalDevices.reserve(vkPhysicalDevices.size());
     for (const ::vk::PhysicalDevice& dev : vkPhysicalDevices)
     {
-        std::unique_ptr<VkPhysicalDevice> newDevice = std::make_unique<VkPhysicalDevice>(dev);
+        std::unique_ptr<vk::VkPhysicalDevice> newDevice = std::make_unique<vk::VkPhysicalDevice>(dev);
         if (newDevice->SupportsMinimalRequirements())
         {
             physicalDevices.push_back(std::move(newDevice));
@@ -273,8 +353,14 @@ std::vector<std::unique_ptr<RHIPhysicalDevice>> VkRHI::EnumeratePhysicalDevices(
     return physicalDevices;
 }
 
-void VkRHI::Init()
+void RHI::Init()
 {
+    auto& self = Impl();
+    auto& physDevice = self.physDevice;
+    auto& surface = self.surface;
+    auto& device = self.device;
+    auto& queues = self.queues;
+
     physDevice = GPhysicalDevice->physicalDevice;
 
     i32 graphicsQueueFamily = -1;
@@ -330,7 +416,7 @@ void VkRHI::Init()
     std::vector<const char*> extensions;
     auto ValidateAndAddExtension = [&extensions, &extensionProperties](const char* extensionName)
     {
-        VEX_CHECK(SupportsExtension(extensionProperties, extensionName),
+        VEX_CHECK(vk::SupportsExtension(extensionProperties, extensionName),
                   "Cannot create vk device, unsupported extension: {}",
                   extensionName);
         extensions.push_back(extensionName);
@@ -455,7 +541,7 @@ void VkRHI::Init()
     }
 
     device = VEX_VK_CHECK <<= physDevice.createDeviceUnique(deviceCreateInfoChain.get<::vk::DeviceCreateInfo>());
-    GDispatcherLifetime.SetDevice(*device);
+    vk::GDispatcherLifetime.SetDevice(*device);
 
     VEX_LOG(Info, "Created VK device with extensions:");
     for (auto deviceExtension : extensions)
@@ -465,12 +551,12 @@ void VkRHI::Init()
 
     if (graphicsQueueFamily != -1)
     {
-        queues[QueueTypes::Graphics] = VkCommandQueue{
+        queues[QueueTypes::Graphics] = vk::VkCommandQueue{
             .type = QueueTypes::Graphics,
             .family = static_cast<u32>(graphicsQueueFamily),
             .queue = device->getQueue(graphicsQueueFamily, 0),
         };
-        SetDebugName(*device, device->getQueue(graphicsQueueFamily, 0), "Graphics Queue");
+        vk::SetDebugName(*device, device->getQueue(graphicsQueueFamily, 0), "Graphics Queue");
     }
     // When we have a surface we should have a graphics queue family
     else if (surface)
@@ -480,30 +566,30 @@ void VkRHI::Init()
 
     if (computeQueueFamily != -1)
     {
-        queues[QueueTypes::Compute] = VkCommandQueue{
+        queues[QueueTypes::Compute] = vk::VkCommandQueue{
             .type = QueueTypes::Compute,
             .family = static_cast<u32>(computeQueueFamily),
             .queue = device->getQueue(computeQueueFamily, 0),
         };
-        SetDebugName(*device, device->getQueue(computeQueueFamily, 0), "Compute Queue");
+        vk::SetDebugName(*device, device->getQueue(computeQueueFamily, 0), "Compute Queue");
     }
 
     if (copyQueueFamily != -1)
     {
-        queues[QueueTypes::Copy] = VkCommandQueue{
+        queues[QueueTypes::Copy] = vk::VkCommandQueue{
             .type = QueueTypes::Copy,
             .family = static_cast<u32>(copyQueueFamily),
             .queue = device->getQueue(copyQueueFamily, 0),
         };
-        SetDebugName(*device, device->getQueue(copyQueueFamily, 0), "Copy Queue");
+        vk::SetDebugName(*device, device->getQueue(copyQueueFamily, 0), "Copy Queue");
     }
 
-    fences = { VkFence(*device), VkFence(*device), VkFence(*device) };
+    self.fences = { vk::VkFence(*device), vk::VkFence(*device), vk::VkFence(*device) };
 
-    PSOCache = VEX_VK_CHECK <<= device->createPipelineCacheUnique({});
+    self.PSOCache = VEX_VK_CHECK <<= device->createPipelineCacheUnique({});
 
     // Initializes values for the first time
-    GetGPUContext();
+    self.GetGPUContext();
 
     // Collect unique, valid queue family indices for concurrent resource sharing (eConcurrent SharedMode flag).
     for (i32 family : { graphicsQueueFamily, computeQueueFamily, copyQueueFamily })
@@ -511,99 +597,97 @@ void VkRHI::Init()
         if (family != -1)
         {
             u32 ufamily = static_cast<u32>(family);
-            if (std::find(ctx->queueFamilyIndices.begin(), ctx->queueFamilyIndices.end(), ufamily) ==
-                ctx->queueFamilyIndices.end())
+            if (std::find(self.ctx->queueFamilyIndices.begin(), self.ctx->queueFamilyIndices.end(), ufamily) ==
+                self.ctx->queueFamilyIndices.end())
             {
-                ctx->queueFamilyIndices.push_back(ufamily);
+                self.ctx->queueFamilyIndices.push_back(ufamily);
             }
         }
     }
 }
 
-RHISwapChain VkRHI::CreateSwapChain(SwapChainDesc& desc, const PlatformWindow& platformWindow)
+RHISwapChain RHI::CreateSwapChain(SwapChainDesc& desc, const PlatformWindow& platformWindow)
 {
-    return { GetGPUContext(), desc, platformWindow };
+    return { Impl().GetGPUContext(), desc, platformWindow };
 }
 
-RHICommandPool VkRHI::CreateCommandPool()
+RHICommandPool RHI::CreateCommandPool()
 {
-    return { *this, GetGPUContext(), queues };
+    return { *this, Impl().GetGPUContext(), Impl().queues };
 }
 
-RHIGraphicsPipelineState VkRHI::CreateGraphicsPipelineState(std::string name, const GraphicsPSOKey& key)
+RHIGraphicsPipelineState RHI::CreateGraphicsPipelineState(std::string name, const GraphicsPSOKey& key)
 {
-    return { std::move(name), key, *device, *PSOCache };
+    return { std::move(name), key, *Impl().device, *Impl().PSOCache };
 }
 
-RHIComputePipelineState VkRHI::CreateComputePipelineState(std::string name, const ComputePSOKey& key)
+RHIComputePipelineState RHI::CreateComputePipelineState(std::string name, const ComputePSOKey& key)
 {
-    return { std::move(name), key, *device, *PSOCache };
+    return { std::move(name), key, *Impl().device, *Impl().PSOCache };
 }
 
-RHIRayTracingPipelineState VkRHI::CreateRayTracingPipelineState(std::string name, const RayTracingPSOKey& key)
+RHIRayTracingPipelineState RHI::CreateRayTracingPipelineState(std::string name, const RayTracingPSOKey& key)
 {
-    return { std::move(name), key, GetGPUContext(), *PSOCache };
+    return { std::move(name), key, Impl().GetGPUContext(), *Impl().PSOCache };
 }
 
-RHIResourceLayout VkRHI::CreateResourceLayout(RHIDescriptorPool& descriptorPool)
+RHIResourceLayout RHI::CreateResourceLayout(RHIDescriptorPool& descriptorPool)
 {
-    return { GetGPUContext(), descriptorPool };
+    return { Impl().GetGPUContext(), descriptorPool };
 }
 
-std::unique_ptr<RHITexture> VkRHI::CreateTexture(RHIAllocator& allocator, const TextureDesc& desc)
+std::unique_ptr<RHITexture> RHI::CreateTexture(RHIAllocator& allocator, const TextureDesc& desc)
 {
-    return std::make_unique<VkTexture>(GetGPUContext(), allocator, TextureDesc(desc));
+    return std::make_unique<vk::VkTexture>(Impl().GetGPUContext(), allocator, TextureDesc(desc));
 }
 
-std::unique_ptr<RHIBuffer> VkRHI::CreateBuffer(RHIAllocator& allocator, const BufferDesc& desc)
+std::unique_ptr<RHIBuffer> RHI::CreateBuffer(RHIAllocator& allocator, const BufferDesc& desc)
 {
-    return std::make_unique<VkBuffer>(GetGPUContext(), allocator, desc);
+    return std::make_unique<vk::VkBuffer>(Impl().GetGPUContext(), allocator, desc);
 }
 
-RHIDescriptorPool VkRHI::CreateDescriptorPool()
+RHIDescriptorPool RHI::CreateDescriptorPool()
 {
-    return { GetGPUContext() };
+    return { Impl().GetGPUContext() };
 }
 
-RHIAllocator VkRHI::CreateAllocator()
+RHIAllocator RHI::CreateAllocator()
 {
-    return { GetGPUContext() };
+    return { Impl().GetGPUContext() };
 }
 
-RHITimestampQueryPool VkRHI::CreateTimestampQueryPool(RHIAllocator& allocator)
+RHITimestampQueryPool RHI::CreateTimestampQueryPool(RHIAllocator& allocator)
 {
-    return { GetGPUContext(), *this, allocator };
+    return { Impl().GetGPUContext(), *this, allocator };
 }
 
-std::unique_ptr<RHIAccelerationStructure> VkRHI::CreateAS(const AccelerationStructureDesc& desc)
+std::unique_ptr<RHIAccelerationStructure> RHI::CreateAS(const AccelerationStructureDesc& desc)
 {
-    return std::make_unique<VkAccelerationStructure>(GetGPUContext(), desc);
+    return std::make_unique<vk::VkAccelerationStructure>(Impl().GetGPUContext(), desc);
 }
 
-::vk::Instance VkRHI::GetNativeInstance()
+void RHI::WaitForTokenOnCPU(const SyncToken& syncToken)
 {
-    return *instance;
-}
-
-void VkRHI::WaitForTokenOnCPU(const SyncToken& syncToken)
-{
-    auto& fence = (*fences)[syncToken.queueType];
+    auto& fence = (*Impl().fences)[syncToken.queueType];
     fence.WaitOnCPU(syncToken.value);
 }
 
-bool VkRHI::IsTokenComplete(const SyncToken& syncToken) const
+bool RHI::IsTokenComplete(const SyncToken& syncToken) const
 {
-    auto& fence = (*fences)[syncToken.queueType];
+    auto& fence = (*Impl().fences)[syncToken.queueType];
     return fence.GetValue() >= syncToken.value;
 }
 
-void VkRHI::WaitForTokenOnGPU(QueueType waitingQueue, const SyncToken& waitFor)
+void RHI::WaitForTokenOnGPU(QueueType waitingQueue, const SyncToken& waitFor)
 {
-    pendingWaits[waitingQueue].push_back(waitFor);
+    Impl().pendingWaits[waitingQueue].push_back(waitFor);
 }
 
-std::array<SyncToken, QueueTypes::Count> VkRHI::GetMostRecentSyncTokenPerQueue() const
+std::array<SyncToken, QueueTypes::Count> RHI::GetMostRecentSyncTokenPerQueue() const
 {
+    auto& self = Impl();
+    auto& fences = self.fences;
+
     std::array<SyncToken, QueueTypes::Count> highestSyncTokens;
 
     for (u8 i = 0; i < QueueTypes::Count; ++i)
@@ -615,63 +699,12 @@ std::array<SyncToken, QueueTypes::Count> VkRHI::GetMostRecentSyncTokenPerQueue()
     return highestSyncTokens;
 }
 
-void VkRHI::AddDependencyWait(std::vector<::vk::SemaphoreSubmitInfo>& waitSemaphores, SyncToken syncToken)
+std::vector<SyncToken> RHI::Submit(Span<const NonNullPtr<RHICommandList>> commandLists,
+                                   Span<const SyncToken> dependencies)
 {
-    auto& signalingFence = (*fences)[syncToken.queueType];
+    auto& self = Impl();
+    auto& pendingWaits = self.pendingWaits;
 
-    // Avoid duplicate semaphore entries — keep highest value for this semaphore
-    for (auto& existing : waitSemaphores)
-    {
-        if (existing.semaphore == *signalingFence.timelineSemaphore)
-        {
-            existing.value = std::max(existing.value, syncToken.value);
-            return;
-        }
-    }
-
-    waitSemaphores.push_back({ .semaphore = *signalingFence.timelineSemaphore,
-                               .value = syncToken.value,
-                               .stageMask = ::vk::PipelineStageFlagBits2::eAllCommands });
-}
-
-SyncToken VkRHI::SubmitToQueue(QueueType queueType,
-                               Span<const ::vk::CommandBufferSubmitInfo> commandBuffers,
-                               Span<const ::vk::SemaphoreSubmitInfo> waitSemaphores,
-                               std::vector<::vk::SemaphoreSubmitInfo> signalSemaphores)
-{
-    auto& fence = (*fences)[queueType];
-    auto& queue = queues[queueType];
-
-    // Obtain signal value and increment for the next signal.
-    u64 signalValue = fence.nextSignalValue++;
-
-    ::vk::SemaphoreSubmitInfo signalInfo{ .semaphore = *fence.timelineSemaphore,
-                                          .value = signalValue,
-                                          .stageMask = ::vk::PipelineStageFlagBits2::eAllCommands };
-    signalSemaphores.push_back(signalInfo);
-
-    ::vk::SubmitInfo2 submitInfo = {
-        .waitSemaphoreInfoCount = static_cast<u32>(waitSemaphores.size()),
-        .pWaitSemaphoreInfos = waitSemaphores.data(),
-        .commandBufferInfoCount = static_cast<u32>(commandBuffers.size()),
-        .pCommandBufferInfos = commandBuffers.data(),
-        .signalSemaphoreInfoCount = static_cast<u32>(signalSemaphores.size()),
-        .pSignalSemaphoreInfos = signalSemaphores.data(),
-    };
-
-    VEX_VK_CHECK << queue.queue.submit2(submitInfo);
-
-    return SyncToken{ queueType, signalValue };
-}
-
-VkRHI::DispatchRHILifetime::~DispatchRHILifetime()
-{
-    GDispatcherLifetime.SetInstance(nullptr);
-}
-
-std::vector<SyncToken> VkRHI::Submit(Span<const NonNullPtr<RHICommandList>> commandLists,
-                                     Span<const SyncToken> dependencies)
-{
     // Group by queue type
     std::array<std::vector<::vk::CommandBufferSubmitInfo>, QueueTypes::Count> commandListsPerQueue;
     for (NonNullPtr<RHICommandList> cmdList : commandLists)
@@ -698,19 +731,19 @@ std::vector<SyncToken> VkRHI::Submit(Span<const NonNullPtr<RHICommandList>> comm
         // Add explicit dependencies
         for (auto& dep : dependencies)
         {
-            AddDependencyWait(waitSemaphores, dep);
+            self.AddDependencyWait(waitSemaphores, dep);
         }
 
         // Add pending waits for this queue
         auto& pending = pendingWaits[i];
         for (auto& pendingWait : pending)
         {
-            AddDependencyWait(waitSemaphores, pendingWait);
+            self.AddDependencyWait(waitSemaphores, pendingWait);
         }
         pending.clear();
 
         // Submit this queue's work
-        SyncToken cmdListToken = SubmitToQueue(queueType, cmdLists, waitSemaphores);
+        SyncToken cmdListToken = self.SubmitToQueue(queueType, cmdLists, waitSemaphores);
 
         for (auto& cmdList : commandLists)
         {
@@ -726,8 +759,13 @@ std::vector<SyncToken> VkRHI::Submit(Span<const NonNullPtr<RHICommandList>> comm
     return syncTokens;
 }
 
-void VkRHI::FlushGPU()
+void RHI::FlushGPU()
 {
+    auto& self = Impl();
+    auto& queues = self.queues;
+    auto& fences = self.fences;
+    auto& device = self.device;
+
     for (u8 i = 0; i < QueueTypes::Count; ++i)
     {
         QueueType queueType = static_cast<QueueType>(i);
@@ -758,13 +796,4 @@ void VkRHI::FlushGPU()
     }
 }
 
-NonNullPtr<VkGPUContext> VkRHI::GetGPUContext()
-{
-    if (!ctx)
-    {
-        ctx = std::make_unique<VkGPUContext>(*device, physDevice, *surface, queues[QueueType::Graphics]);
-    }
-    return NonNullPtr(*ctx);
-}
-
-} // namespace vex::vk
+} // namespace vex

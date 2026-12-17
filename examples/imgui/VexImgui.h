@@ -8,9 +8,11 @@
 #if VEX_VULKAN
 #include <Vex/Vulkan/VkErrorHandler.h>
 #include <Vex/Vulkan/VkFormats.h>
+#include <Vex/Vulkan/VkRHI.h>
 #include <Vex/Vulkan/VkTexture.h>
 #elif VEX_DX12
 #include <Vex/DX12/DX12Formats.h>
+#include <Vex/DX12/DX12RHI.h>
 #endif
 
 #if VEX_VULKAN
@@ -48,16 +50,16 @@ inline void ImGui_ImplVex_Init(ImGui_ImplVex_InitInfo& data)
 #if VEX_VULKAN
     ImGui_ImplVulkan_InitInfo initInfo{};
     initInfo.ApiVersion = accessor.GetPhysicalDevice().GetVulkanInstanceVersion();
-    initInfo.Device = rhi->GetNativeDevice();
-    initInfo.Instance = rhi->GetNativeInstance();
-    initInfo.PhysicalDevice = rhi->GetNativePhysicalDevice();
+    initInfo.Device = rhi->Impl().GetNativeDevice();
+    initInfo.Instance = rhi->Impl().GetNativeInstance();
+    initInfo.PhysicalDevice = rhi->Impl().GetNativePhysicalDevice();
 
-    const auto& commandQueue = rhi->GetCommandQueue(vex::QueueType::Graphics);
+    const auto& commandQueue = rhi->Impl().GetCommandQueue(vex::QueueType::Graphics);
     initInfo.Queue = commandQueue.queue;
     initInfo.QueueFamily = commandQueue.family;
     initInfo.ImageCount = std::to_underlying(data.buffering);
     initInfo.MinImageCount = initInfo.ImageCount;
-    initInfo.PipelineCache = rhi->GetNativePSOCache();
+    initInfo.PipelineCache = rhi->Impl().GetNativePSOCache();
     initInfo.DescriptorPool = VK_NULL_HANDLE;
     initInfo.DescriptorPoolSize = IMGUI_IMPL_VULKAN_MINIMUM_SAMPLED_IMAGE_POOL_SIZE;
     initInfo.MinAllocationSize = 1024 * 1024;
@@ -84,7 +86,7 @@ inline void ImGui_ImplVex_Init(ImGui_ImplVex_InitInfo& data)
                                        .minLod = -1000,
                                        .maxLod = 1000 };
 
-    GImGuiVexContext.linearSampler = vex::vk::VEX_VK_CHECK <<= rhi->GetNativeDevice().createSamplerUnique(samplerCI);
+    GImGuiVexContext.linearSampler = VEX_VK_CHECK <<= rhi->Impl().GetNativeDevice().createSamplerUnique(samplerCI);
 #elif VEX_DX12
     static struct DescriptorHelper
     {
@@ -93,8 +95,8 @@ inline void ImGui_ImplVex_Init(ImGui_ImplVex_InitInfo& data)
     } helper{ .descriptorPool = *descriptorPool };
 
     ImGui_ImplDX12_InitInfo initInfo;
-    initInfo.Device = rhi->GetNativeDevice().Get();
-    initInfo.CommandQueue = rhi->GetNativeQueue(vex::QueueType::Graphics).Get();
+    initInfo.Device = rhi->Impl().GetNativeDevice().Get();
+    initInfo.CommandQueue = rhi->Impl().GetNativeQueue(vex::QueueType::Graphics).Get();
     initInfo.NumFramesInFlight = std::to_underlying(data.buffering);
     initInfo.RTVFormat = vex::dx12::TextureFormatToDXGI(data.renderTargetFormat, data.useSRGBOutputRenderTarget);
     initInfo.DSVFormat = vex::dx12::TextureFormatToDXGI(data.depthStencilFormat, false);

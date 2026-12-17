@@ -1,15 +1,16 @@
 module;
 #include <Vex.h>
 // Needed for access to RHI internals.
-#include <Vex/RHI/RHIImpl/RHI.h>
 #include <Vex/RHI/RHIImpl/RHICommandList.h>
 #include <Vex/RHI/RHIImpl/RHIDescriptorPool.h>
 #include <Vex/RHI/RHIImpl/RHIResourceLayout.h>
 #if VEX_DX12
 #include <Vex/DX12/DX12Formats.h>
+#include <Vex/DX12/DX12RHI.h>
 #endif
 #if VEX_VULKAN
 #include <Vex/Vulkan/VkFormats.h>
+#include <Vex/Vulkan/VkRHI.h>
 #endif
 export module Vex;
 
