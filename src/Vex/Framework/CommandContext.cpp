@@ -6,6 +6,9 @@
 #include <iterator>
 #include <ranges>
 
+#include <Vex/Core/AccelerationStructure.h>
+#include <Vex/Core/DrawHelpers.h>
+#include <Vex/Core/GraphicsPipeline.h>
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Utility/ByteUtils.h>
 #include <Vex/Core/Utility/Visitor.h>
@@ -16,9 +19,6 @@
 #include <Vex/Framework/Validation.h>
 #include <VexMacros.h>
 
-#include <Vex/RHI/AccelerationStructure.h>
-#include <Vex/RHI/DrawHelpers.h>
-#include <Vex/RHI/GraphicsPipeline.h>
 #include <Vex/RHI/RHI.h>
 #include <Vex/RHI/RHIAccelerationStructure.h>
 #include <Vex/RHI/RHIBarrier.h>
@@ -708,7 +708,7 @@ void CommandContext::EnqueueDataUpload(const Buffer& buffer, Span<const byte> da
     if (buffer.desc.memoryLocality == ResourceMemoryLocality::CPUWrite)
     {
         RHIBuffer& rhiDestBuffer = graphics->GetRHIBuffer(buffer.handle);
-        MappedMemory(rhiDestBuffer).WriteData(data, region.byteOffset);
+        MappedMemory(rhiDestBuffer.GetMappedData()).WriteData(data, region.byteOffset);
         return;
     }
 
@@ -717,7 +717,8 @@ void CommandContext::EnqueueDataUpload(const Buffer& buffer, Span<const byte> da
     Buffer stagingBuffer = CreateTemporaryStagingBuffer(buffer.desc.name, region.GetByteSize(buffer.desc));
 
     RHIBuffer& rhiStagingBuffer = graphics->GetRHIBuffer(stagingBuffer.handle);
-    MappedMemory(rhiStagingBuffer).WriteData({ data.begin(), data.begin() + region.GetByteSize(buffer.desc) });
+    MappedMemory(rhiStagingBuffer.GetMappedData())
+        .WriteData({ data.begin(), data.begin() + region.GetByteSize(buffer.desc) });
 
     Copy(stagingBuffer,
          buffer,
@@ -1130,19 +1131,14 @@ void CommandContext::Barrier(const AccelerationStructure& as, BarrierAccess acce
     });
 }
 
-RHICommandList& CommandContext::GetRHICommandList() const
-{
-    return *cmdList;
-}
-
 TextureStateMap& CommandContext::GetOrFetchTextureState(TextureHandle handle)
 {
     auto [it, inserted] = textureStates.try_emplace(handle, TextureStateMap{});
     if (inserted)
     {
-        it->second.SetUniform(RHITextureState{ .sync = BarrierSync::None,
-                                               .access = BarrierAccess::NoAccess,
-                                               .layout = TextureLayout::Common });
+        it->second.SetUniform(TextureState{ .sync = BarrierSync::None,
+                                            .access = BarrierAccess::NoAccess,
+                                            .layout = TextureLayout::Common });
     }
     return it->second;
 }
@@ -1172,7 +1168,7 @@ void CommandContext::EnqueueTextureBarrier(const Texture& texture,
     // Iterate on subresource sections which have the same source state.
     textureStateMap.ForEachStateSection(texture.desc,
                                         subresource,
-                                        [&](const TextureSubresource& section, RHITextureState srcState)
+                                        [&](const TextureSubresource& section, TextureState srcState)
                                         {
                                             RHITextureBarrier barrier{
                                                 .texture = rhiTexture,
@@ -1210,7 +1206,7 @@ void CommandContext::EnqueueTextureBarrier(const Texture& texture,
     // subresource in a uniform state.
     textureStateMap.Set(texture.desc,
                         subresource,
-                        RHITextureState{
+                        TextureState{
                             .sync = dstSync,
                             .access = dstAccess,
                             .layout = dstLayout,

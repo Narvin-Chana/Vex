@@ -7,12 +7,12 @@
 #include <vector>
 
 #include <Vex/Core/Containers/Span.h>
+#include <Vex/Core/DeviceSettings.h>
+#include <Vex/Core/PhysicalDevice.h>
 #include <Vex/Core/Platform/PlatformWindow.h>
+#include <Vex/Core/QueueType.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 
-#include <Vex/RHI/DeviceSettings.h>
-#include <Vex/RHI/PhysicalDevice.h>
-#include <Vex/RHI/QueueType.h>
 #include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHIObject.h>
 
@@ -107,6 +107,4 @@ protected:
 };
 
 std::unique_ptr<RHI> CreateRHI(const CreateRHIDesc& desc);
-std::vector<PhysicalDeviceInfo> GetSupportedDevices();
-
 } // namespace vex

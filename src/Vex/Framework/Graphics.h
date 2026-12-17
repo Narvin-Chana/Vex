@@ -8,25 +8,25 @@
 #include <unordered_map>
 #include <vector>
 
+#include <Vex/Core/AccelerationStructure.h>
 #include <Vex/Core/Containers/FreeList.h>
 #include <Vex/Core/Containers/Span.h>
+#include <Vex/Core/DeviceSettings.h>
+#include <Vex/Core/MappedMemory.h>
+#include <Vex/Core/PhysicalDevice.h>
 #include <Vex/Core/Platform/PlatformWindow.h>
+#include <Vex/Core/Query.h>
+#include <Vex/Core/QueueType.h>
+#include <Vex/Core/SwapChain.h>
+#include <Vex/Core/Synchronization.h>
+#include <Vex/Core/TextureSampler.h>
 #include <Vex/Core/Utility/MoveOnlyFunction.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 #include <Vex/Framework/ResourceCleanup.h>
 #include <Vex/Framework/ResourceHandles.h>
 #include <Vex/Framework/TextureStateMap.h>
 
-#include <Vex/RHI/AccelerationStructure.h>
-#include <Vex/RHI/DeviceSettings.h>
-#include <Vex/RHI/MappedMemory.h>
-#include <Vex/RHI/PhysicalDevice.h>
-#include <Vex/RHI/Query.h>
-#include <Vex/RHI/QueueType.h>
 #include <Vex/RHI/RHIFwd.h>
-#include <Vex/RHI/SwapChain.h>
-#include <Vex/RHI/Synchronization.h>
-#include <Vex/RHI/TextureSampler.h>
 
 namespace vex
 {
@@ -271,22 +271,7 @@ private:
     friend class TextureReadbackContext;
     friend class BufferReadbackContext;
 
-    friend struct RHIAccessor;
-};
-
-struct RHIAccessor
-{
-    explicit RHIAccessor(Graphics& graphics);
-
-    RHI& GetRHI() const;
-
-    RHIDescriptorPool& GetDescriptorPool() const;
-    RHITexture& GetTexture(const Texture& texture) const;
-    RHIResourceLayout& GetResourceLayout() const;
-    const RHIPhysicalDevice& GetPhysicalDevice() const;
-
-private:
-    NonNullPtr<Graphics> graphics;
+    friend struct NativeAccess;
 };
 
 } // namespace vex

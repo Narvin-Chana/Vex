@@ -307,7 +307,7 @@ MappedMemory Graphics::MapResource(const Buffer& buffer)
         VEX_LOG(Fatal, "A non CPU-visible buffer cannot be mapped to.");
     }
 
-    return MappedMemory{ rhiBuffer };
+    return MappedMemory{ rhiBuffer.GetMappedData() };
 }
 
 BindlessHandle Graphics::GetBindlessHandle(const TextureBinding& bindlessResource)
@@ -668,7 +668,7 @@ std::optional<SyncToken> Graphics::FlushPendingInitializations(Span<const Comman
             // default global state.
             ctx.textureStates[texture.handle].Set(texture.desc,
                                                   {},
-                                                  RHITextureState{
+                                                  TextureState{
                                                       .layout = TextureLayout::Undefined,
                                                   });
 
@@ -805,36 +805,6 @@ void Graphics::RecreatePresentTextures()
         presentTextures[presentTextureIndex] = CreateTexture(presentTextureDesc);
         // Present texture will be initialized when pendingInitializations are flushed on next submit.
     }
-}
-
-RHIAccessor::RHIAccessor(Graphics& graphics)
-    : graphics{ &graphics }
-{
-}
-
-RHI& RHIAccessor::GetRHI() const
-{
-    return *graphics->rhi;
-}
-
-RHIDescriptorPool& RHIAccessor::GetDescriptorPool() const
-{
-    return *graphics->descriptorPool;
-}
-
-RHITexture& RHIAccessor::GetTexture(const Texture& texture) const
-{
-    return graphics->GetRHITexture(texture.handle);
-}
-
-RHIResourceLayout& RHIAccessor::GetResourceLayout() const
-{
-    return *graphics->psCache->resourceLayout;
-}
-
-const RHIPhysicalDevice& RHIAccessor::GetPhysicalDevice() const
-{
-    return graphics->rhi->GetPhysicalDevice();
 }
 
 } // namespace vex

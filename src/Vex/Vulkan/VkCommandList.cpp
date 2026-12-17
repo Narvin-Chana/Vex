@@ -3,13 +3,13 @@
 #include <algorithm>
 #include <ranges>
 
+#include <Vex/Core/DrawHelpers.h>
+#include <Vex/Core/RayTracing.h>
 #include <Vex/Core/Utility/Algorithms.h>
 #include <Vex/Core/Utility/ByteUtils.h>
 
-#include <Vex/RHI/DrawHelpers.h>
 #include <Vex/RHI/RHIBindings.h>
 #include <Vex/RHI/RHIPhysicalDevice.h>
-#include <Vex/RHI/RayTracing.h>
 
 #include <Vex/Vulkan/VkAccelerationStructure.h>
 #include <Vex/Vulkan/VkBarrier.h>
@@ -275,8 +275,8 @@ void RHICommandList::SetDepthBounds(float minDepthBounds, float maxDepthBounds)
     commandBuffer->setDepthBounds(minDepthBounds, maxDepthBounds);
 }
 
-RHITextureState RHICommandList::GetClearTextureBarrierState(const TextureDesc& desc,
-                                                            Span<const TextureClearRect> clearRects)
+TextureState RHICommandList::GetClearTextureBarrierState(const TextureDesc& desc,
+                                                         Span<const TextureClearRect> clearRects)
 {
     if (clearRects.empty())
     {

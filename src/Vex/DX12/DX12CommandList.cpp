@@ -6,12 +6,12 @@
 
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Platform/Windows/HRChecker.h>
+#include <Vex/Core/Texture.h>
 #include <Vex/Core/Utility/Algorithms.h>
 #include <Vex/Core/Utility/ByteUtils.h>
 #include <VexMacros.h>
 
 #include <Vex/RHI/RHIBindings.h>
-#include <Vex/RHI/Texture.h>
 
 #include <Vex/DX12/DX12AccelerationStructure.h>
 #include <Vex/DX12/DX12Barrier.h>
@@ -316,8 +316,8 @@ void RHICommandList::SetDepthBounds(float minDepthBounds, float maxDepthBounds)
     commandList->OMSetDepthBounds(minDepthBounds, maxDepthBounds);
 }
 
-RHITextureState RHICommandList::GetClearTextureBarrierState(const TextureDesc& desc,
-                                                            [[maybe_unused]] Span<const TextureClearRect> clearRects)
+TextureState RHICommandList::GetClearTextureBarrierState(const TextureDesc& desc,
+                                                         [[maybe_unused]] Span<const TextureClearRect> clearRects)
 {
     const bool isDS = desc.usage & TextureUsage::DepthStencil;
     return {

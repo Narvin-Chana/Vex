@@ -3,6 +3,7 @@
 #     [PUBLIC_LIBS <library>...]
 #     [PRIVATE_LIBS <library>...]
 #     [INSTALL_EXCLUDE <folder>...]
+#     [ALSO_ALLOW <module>...]
 # )
 #
 # Turns <target> into one of the modules Vex is built from. The target must be an OBJECT library, created with
@@ -19,8 +20,9 @@
 # PRIVATE_LIBS  External libraries only used in this module's .cpp files. Users of Vex link with them, but do not get
 #               their include paths.
 # INSTALL_EXCLUDE  Folders whose headers are not installed.
+# ALSO_ALLOW    Modules whose headers can be included without depending on them.
 function(vex_setup_module NAME)
-    cmake_parse_arguments(PARSE_ARGV 1 ARG "" "" "MODULES;PUBLIC_LIBS;PRIVATE_LIBS;INSTALL_EXCLUDE")
+    cmake_parse_arguments(PARSE_ARGV 1 ARG "" "" "MODULES;PUBLIC_LIBS;PRIVATE_LIBS;INSTALL_EXCLUDE;ALSO_ALLOW")
     if(ARG_UNPARSED_ARGUMENTS)
         message(FATAL_ERROR "vex_setup_module(${NAME}): unknown arguments: ${ARG_UNPARSED_ARGUMENTS}")
     endif()
@@ -42,6 +44,7 @@ function(vex_setup_module NAME)
         get_target_property(MODULE_DEPENDENCIES ${MODULE} VEX_ALLOWED_MODULES)
         list(APPEND ALLOWED_MODULES ${MODULE_DEPENDENCIES})
     endforeach()
+    list(APPEND ALLOWED_MODULES ${ARG_ALSO_ALLOW})
     list(REMOVE_DUPLICATES ALLOWED_MODULES)
     set_target_properties(${NAME} PROPERTIES VEX_ALLOWED_MODULES "${ALLOWED_MODULES}")
     list(JOIN ALLOWED_MODULES "," ALLOWED_MODULES)

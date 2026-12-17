@@ -171,6 +171,7 @@ elseif(VEX_ENABLE_VULKAN)
     add_subdirectory(src/Vex/Vulkan)
 endif()
 add_subdirectory(src/Vex/Framework)
+add_subdirectory(src/Vex/Native)
 if(VEX_ENABLE_SHADER_COMPILER)
     add_subdirectory(src/Vex/ShaderCompiler)
 endif()
@@ -183,6 +184,7 @@ if(VEX_INTERNAL_USE_MODULES)
             "${magic_enum_SOURCE_DIR}/module"
             FILES
             "src/Vex.cppm"
+            "src/VexNative.cppm"
             "${magic_enum_SOURCE_DIR}/module/magic_enum.cppm"
     )
 endif()
