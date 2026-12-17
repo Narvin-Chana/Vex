@@ -19,11 +19,8 @@ public:
 
     ::vk::StridedDeviceAddressRegionKHR GetDeviceRegion(u32 tableIndex) const;
 
-private:
     std::unique_ptr<RHIBuffer> shaderTableBuffer;
     u32 entrySize;
-
-    friend class VkRayTracingPipelineState;
 };
 
 } // namespace vex::vk

@@ -2,17 +2,28 @@
 
 #include <Vex/Core/Types.h>
 
+#include <Vex/RHI/RHIObject.h>
+
 namespace vex
 {
 
-class RHIFenceBase
+class RHIFence : public RHIObject
 {
 public:
-    virtual u64 GetValue() const = 0;
-    virtual void WaitOnCPU(u64 value) const = 0;
-    virtual void SignalOnCPU(u64 value) = 0;
+    RHIFence(const RHIFence&) = delete;
+    RHIFence& operator=(const RHIFence&) = delete;
+    RHIFence(RHIFence&&) = delete;
+    RHIFence& operator=(RHIFence&&) = delete;
+
+    u64 GetValue() const;
+    // Blocks CPU until the GPU signals the requested fence value.
+    void WaitOnCPU(u64 value) const;
+    void SignalOnCPU(u64 value);
 
     u64 nextSignalValue = 1;
+
+protected:
+    RHIFence() = default;
 };
 
 } // namespace vex

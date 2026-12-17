@@ -6,6 +6,8 @@
 namespace vex
 {
 
+RHICommandPool::~RHICommandPool() = default;
+
 RHICommandPool::RHICommandPool(RHI& rhi)
     : rhi(rhi)
 {

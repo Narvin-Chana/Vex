@@ -7,13 +7,11 @@
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 
+#include <Vex/RHI/Barrier.h>
+#include <Vex/RHI/Query.h>
 #include <Vex/RHI/QueueType.h>
-#include <Vex/RHI/RHIBarrier.h>
-#include <Vex/RHI/RHIBindings.h>
 #include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHIObject.h>
-#include <Vex/RHI/RHITexture.h>
-#include <Vex/RHI/RHITimestampQueryPool.h>
 #include <Vex/RHI/ResourceCopy.h>
 #include <Vex/RHI/Synchronization.h>
 #include <Vex/RHI/Texture.h>
@@ -22,6 +20,11 @@ namespace vex
 {
 
 struct InputAssembly;
+struct RHIBufferBarrier;
+struct RHIBufferView;
+struct RHIDrawResources;
+struct RHIIndexBufferView;
+struct RHITextureBarrier;
 struct RHIBLASBuildDesc;
 struct RHITLASBuildDesc;
 struct TraceRaysDesc;
@@ -121,7 +124,8 @@ public:
     // Copies a texture into a buffer using copyDescs.
     void Copy(RHITexture& src, RHIBuffer& dst, Span<const BufferTextureCopyDesc> copyDescs);
 
-    RHIScopedGPUEvent CreateScopedMarker(const char* label, std::array<float, 3> labelColor);
+    void BeginEvent(const char* label, std::array<float, 3> color);
+    void EndEvent();
 
     QueueType GetQueue() const
     {
@@ -173,10 +177,13 @@ protected:
     std::vector<QueryHandle> queries;
 
     bool isOpen = false;
+    bool emitGPUScopedEvents = false;
 
 private:
     void BeginRecording();
     void EndRecording();
+    void EmitBeginEvent(const char* label, std::array<float, 3> color);
+    void EmitEndEvent();
 };
 
 } // namespace vex

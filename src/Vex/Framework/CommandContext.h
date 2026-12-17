@@ -17,12 +17,11 @@
 #include <Vex/Framework/ScopedGPUEvent.h>
 #include <Vex/Framework/TextureStateMap.h>
 
+#include <Vex/RHI/Barrier.h>
+#include <Vex/RHI/DrawHelpers.h>
+#include <Vex/RHI/Query.h>
 #include <Vex/RHI/QueueType.h>
-#include <Vex/RHI/RHIBarrier.h>
-#include <Vex/RHI/RHIBindings.h>
 #include <Vex/RHI/RHIFwd.h>
-#include <Vex/RHI/RHIPipelineState.h>
-#include <Vex/RHI/RHITimestampQueryPool.h>
 #include <Vex/RHI/ResourceCopy.h>
 #include <Vex/RHI/ShaderView.h>
 
@@ -32,6 +31,9 @@ struct TraceRaysDesc;
 struct RayTracingShaderCollection;
 
 class Graphics;
+struct RHIBufferBarrier;
+struct RHIDrawResources;
+struct RHITextureBarrier;
 struct ConstantBinding;
 struct ResourceBinding;
 struct Texture;
@@ -48,8 +50,8 @@ public:
     ~CommandContext();
     CommandContext(const CommandContext&) = delete;
     CommandContext& operator=(const CommandContext&) = delete;
-    CommandContext(CommandContext&&) = default;
-    CommandContext& operator=(CommandContext&&) = default;
+    CommandContext(CommandContext&&);
+    CommandContext& operator=(CommandContext&&);
 
     [[nodiscard]] QueueType GetQueue() const;
 
@@ -301,7 +303,7 @@ private:
     std::vector<Texture> temporaryTextures;
     std::vector<AccelerationStructure> temporaryAccelerationStructures;
     std::vector<CleanupVariant> temporaryResources;
-    std::vector<RHIDeferredRelease> deferredReleases;
+    std::vector<std::unique_ptr<RHIObject>> deferredReleases;
 
     // Tokens of the readbacks enqueued by this command context. We update them once the command list is submitted.
     std::vector<ReadbackSubmissionToken> readbackSubmissionTokens;

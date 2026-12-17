@@ -11,10 +11,10 @@
 #include <Vex/Core/Utility/NonNullPtr.h>
 
 #include <Vex/RHI/DeviceSettings.h>
+#include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/RHI/QueueType.h>
 #include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHIObject.h>
-#include <Vex/RHI/RHIPhysicalDevice.h>
 
 namespace vex
 {
@@ -65,23 +65,24 @@ public:
         return settings.runtime;
     }
 
-    RHISwapChain CreateSwapChain(SwapChainDesc& desc, const PlatformWindow& platformWindow);
+    std::unique_ptr<RHISwapChain> CreateSwapChain(SwapChainDesc& desc, const PlatformWindow& platformWindow);
 
     std::unique_ptr<RHICommandPool> CreateCommandPool();
 
-    RHIGraphicsPipelineState CreateGraphicsPipelineState(std::string name, const GraphicsPSOKey& key);
-    RHIComputePipelineState CreateComputePipelineState(std::string name, const ComputePSOKey& key);
-    RHIRayTracingPipelineState CreateRayTracingPipelineState(std::string name, const RayTracingPSOKey& key);
-    RHIResourceLayout CreateResourceLayout(RHIDescriptorPool& descriptorPool);
+    std::unique_ptr<RHIGraphicsPipelineState> CreateGraphicsPipelineState(std::string name, const GraphicsPSOKey& key);
+    std::unique_ptr<RHIComputePipelineState> CreateComputePipelineState(std::string name, const ComputePSOKey& key);
+    std::unique_ptr<RHIRayTracingPipelineState> CreateRayTracingPipelineState(std::string name,
+                                                                              const RayTracingPSOKey& key);
+    std::unique_ptr<RHIResourceLayout> CreateResourceLayout(RHIDescriptorPool& descriptorPool);
 
     std::unique_ptr<RHITexture> CreateTexture(RHIAllocator& allocator, const TextureDesc& desc);
     std::unique_ptr<RHIBuffer> CreateBuffer(RHIAllocator& allocator, const BufferDesc& desc);
 
-    RHIDescriptorPool CreateDescriptorPool();
+    std::unique_ptr<RHIDescriptorPool> CreateDescriptorPool();
 
     std::unique_ptr<RHIAllocator> CreateAllocator();
 
-    RHITimestampQueryPool CreateTimestampQueryPool(RHIAllocator& allocator);
+    std::unique_ptr<RHITimestampQueryPool> CreateTimestampQueryPool(RHIAllocator& allocator);
 
     std::unique_ptr<RHIAccelerationStructure> CreateAS(const AccelerationStructureDesc& desc);
 
@@ -97,14 +98,12 @@ public:
     void FlushGPU();
 
 protected:
-    explicit RHI(const CreateRHIDesc& desc)
-        : settings{ desc.creation, desc.runtime }
-    {
-    }
+    explicit RHI(const CreateRHIDesc& desc);
 
     DeviceSettings settings;
 
     std::unique_ptr<RHIPhysicalDevice> physicalDevice;
+    std::array<std::unique_ptr<RHIFence>, QueueTypes::Count> fences;
 };
 
 std::unique_ptr<RHI> CreateRHI(const CreateRHIDesc& desc);

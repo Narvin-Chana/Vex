@@ -4,12 +4,6 @@
 #include <Vex/Core/Platform/PlatformWindow.h>
 #include <Vex/Core/Platform/Windows/HRChecker.h>
 
-#include <Vex/RHI/RHIImpl/RHIDescriptorPool.h>
-#include <Vex/RHI/RHIImpl/RHIFence.h>
-#include <Vex/RHI/RHIImpl/RHIPipelineState.h>
-#include <Vex/RHI/RHIImpl/RHIResourceLayout.h>
-#include <Vex/RHI/RHIImpl/RHISwapChain.h>
-#include <Vex/RHI/RHIImpl/RHITimestampQueryPool.h>
 #include <Vex/RHI/Synchronization.h>
 
 #include <Vex/RHI/DX12/DX12AccelerationStructure.h>
@@ -17,8 +11,14 @@
 #include <Vex/RHI/DX12/DX12Buffer.h>
 #include <Vex/RHI/DX12/DX12CommandPool.h>
 #include <Vex/RHI/DX12/DX12Debug.h>
+#include <Vex/RHI/DX12/DX12DescriptorPool.h>
+#include <Vex/RHI/DX12/DX12Fence.h>
 #include <Vex/RHI/DX12/DX12PhysicalDevice.h>
+#include <Vex/RHI/DX12/DX12PipelineState.h>
+#include <Vex/RHI/DX12/DX12ResourceLayout.h>
+#include <Vex/RHI/DX12/DX12SwapChain.h>
 #include <Vex/RHI/DX12/DX12Texture.h>
+#include <Vex/RHI/DX12/DX12TimestampQueryPool.h>
 #include <Vex/RHI/DX12/DXGIFactory.h>
 
 namespace vex::dx12
@@ -26,11 +26,6 @@ namespace vex::dx12
 
 namespace DX12RHI_Internal
 {
-
-static std::array<DX12Fence, QueueTypes::Count> CreateFences(ComPtr<DX12Device>& device)
-{
-    return { DX12Fence(device), DX12Fence(device), DX12Fence(device) };
-}
 
 static std::vector<std::unique_ptr<RHIPhysicalDevice>> EnumeratePhysicalDevices()
 {
@@ -89,6 +84,11 @@ DX12RHI::~DX12RHI()
 {
     // Must be done before removing the message callback.
     liveObjectsReporter.reset();
+
+    for (std::unique_ptr<RHIFence>& fence : fences)
+    {
+        fence.reset();
+    }
 
     CleanupDebugMessageCallback(ctx->device);
 }
@@ -183,13 +183,19 @@ void RHI::InitDevice(std::unique_ptr<RHIPhysicalDevice> selectedDevice)
         }
     }
 
-    self.fences = dx12::DX12RHI_Internal::CreateFences(device);
+    for (std::unique_ptr<RHIFence>& fence : fences)
+    {
+        fence = std::make_unique<dx12::DX12Fence>(device);
+    }
 }
 
-RHISwapChain RHI::CreateSwapChain(SwapChainDesc& desc, const PlatformWindow& platformWindow)
+std::unique_ptr<RHISwapChain> RHI::CreateSwapChain(SwapChainDesc& desc, const PlatformWindow& platformWindow)
 {
     auto& self = Impl();
-    return dx12::DX12SwapChain(self.ctx, desc, self.GetNativeQueue(QueueType::Graphics), platformWindow);
+    return std::make_unique<dx12::DX12SwapChain>(self.ctx,
+                                                 desc,
+                                                 self.GetNativeQueue(QueueType::Graphics),
+                                                 platformWindow);
 }
 
 std::unique_ptr<RHICommandPool> RHI::CreateCommandPool()
@@ -197,24 +203,25 @@ std::unique_ptr<RHICommandPool> RHI::CreateCommandPool()
     return std::make_unique<dx12::DX12CommandPool>(*this, Impl().ctx);
 }
 
-RHIGraphicsPipelineState RHI::CreateGraphicsPipelineState(std::string name, const GraphicsPSOKey& key)
+std::unique_ptr<RHIGraphicsPipelineState> RHI::CreateGraphicsPipelineState(std::string name, const GraphicsPSOKey& key)
 {
-    return RHIGraphicsPipelineState{ Impl().ctx, std::move(name), key };
+    return std::make_unique<dx12::DX12GraphicsPipelineState>(Impl().ctx, std::move(name), key);
 }
 
-RHIComputePipelineState RHI::CreateComputePipelineState(std::string name, const ComputePSOKey& key)
+std::unique_ptr<RHIComputePipelineState> RHI::CreateComputePipelineState(std::string name, const ComputePSOKey& key)
 {
-    return RHIComputePipelineState{ Impl().ctx, std::move(name), key };
+    return std::make_unique<dx12::DX12ComputePipelineState>(Impl().ctx, std::move(name), key);
 }
 
-RHIRayTracingPipelineState RHI::CreateRayTracingPipelineState(std::string name, const RayTracingPSOKey& key)
+std::unique_ptr<RHIRayTracingPipelineState> RHI::CreateRayTracingPipelineState(std::string name,
+                                                                               const RayTracingPSOKey& key)
 {
-    return RHIRayTracingPipelineState{ Impl().ctx, std::move(name), key };
+    return std::make_unique<dx12::DX12RayTracingPipelineState>(Impl().ctx, std::move(name), key);
 }
 
-RHIResourceLayout RHI::CreateResourceLayout([[maybe_unused]] RHIDescriptorPool& descriptorPool)
+std::unique_ptr<RHIResourceLayout> RHI::CreateResourceLayout([[maybe_unused]] RHIDescriptorPool& descriptorPool)
 {
-    return dx12::DX12ResourceLayout(Impl().ctx);
+    return std::make_unique<dx12::DX12ResourceLayout>(Impl().ctx);
 }
 
 std::unique_ptr<RHITexture> RHI::CreateTexture(RHIAllocator& allocator, const TextureDesc& desc)
@@ -227,9 +234,9 @@ std::unique_ptr<RHIBuffer> RHI::CreateBuffer(RHIAllocator& allocator, const Buff
     return std::make_unique<dx12::DX12Buffer>(Impl().ctx, allocator, desc);
 }
 
-RHIDescriptorPool RHI::CreateDescriptorPool()
+std::unique_ptr<RHIDescriptorPool> RHI::CreateDescriptorPool()
 {
-    return dx12::DX12DescriptorPool(Impl().ctx);
+    return std::make_unique<dx12::DX12DescriptorPool>(Impl().ctx);
 }
 
 std::unique_ptr<RHIAllocator> RHI::CreateAllocator()
@@ -237,9 +244,9 @@ std::unique_ptr<RHIAllocator> RHI::CreateAllocator()
     return std::make_unique<dx12::DX12Allocator>(Impl().ctx);
 }
 
-RHITimestampQueryPool RHI::CreateTimestampQueryPool(RHIAllocator& allocator)
+std::unique_ptr<RHITimestampQueryPool> RHI::CreateTimestampQueryPool(RHIAllocator& allocator)
 {
-    return RHITimestampQueryPool{ *this, allocator };
+    return std::make_unique<dx12::DX12TimestampQueryPool>(*this, allocator);
 }
 
 std::unique_ptr<RHIAccelerationStructure> RHI::CreateAS(const AccelerationStructureDesc& desc)
@@ -247,40 +254,13 @@ std::unique_ptr<RHIAccelerationStructure> RHI::CreateAS(const AccelerationStruct
     return std::make_unique<dx12::DX12AccelerationStructure>(Impl().ctx, desc);
 }
 
-void RHI::WaitForTokenOnCPU(const SyncToken& syncToken)
-{
-    auto& fence = (*Impl().fences)[syncToken.queueType];
-    fence.WaitOnCPU(syncToken.value);
-}
-
-bool RHI::IsTokenComplete(const SyncToken& syncToken) const
-{
-    auto& fence = (*Impl().fences)[syncToken.queueType];
-    return fence.GetValue() >= syncToken.value;
-}
-
 void RHI::WaitForTokenOnGPU(QueueType waitingQueue, const SyncToken& waitFor)
 {
     auto& self = Impl();
-    const auto& signalingFence = (*self.fences)[waitFor.queueType];
+    const auto& signalingFence = *fences[waitFor.queueType];
 
     // GPU-side wait: waitingQueue waits for waitFor.value on signalingQueue
-    chk << self.GetNativeQueue(waitingQueue)->Wait(signalingFence.fence.Get(), waitFor.value);
-}
-
-std::array<SyncToken, QueueTypes::Count> RHI::GetMostRecentSyncTokenPerQueue() const
-{
-    auto& fences = Impl().fences;
-
-    std::array<SyncToken, QueueTypes::Count> highestSyncTokens;
-
-    for (u8 i = 0; i < QueueTypes::Count; ++i)
-    {
-        highestSyncTokens[i] = { static_cast<QueueType>(i),
-                                 ((*fences)[i].nextSignalValue != 0) * ((*fences)[i].nextSignalValue - 1) };
-    }
-
-    return highestSyncTokens;
+    chk << self.GetNativeQueue(waitingQueue)->Wait(signalingFence.Impl().fence.Get(), waitFor.value);
 }
 
 std::vector<SyncToken> RHI::Submit(Span<const NonNullPtr<RHICommandList>> commandLists,
@@ -288,7 +268,6 @@ std::vector<SyncToken> RHI::Submit(Span<const NonNullPtr<RHICommandList>> comman
 {
     auto& self = Impl();
     auto& queues = self.queues;
-    auto& fences = self.fences;
 
     // Submit command lists
     std::array<std::vector<ID3D12CommandList*>, QueueTypes::Count> rawCommandListsPerQueue;
@@ -338,9 +317,9 @@ std::vector<SyncToken> RHI::Submit(Span<const NonNullPtr<RHICommandList>> comman
 
         // Signal N, and increment the queue fence.
         QueueType queueType = static_cast<QueueType>(i);
-        auto& fence = (*fences)[queueType];
+        auto& fence = *fences[queueType];
         u64 signalValue = fence.nextSignalValue++;
-        chk << self.GetNativeQueue(queueType)->Signal(fence.fence.Get(), signalValue);
+        chk << self.GetNativeQueue(queueType)->Signal(fence.Impl().fence.Get(), signalValue);
 
         SyncToken submitToken{ queueType, signalValue };
         syncTokens.push_back(submitToken);
@@ -359,12 +338,11 @@ std::vector<SyncToken> RHI::Submit(Span<const NonNullPtr<RHICommandList>> comman
 
 void RHI::FlushGPU()
 {
-    auto& fences = Impl().fences;
 
     // Wait for all queues to complete their latest work (the most recently signaled values)
     for (u32 i = 0; i < QueueTypes::Count; ++i)
     {
-        auto& fence = (*fences)[static_cast<QueueType>(i)];
+        auto& fence = *fences[static_cast<QueueType>(i)];
         fence.WaitOnCPU((fence.nextSignalValue != 0) * (fence.nextSignalValue - 1));
     }
 }

@@ -2,8 +2,9 @@
 
 #include <Vex/Core/Logger.h>
 
+#include <Vex/RHI/RHIFwd.h>
+
 #include <Vex/RHI/Vulkan/VkFormats.h>
-#include <Vex/RHI/Vulkan/VkRHIFwd.h>
 
 namespace vex::vk
 {

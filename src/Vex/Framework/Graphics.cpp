@@ -9,6 +9,7 @@
 #include <Vex/Core/Utility/ByteUtils.h>
 #include <Vex/Core/Utility/Visitor.h>
 #include <Vex/Framework/CommandContext.h>
+#include <Vex/Framework/PipelineStateCache.h>
 #include <Vex/Framework/ResourceBindingUtils.h>
 #include <Vex/Framework/ResourceCleanup.h>
 #include <Vex/Framework/Validation.h>
@@ -16,13 +17,19 @@
 
 #include <Vex/RHI/RHI.h>
 #include <Vex/RHI/RHIAccelerationStructure.h>
+#include <Vex/RHI/RHIAllocator.h>
 #include <Vex/RHI/RHIBarrier.h>
+#include <Vex/RHI/RHIBindings.h>
 #include <Vex/RHI/RHIBuffer.h>
 #include <Vex/RHI/RHICommandList.h>
-#include <Vex/RHI/RHIImpl/RHIResourceLayout.h>
+#include <Vex/RHI/RHICommandPool.h>
+#include <Vex/RHI/RHIDescriptorPool.h>
+#include <Vex/RHI/RHIObject.h>
 #include <Vex/RHI/RHIPhysicalDevice.h>
-#include <Vex/RHI/RHIScopedGPUEvent.h>
+#include <Vex/RHI/RHIResourceLayout.h>
+#include <Vex/RHI/RHISwapChain.h>
 #include <Vex/RHI/RHITexture.h>
+#include <Vex/RHI/RHITimestampQueryPool.h>
 
 namespace vex
 {
@@ -72,7 +79,7 @@ Graphics::Graphics(const GraphicsCreateDesc& desc)
 
     descriptorPool = rhi->CreateDescriptorPool();
 
-    psCache.emplace(*rhi, *descriptorPool);
+    psCache = std::make_unique<PipelineStateCache>(*rhi, *descriptorPool);
 
     allocator = rhi->CreateAllocator();
 
@@ -80,7 +87,7 @@ Graphics::Graphics(const GraphicsCreateDesc& desc)
 
     if (desc.useSwapChain)
     {
-        swapChain.emplace(rhi->CreateSwapChain(this->desc.swapChainDesc, desc.platformWindow));
+        swapChain = rhi->CreateSwapChain(this->desc.swapChainDesc, desc.platformWindow);
 
         RecreatePresentTextures();
     }
@@ -367,7 +374,7 @@ void Graphics::SetStaticSamplers(Span<const StaticTextureSampler> staticSamplers
 #if VEX_TRACK_COMMAND_CONTEXT_COUNTS
     VEX_CHECK(openCommandContextCount == 0, "SetStaticSamplers must be called while no CommandContext is open.");
 #endif
-    std::vector<RHIDeferredRelease> deferredReleases;
+    std::vector<std::unique_ptr<RHIObject>> deferredReleases;
     psCache->resourceLayout->SetStaticSamplers(staticSamplers, deferredReleases);
     DeferDestruction(std::move(deferredReleases));
 }
@@ -443,7 +450,7 @@ std::vector<SyncToken> Graphics::Submit(Span<CommandContext> commandContexts, Sp
         {
             phaseTemporaryResources.push_back(std::move(resource));
         }
-        for (RHIDeferredRelease& deferredRelease : ctx.deferredReleases)
+        for (std::unique_ptr<RHIObject>& deferredRelease : ctx.deferredReleases)
         {
             phaseTemporaryResources.push_back(std::move(deferredRelease));
         }
@@ -593,6 +600,11 @@ std::expected<Query, QueryStatus> Graphics::GetTimestampValue(const QueryHandle 
 void Graphics::EnqueueCPUWork(CPUCallback&& callback, Span<const SyncToken> tokens)
 {
     pendingCPUWork.emplace_back(std::move(callback), std::vector<SyncToken>{ tokens.begin(), tokens.end() });
+}
+
+std::array<SyncToken, QueueTypes::Count> Graphics::GetMostRecentSyncTokens() const
+{
+    return rhi->GetMostRecentSyncTokenPerQueue();
 }
 
 void Graphics::ExecuteCPUWork()
@@ -817,7 +829,7 @@ RHITexture& RHIAccessor::GetTexture(const Texture& texture) const
 
 RHIResourceLayout& RHIAccessor::GetResourceLayout() const
 {
-    return graphics->psCache->resourceLayout.value();
+    return *graphics->psCache->resourceLayout;
 }
 
 const RHIPhysicalDevice& RHIAccessor::GetPhysicalDevice() const

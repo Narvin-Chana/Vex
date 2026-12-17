@@ -14,25 +14,21 @@ struct VkGPUContext;
 
 class VkDescriptorSet final
 {
+public:
     VkDescriptorSet(NonNullPtr<VkGPUContext> ctx,
                     const ::vk::DescriptorPool& descriptorPool,
                     Span<::vk::DescriptorType> descriptorTypes);
 
-public:
     void UpdateDescriptor(u32 index, ::vk::DescriptorImageInfo createInfo);
     void UpdateDescriptors(u32 startIndex, Span<const ::vk::DescriptorImageInfo> createInfos);
     void UpdateDescriptor(u32 index, ::vk::DescriptorBufferInfo createInfo);
     void UpdateDescriptors(u32 startIndex, Span<const ::vk::DescriptorBufferInfo> createInfos);
 
-private:
     ::vk::UniqueDescriptorSet descriptorSet;
     ::vk::UniqueDescriptorSetLayout descriptorLayout;
     std::vector<::vk::DescriptorType> descriptorTypes;
 
     NonNullPtr<VkGPUContext> ctx;
-
-    friend class VkDescriptorPool;
-    friend class VkResourceLayout;
 };
 
 class VkBindlessDescriptorSet final
@@ -51,9 +47,6 @@ public:
     ::vk::UniqueDescriptorSet descriptorSet;
     ::vk::UniqueDescriptorSetLayout descriptorLayout;
     NonNullPtr<VkGPUContext> ctx;
-
-    friend class VkDescriptorPool;
-    friend class VkResourceLayout;
 };
 
 } // namespace vex::vk

@@ -14,7 +14,6 @@ add_library(VexDX12 OBJECT
     DX12RHI.cpp
     DX12ResourceLayout.cpp
     DX12Sampler.cpp
-    DX12ScopedGPUEvent.cpp
     DX12ShaderTable.cpp
     DX12SwapChain.cpp
     DX12Texture.cpp

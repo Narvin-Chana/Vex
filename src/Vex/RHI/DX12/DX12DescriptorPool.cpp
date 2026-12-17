@@ -39,38 +39,6 @@ DX12DescriptorPool::DX12DescriptorPool(NonNullPtr<DX12GPUContext> ctx)
     ctx->device->CreateSampler(&NullSamplerDesc, GetNullSamplerDescriptor());
 }
 
-void DX12DescriptorPool::CopyNullDescriptor(DescriptorType descriptorType, u32 slotIndex)
-{
-    if (descriptorType == DescriptorType::Resource)
-    {
-        ctx->device->CopyDescriptorsSimple(1,
-                                           gpuHeap.GetCPUDescriptorHandle(slotIndex),
-                                           GetNullResourceDescriptor(),
-                                           D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-    }
-    else // if (descriptorType == DescriptorType::Sampler)
-    {
-        ctx->device->CopyDescriptorsSimple(1,
-                                           samplerHeap.GetCPUDescriptorHandle(slotIndex),
-                                           GetNullSamplerDescriptor(),
-                                           D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER);
-    }
-}
-
-BindlessHandle DX12DescriptorPool::CreateBindlessSampler(const BindlessTextureSampler& textureSampler)
-{
-    const BindlessHandle bindlessHandle = AllocateStaticDescriptor(DescriptorType::Sampler);
-    const D3D12_SAMPLER_DESC samplerDesc =
-        GraphicsPipeline::GetDX12SamplerDescFromBindlessTextureSampler(textureSampler);
-    ctx->device->CreateSampler(&samplerDesc, samplerHeap.GetCPUDescriptorHandle(bindlessHandle.GetIndex()));
-    return bindlessHandle;
-}
-
-void DX12DescriptorPool::FreeBindlessSampler(BindlessHandle handle)
-{
-    FreeStaticDescriptor(DescriptorType::Sampler, handle);
-}
-
 void DX12DescriptorPool::CopyDescriptor(BindlessHandle handle, CD3DX12_CPU_DESCRIPTOR_HANDLE descriptor)
 {
     VEX_ASSERT(IsValid(DescriptorType::Resource, handle), "Invalid handle passed to DX12 Descriptor Pool.");
@@ -100,3 +68,45 @@ CD3DX12_GPU_DESCRIPTOR_HANDLE DX12DescriptorPool::GetGPUDescriptor(BindlessHandl
 }
 
 } // namespace vex::dx12
+
+namespace vex
+{
+
+void RHIDescriptorPool::CopyNullDescriptor(DescriptorType descriptorType, u32 slotIndex)
+{
+    auto& ctx = Impl().ctx;
+    auto& gpuHeap = Impl().gpuHeap;
+    auto& samplerHeap = Impl().samplerHeap;
+    if (descriptorType == DescriptorType::Resource)
+    {
+        ctx->device->CopyDescriptorsSimple(1,
+                                           gpuHeap.GetCPUDescriptorHandle(slotIndex),
+                                           Impl().GetNullResourceDescriptor(),
+                                           D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+    }
+    else // if (descriptorType == DescriptorType::Sampler)
+    {
+        ctx->device->CopyDescriptorsSimple(1,
+                                           samplerHeap.GetCPUDescriptorHandle(slotIndex),
+                                           Impl().GetNullSamplerDescriptor(),
+                                           D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER);
+    }
+}
+
+BindlessHandle RHIDescriptorPool::CreateBindlessSampler(const BindlessTextureSampler& textureSampler)
+{
+    auto& ctx = Impl().ctx;
+    auto& samplerHeap = Impl().samplerHeap;
+    const BindlessHandle bindlessHandle = AllocateStaticDescriptor(DescriptorType::Sampler);
+    const D3D12_SAMPLER_DESC samplerDesc =
+        dx12::GraphicsPipeline::GetDX12SamplerDescFromBindlessTextureSampler(textureSampler);
+    ctx->device->CreateSampler(&samplerDesc, samplerHeap.GetCPUDescriptorHandle(bindlessHandle.GetIndex()));
+    return bindlessHandle;
+}
+
+void RHIDescriptorPool::FreeBindlessSampler(BindlessHandle handle)
+{
+    FreeStaticDescriptor(DescriptorType::Sampler, handle);
+}
+
+} // namespace vex

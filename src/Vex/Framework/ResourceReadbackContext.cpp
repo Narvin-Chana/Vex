@@ -5,6 +5,7 @@
 #include <Vex/Framework/Graphics.h>
 #include <VexMacros.h>
 
+#include <Vex/RHI/RHIBuffer.h>
 #include <Vex/RHI/ResourceCopy.h>
 
 namespace vex

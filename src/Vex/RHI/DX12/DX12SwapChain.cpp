@@ -63,133 +63,6 @@ DX12SwapChain::DX12SwapChain(NonNullPtr<DX12GPUContext> ctx,
 
 DX12SwapChain::~DX12SwapChain() = default;
 
-TextureDesc DX12SwapChain::GetBackBufferTextureDescription() const
-{
-    return const_cast<DX12SwapChain&>(*this).AcquireBackBuffer(0)->GetDesc();
-}
-
-bool DX12SwapChain::NeedsRecreation() const
-{
-    return
-        // Recreate the swapchain if the current swapchain's color space no longer matches the color space of the
-        // output.
-        !IsColorSpaceStillSupported(*desc) ||
-        // Or if we're outputting as HDR, but the swapchain desc no longer allows this.
-        (!desc->useHDRIfSupported && IsHDREnabled());
-}
-
-bool DX12SwapChain::CanRecreate()
-{
-    // We can always recreate the DX12 swapchain.
-    return true;
-}
-
-void DX12SwapChain::RecreateSwapChain(u32 width, u32 height)
-{
-    currentColorSpace = GetValidColorSpace(desc->preferredColorSpace);
-    format = ColorSpaceToSwapChainFormat(currentColorSpace, desc->useHDRIfSupported);
-
-    if (!desc->useHDRIfSupported || currentColorSpace == desc->preferredColorSpace)
-    {
-        VEX_LOG(Info, "SwapChain now uses the format ({}) with color space {}.", format, currentColorSpace);
-    }
-    else
-    {
-        VEX_LOG(Warning,
-                "The user-preferred swapchain color space ({}) is not supported by your current display. Falling back "
-                "to format {} with color space {} instead.",
-                desc->preferredColorSpace,
-                format,
-                currentColorSpace);
-    }
-
-    DXGI_FORMAT nativeFormat = GetDXGIFormat();
-
-    // First time we have to create it from scratch, all subsequent times we can just call resize.
-    if (!swapChain)
-    {
-        DXGI_SWAP_CHAIN_DESC1 nativeSwapChainDesc{
-            .Width = width,
-            .Height = height,
-            .Format = nativeFormat,
-            .Stereo = false,
-            .SampleDesc = { .Count = 1, .Quality = 0 },
-            .BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT,
-            .BufferCount = GetBackBufferCount(desc->frameBuffering),
-            .Scaling = DXGI_SCALING_STRETCH,
-            .SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD,
-            .AlphaMode = DXGI_ALPHA_MODE_IGNORE,
-            .Flags = DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH | DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING,
-        };
-
-        swapChain =
-            DXGIFactory::CreateSwapChain(nativeSwapChainDesc,
-                                         graphicsCommandQueue,
-                                         std::get<PlatformWindowHandle::WindowsHandle>(windowHandle.handle).window);
-    }
-    else
-    {
-        chk << swapChain->ResizeBuffers(GetBackBufferCount(desc->frameBuffering),
-                                        width,
-                                        height,
-                                        nativeFormat,
-                                        DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH | DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING);
-    }
-
-    ApplyColorSpace();
-}
-
-ColorSpace DX12SwapChain::GetValidColorSpace(ColorSpace preferredColorSpace) const
-{
-    if (!desc->useHDRIfSupported)
-    {
-        return ColorSpace::sRGB;
-    }
-
-    // If the preferred is not supported, instead fallback to the output's recommended color space.
-    const DXGI_OUTPUT_DESC1 outputDesc = GetBestOutputDesc();
-    const ColorSpace recommendedColorSpace = DX12SwapChain_Internal::DXGIToColorSpace(outputDesc.ColorSpace);
-    const bool isHDRColorSpace = recommendedColorSpace != ColorSpace::sRGB;
-    // HDR color spaces being available means we can use any user-preferred color space.
-    if (isHDRColorSpace)
-    {
-        return preferredColorSpace;
-    }
-
-    // Final fallback to sRGB
-    return ColorSpace::sRGB;
-}
-
-std::unique_ptr<RHITexture> DX12SwapChain::AcquireBackBuffer(u8 frameIndex)
-{
-    u32 backBufferIndex = swapChain->GetCurrentBackBufferIndex();
-    ComPtr<ID3D12Resource> backBuffer;
-    chk << swapChain->GetBuffer(backBufferIndex, IID_PPV_ARGS(&backBuffer));
-    return std::make_unique<DX12Texture>(ctx, std::format("BackBuffer_{}", backBufferIndex), backBuffer);
-}
-
-SyncToken DX12SwapChain::Present(u8 frameIndex,
-                                 RHI& rhi,
-                                 NonNullPtr<RHICommandList> commandList,
-                                 Span<const SyncToken> dependencies)
-{
-    // Ignore the SyncToken of this function.
-    // We instead return the sync token post-present.
-    rhi.Submit({ &commandList, 1 }, dependencies);
-
-    DXGI_SWAP_CHAIN_FULLSCREEN_DESC swapChainFullscreenDesc;
-    chk << swapChain->GetFullscreenDesc(&swapChainFullscreenDesc);
-    const bool isFullscreen = !swapChainFullscreenDesc.Windowed;
-
-    chk << swapChain->Present(desc->useVSync, (!desc->useVSync && !isFullscreen) ? DXGI_PRESENT_ALLOW_TEARING : 0);
-
-    auto& fence = (*rhi.Impl().fences)[QueueType::Graphics];
-    u64 signalValue = fence.nextSignalValue++;
-    chk << rhi.Impl().GetNativeQueue(QueueType::Graphics)->Signal(fence.fence.Get(), signalValue);
-
-    return { QueueType::Graphics, signalValue };
-}
-
 DXGI_FORMAT DX12SwapChain::GetDXGIFormat() const
 {
     auto ValidateFlipModelSupportedFormats = [](DXGI_FORMAT format)
@@ -318,3 +191,145 @@ u8 DX12SwapChain::GetBackBufferCount(FrameBuffering frameBuffering)
 }
 
 } // namespace vex::dx12
+
+namespace vex
+{
+
+TextureDesc RHISwapChain::GetBackBufferTextureDescription() const
+{
+    return const_cast<RHISwapChain&>(*this).AcquireBackBuffer(0)->GetDesc();
+}
+
+bool RHISwapChain::NeedsRecreation() const
+{
+    auto& desc = Impl().desc;
+    return
+        // Recreate the swapchain if the current swapchain's color space no longer matches the color space of the
+        // output.
+        !IsColorSpaceStillSupported(*desc) ||
+        // Or if we're outputting as HDR, but the swapchain desc no longer allows this.
+        (!desc->useHDRIfSupported && IsHDREnabled());
+}
+
+bool RHISwapChain::CanRecreate()
+{
+    // We can always recreate the DX12 swapchain.
+    return true;
+}
+
+void RHISwapChain::RecreateSwapChain(u32 width, u32 height)
+{
+    auto& desc = Impl().desc;
+    auto& graphicsCommandQueue = Impl().graphicsCommandQueue;
+    auto& swapChain = Impl().swapChain;
+    auto& windowHandle = Impl().windowHandle;
+    currentColorSpace = GetValidColorSpace(desc->preferredColorSpace);
+    format = ColorSpaceToSwapChainFormat(currentColorSpace, desc->useHDRIfSupported);
+
+    if (!desc->useHDRIfSupported || currentColorSpace == desc->preferredColorSpace)
+    {
+        VEX_LOG(Info, "SwapChain now uses the format ({}) with color space {}.", format, currentColorSpace);
+    }
+    else
+    {
+        VEX_LOG(Warning,
+                "The user-preferred swapchain color space ({}) is not supported by your current display. Falling back "
+                "to format {} with color space {} instead.",
+                desc->preferredColorSpace,
+                format,
+                currentColorSpace);
+    }
+
+    DXGI_FORMAT nativeFormat = Impl().GetDXGIFormat();
+
+    // First time we have to create it from scratch, all subsequent times we can just call resize.
+    if (!swapChain)
+    {
+        DXGI_SWAP_CHAIN_DESC1 nativeSwapChainDesc{
+            .Width = width,
+            .Height = height,
+            .Format = nativeFormat,
+            .Stereo = false,
+            .SampleDesc = { .Count = 1, .Quality = 0 },
+            .BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT,
+            .BufferCount = Impl().GetBackBufferCount(desc->frameBuffering),
+            .Scaling = DXGI_SCALING_STRETCH,
+            .SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD,
+            .AlphaMode = DXGI_ALPHA_MODE_IGNORE,
+            .Flags = DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH | DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING,
+        };
+
+        swapChain = dx12::DXGIFactory::CreateSwapChain(
+            nativeSwapChainDesc,
+            graphicsCommandQueue,
+            std::get<PlatformWindowHandle::WindowsHandle>(windowHandle.handle).window);
+    }
+    else
+    {
+        chk << swapChain->ResizeBuffers(Impl().GetBackBufferCount(desc->frameBuffering),
+                                        width,
+                                        height,
+                                        nativeFormat,
+                                        DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH | DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING);
+    }
+
+    Impl().ApplyColorSpace();
+}
+
+ColorSpace RHISwapChain::GetValidColorSpace(ColorSpace preferredColorSpace) const
+{
+    auto& desc = Impl().desc;
+    if (!desc->useHDRIfSupported)
+    {
+        return ColorSpace::sRGB;
+    }
+
+    // If the preferred is not supported, instead fallback to the output's recommended color space.
+    const DXGI_OUTPUT_DESC1 outputDesc = Impl().GetBestOutputDesc();
+    const ColorSpace recommendedColorSpace = dx12::DX12SwapChain_Internal::DXGIToColorSpace(outputDesc.ColorSpace);
+    const bool isHDRColorSpace = recommendedColorSpace != ColorSpace::sRGB;
+    // HDR color spaces being available means we can use any user-preferred color space.
+    if (isHDRColorSpace)
+    {
+        return preferredColorSpace;
+    }
+
+    // Final fallback to sRGB
+    return ColorSpace::sRGB;
+}
+
+std::unique_ptr<RHITexture> RHISwapChain::AcquireBackBuffer(u8 frameIndex)
+{
+    auto& ctx = Impl().ctx;
+    auto& swapChain = Impl().swapChain;
+    u32 backBufferIndex = swapChain->GetCurrentBackBufferIndex();
+    dx12::ComPtr<ID3D12Resource> backBuffer;
+    chk << swapChain->GetBuffer(backBufferIndex, IID_PPV_ARGS(&backBuffer));
+    return std::make_unique<dx12::DX12Texture>(ctx, std::format("BackBuffer_{}", backBufferIndex), backBuffer);
+}
+
+SyncToken RHISwapChain::Present(u8 frameIndex,
+                                RHI& rhi,
+                                NonNullPtr<RHICommandList> commandList,
+                                Span<const SyncToken> dependencies)
+{
+    auto& desc = Impl().desc;
+    auto& swapChain = Impl().swapChain;
+    // Ignore the SyncToken of this function.
+    // We instead return the sync token post-present.
+    rhi.Submit({ &commandList, 1 }, dependencies);
+
+    DXGI_SWAP_CHAIN_FULLSCREEN_DESC swapChainFullscreenDesc;
+    chk << swapChain->GetFullscreenDesc(&swapChainFullscreenDesc);
+    const bool isFullscreen = !swapChainFullscreenDesc.Windowed;
+
+    chk << swapChain->Present(desc->useVSync, (!desc->useVSync && !isFullscreen) ? DXGI_PRESENT_ALLOW_TEARING : 0);
+
+    RHIFence& fence = rhi.Impl().GetFence(QueueType::Graphics);
+    u64 signalValue = fence.nextSignalValue++;
+    chk << rhi.Impl().GetNativeQueue(QueueType::Graphics)->Signal(fence.Impl().fence.Get(), signalValue);
+
+    return { QueueType::Graphics, signalValue };
+}
+
+} // namespace vex

@@ -15,75 +15,38 @@ namespace vex::dx12
 {
 struct DX12GPUContext;
 
-class DX12GraphicsPipelineState final : public RHIGraphicsPipelineStateBase
+class DX12GraphicsPipelineState final : public RHIGraphicsPipelineState
 {
 public:
-    using Hasher = decltype([](const Key& key) -> std::size_t
-    {
-        std::size_t seed = 0;
-        VEX_HASH_COMBINE(seed, key.vertexShader);
-        VEX_HASH_COMBINE(seed, key.pixelShader);
-        VEX_HASH_COMBINE(seed, key.meshShader);
-        VEX_HASH_COMBINE(seed, key.amplificationShader);
-        VEX_HASH_COMBINE(seed, key.inputAssembly);
-        VEX_HASH_COMBINE(seed, key.restartIndexFormat);
-        VEX_HASH_COMBINE(seed, key.rasterizerState);
-        VEX_HASH_COMBINE(seed, key.depthStencilState);
-        VEX_HASH_COMBINE(seed, key.colorBlendState);
-        VEX_HASH_COMBINE(seed, key.renderTargetState);
-        return seed;
-    });
-
     DX12GraphicsPipelineState(NonNullPtr<DX12GPUContext> ctx, std::string name, const Key& key);
-
-    virtual void Compile(const ShaderView& vertexShader,
-                         const ShaderView* pixelShader,
-                         RHIResourceLayout& resourceLayout) override;
-    virtual void Compile(const ShaderView& meshShader,
-                         const ShaderView* amplificationShader,
-                         const ShaderView* pixelShader,
-                         RHIResourceLayout& resourceLayout) override;
-
-    virtual void Cleanup(std::vector<RHIDeferredRelease>& deferredReleases) override;
 
     ComPtr<ID3D12PipelineState> graphicsPSO;
 
-private:
     CD3DX12_PIPELINE_STATE_STREAM6 CreatePipelineStateStream(const RHIResourceLayout& resourceLayout) const;
     void CreatePipelineState(CD3DX12_PIPELINE_STATE_STREAM6& stream, const RHIResourceLayout& resourceLayout);
 
     NonNullPtr<DX12GPUContext> ctx;
 };
 
-class DX12ComputePipelineState final : public RHIComputePipelineStateBase
+class DX12ComputePipelineState final : public RHIComputePipelineState
 {
 public:
     DX12ComputePipelineState(NonNullPtr<DX12GPUContext> ctx, std::string name, const Key& key);
 
-    virtual void Compile(const ShaderView& computeShader, RHIResourceLayout& resourceLayout) override;
-    virtual void Cleanup(std::vector<RHIDeferredRelease>& deferredReleases) override;
-
     ComPtr<ID3D12PipelineState> computePSO;
 
-private:
     NonNullPtr<DX12GPUContext> ctx;
 };
 
-class DX12RayTracingPipelineState final : public RHIRayTracingPipelineStateBase
+class DX12RayTracingPipelineState final : public RHIRayTracingPipelineState
 {
 public:
     DX12RayTracingPipelineState(NonNullPtr<DX12GPUContext> ctx, std::string name, const Key& key);
-
-    virtual ShaderTableBuffers Compile(const RayTracingShaderCollection& shaderCollection,
-                                       RHIResourceLayout& resourceLayout,
-                                       RHIAllocator& allocator) override;
-    virtual void Cleanup(std::vector<RHIDeferredRelease>& deferredReleases) override;
 
     void PrepareDispatchRays(D3D12_DISPATCH_RAYS_DESC& dispatchRaysDesc, const TraceRaysDesc& rayTracingArgs) const;
 
     ComPtr<ID3D12StateObject> stateObject;
 
-private:
     void GenerateIdentifiers(const RayTracingShaderCollection& shaderCollection);
     ShaderTableBuffers CreateShaderTables(RHIAllocator& allocator);
 
@@ -101,3 +64,21 @@ private:
 };
 
 } // namespace vex::dx12
+
+template <>
+struct vex::RHIImplType<vex::RHIGraphicsPipelineState>
+{
+    using Type = dx12::DX12GraphicsPipelineState;
+};
+
+template <>
+struct vex::RHIImplType<vex::RHIComputePipelineState>
+{
+    using Type = dx12::DX12ComputePipelineState;
+};
+
+template <>
+struct vex::RHIImplType<vex::RHIRayTracingPipelineState>
+{
+    using Type = dx12::DX12RayTracingPipelineState;
+};

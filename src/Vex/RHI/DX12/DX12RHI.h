@@ -5,8 +5,8 @@
 
 #include <Vex/RHI/RHI.h>
 #include <Vex/RHI/RHIFwd.h>
-#include <Vex/RHI/RHIImpl/RHIFence.h>
 
+#include <Vex/RHI/DX12/DX12Fence.h>
 #include <Vex/RHI/DX12/DX12GPUContext.h>
 
 namespace vex
@@ -29,6 +29,10 @@ public:
 
     ComPtr<DX12Device>& GetNativeDevice() const;
     ComPtr<ID3D12CommandQueue>& GetNativeQueue(QueueType queueType);
+    RHIFence& GetFence(QueueType queueType)
+    {
+        return *fences[queueType];
+    }
 
     struct LiveObjectsReporter
     {
@@ -39,7 +43,6 @@ public:
     std::unique_ptr<DX12GPUContext> ctx;
 
     std::array<ComPtr<ID3D12CommandQueue>, QueueTypes::Count> queues;
-    std::optional<std::array<DX12Fence, QueueTypes::Count>> fences;
 };
 
 } // namespace vex::dx12

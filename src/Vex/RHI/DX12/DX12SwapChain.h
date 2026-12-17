@@ -17,7 +17,7 @@ namespace vex::dx12
 {
 struct DX12GPUContext;
 
-class DX12SwapChain final : public RHISwapChainBase
+class DX12SwapChain final : public RHISwapChain
 {
 public:
     DX12SwapChain(NonNullPtr<DX12GPUContext> ctx,
@@ -26,22 +26,6 @@ public:
                   const PlatformWindow& platformWindow);
     ~DX12SwapChain();
 
-    virtual void RecreateSwapChain(u32 width, u32 height) override;
-
-    virtual TextureDesc GetBackBufferTextureDescription() const override;
-
-    virtual bool NeedsRecreation() const override;
-    virtual bool CanRecreate() override;
-
-    virtual ColorSpace GetValidColorSpace(ColorSpace preferredColorSpace) const override;
-
-    virtual std::unique_ptr<RHITexture> AcquireBackBuffer(u8 frameIndex) override;
-    virtual SyncToken Present(u8 frameIndex,
-                              RHI& rhi,
-                              NonNullPtr<RHICommandList> commandList,
-                              Span<const SyncToken> dependencies) override;
-
-private:
     DXGI_FORMAT GetDXGIFormat() const;
     DXGI_OUTPUT_DESC1 GetBestOutputDesc() const;
 
@@ -58,3 +42,9 @@ private:
 };
 
 } // namespace vex::dx12
+
+template <>
+struct vex::RHIImplType<vex::RHISwapChain>
+{
+    using Type = dx12::DX12SwapChain;
+};

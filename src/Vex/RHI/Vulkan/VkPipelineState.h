@@ -10,43 +10,13 @@
 
 namespace vex::vk
 {
-
-class VkGraphicsPipelineState final : public RHIGraphicsPipelineStateBase
+class VkGraphicsPipelineState final : public RHIGraphicsPipelineState
 {
 public:
-    using Hasher = decltype([](const Key& key) -> std::size_t
-    {
-        // TODO(https://trello.com/c/2KeJ2cXy): Determine which keys are not needed in Vulkan. 
-        // I'll let @alexandreLBarrett handle this since you implemented the Vk graphics code.
-        std::size_t seed = 0;
-        VEX_HASH_COMBINE(seed, key.vertexShader);
-        VEX_HASH_COMBINE(seed, key.pixelShader);
-        VEX_HASH_COMBINE(seed, key.meshShader);
-        VEX_HASH_COMBINE(seed, key.amplificationShader);
-        // Input assembly is bound dynamically.
-        VEX_HASH_COMBINE(seed, key.rasterizerState);
-        VEX_HASH_COMBINE(seed, key.depthStencilState);
-        VEX_HASH_COMBINE(seed, key.colorBlendState);
-        VEX_HASH_COMBINE(seed, key.renderTargetState);
-        return seed;
-    });
-
     VkGraphicsPipelineState(std::string name,
                             const Key& key,
                             NonNullPtr<VkGPUContext> ctx,
                             ::vk::PipelineCache psoCache);
-    VkGraphicsPipelineState(VkGraphicsPipelineState&&) = default;
-    VkGraphicsPipelineState& operator=(VkGraphicsPipelineState&&) = default;
-    virtual void Compile(const ShaderView& vertexShader,
-                         const ShaderView* pixelShader,
-                         RHIResourceLayout& resourceLayout) override;
-
-    virtual void Compile(const ShaderView& meshShader,
-                         const ShaderView* amplificationShader,
-                         const ShaderView* pixelShader,
-                         RHIResourceLayout& resourceLayout) override;
-
-    virtual void Cleanup(std::vector<RHIDeferredRelease>& deferredReleases) override;
 
     void CreateGraphicsPipeline(RHIResourceLayout& resourceLayout,
                                 std::span<const ::vk::PipelineShaderStageCreateInfo> stages,
@@ -54,43 +24,31 @@ public:
 
     ::vk::UniquePipeline graphicsPipeline;
 
-private:
     NonNullPtr<VkGPUContext> ctx;
     ::vk::PipelineCache psoCache;
 };
 
-class VkComputePipelineState final : public RHIComputePipelineStateBase
+class VkComputePipelineState final : public RHIComputePipelineState
 {
 public:
     VkComputePipelineState(std::string name,
                            const Key& key,
                            NonNullPtr<VkGPUContext> ctx,
                            ::vk::PipelineCache psoCache);
-    VkComputePipelineState(VkComputePipelineState&&) = default;
-    VkComputePipelineState& operator=(VkComputePipelineState&&) = default;
-    virtual void Compile(const ShaderView& computeShader, RHIResourceLayout& resourceLayout) override;
-    virtual void Cleanup(std::vector<RHIDeferredRelease>& deferredReleases) override;
 
     ::vk::UniquePipeline computePipeline;
 
-private:
     NonNullPtr<VkGPUContext> ctx;
     ::vk::PipelineCache psoCache;
 };
 
-class VkRayTracingPipelineState final : public RHIRayTracingPipelineStateBase
+class VkRayTracingPipelineState final : public RHIRayTracingPipelineState
 {
 public:
     VkRayTracingPipelineState(std::string name,
                               const Key& key,
                               NonNullPtr<VkGPUContext> ctx,
                               ::vk::PipelineCache psoCache);
-    VkRayTracingPipelineState(VkRayTracingPipelineState&&) = default;
-    VkRayTracingPipelineState& operator=(VkRayTracingPipelineState&&) = default;
-    virtual ShaderTableBuffers Compile(const RayTracingShaderCollection& shaderCollection,
-                                       RHIResourceLayout& resourceLayout,
-                                       RHIAllocator& allocator) override;
-    virtual void Cleanup(std::vector<RHIDeferredRelease>& deferredReleases) override;
 
     ::vk::UniquePipeline rtPipeline;
 
@@ -99,9 +57,26 @@ public:
     MaybeUninitialized<VkShaderTable> groupHitTable;
     MaybeUninitialized<VkShaderTable> rayCallableTable;
 
-private:
     NonNullPtr<VkGPUContext> ctx;
     ::vk::PipelineCache psoCache;
 };
 
 } // namespace vex::vk
+
+template <>
+struct vex::RHIImplType<vex::RHIGraphicsPipelineState>
+{
+    using Type = vk::VkGraphicsPipelineState;
+};
+
+template <>
+struct vex::RHIImplType<vex::RHIComputePipelineState>
+{
+    using Type = vk::VkComputePipelineState;
+};
+
+template <>
+struct vex::RHIImplType<vex::RHIRayTracingPipelineState>
+{
+    using Type = vk::VkRayTracingPipelineState;
+};

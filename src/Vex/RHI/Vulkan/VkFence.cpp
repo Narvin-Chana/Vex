@@ -25,13 +25,22 @@ VkFence::VkFence(::vk::Device device)
 {
 }
 
-u64 VkFence::GetValue() const
+} // namespace vex::vk
+
+namespace vex
 {
+
+u64 RHIFence::GetValue() const
+{
+    auto& device = Impl().device;
+    auto& timelineSemaphore = Impl().timelineSemaphore;
     return VEX_VK_CHECK <<= device.getSemaphoreCounterValue(*timelineSemaphore);
 }
 
-void VkFence::WaitOnCPU(u64 value) const
+void RHIFence::WaitOnCPU(u64 value) const
 {
+    auto& device = Impl().device;
+    auto& timelineSemaphore = Impl().timelineSemaphore;
     ::vk::SemaphoreWaitInfo waitInfo = {
         .flags = ::vk::SemaphoreWaitFlags{},
         .semaphoreCount = 1,
@@ -43,8 +52,10 @@ void VkFence::WaitOnCPU(u64 value) const
     VEX_VK_CHECK << device.waitSemaphores(&waitInfo, std::numeric_limits<u64>::max());
 }
 
-void VkFence::SignalOnCPU(u64 value)
+void RHIFence::SignalOnCPU(u64 value)
 {
+    auto& device = Impl().device;
+    auto& timelineSemaphore = Impl().timelineSemaphore;
     const ::vk::SemaphoreSignalInfo signalInfo = {
         .semaphore = *timelineSemaphore,
         .value = value,
@@ -53,4 +64,4 @@ void VkFence::SignalOnCPU(u64 value)
     VEX_VK_CHECK << device.signalSemaphore(&signalInfo);
 }
 
-} // namespace vex::vk
+} // namespace vex

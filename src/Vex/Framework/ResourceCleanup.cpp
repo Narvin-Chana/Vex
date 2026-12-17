@@ -2,6 +2,11 @@
 
 #include <type_traits>
 
+#include <Vex/RHI/RHIAccelerationStructure.h>
+#include <Vex/RHI/RHIBuffer.h>
+#include <Vex/RHI/RHIObject.h>
+#include <Vex/RHI/RHITexture.h>
+
 namespace vex
 {
 
@@ -14,9 +19,9 @@ void CleanupResource(CleanupVariant&& resource, RHIDescriptorPool& descriptorPoo
         [&descriptorPool](auto& val)
         {
             using T = std::remove_cvref_t<decltype(val)>;
-            if constexpr (std::is_same_v<RHIDeferredRelease, T>)
+            if constexpr (std::is_same_v<std::unique_ptr<RHIObject>, T>)
             {
-                val.Release();
+                val.reset();
             }
             else
             {

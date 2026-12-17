@@ -6,9 +6,9 @@
 #include <VexMacros.h>
 
 #include <Vex/RHI/Buffer.h>
-#include <Vex/RHI/RHIImpl/RHIDescriptorPool.h>
 
 #include <Vex/RHI/DX12/DX12Allocator.h>
+#include <Vex/RHI/DX12/DX12DescriptorPool.h>
 #include <Vex/RHI/DX12/DX12GPUContext.h>
 #include <Vex/RHI/DX12/DX12PhysicalDevice.h>
 
@@ -168,7 +168,7 @@ void RHIBuffer::AllocateBindlessHandle(RHIDescriptorPool& descriptorPool,
                "buffer should be an Acceleration Structure.",
                desc.name);
 
-    auto cpuHandle = descriptorPool.GetCPUDescriptor(handle);
+    auto cpuHandle = descriptorPool.Impl().GetCPUDescriptor(handle);
 
     if (isCBV)
     {

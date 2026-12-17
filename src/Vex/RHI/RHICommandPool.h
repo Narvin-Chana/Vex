@@ -8,7 +8,6 @@
 #include <Vex/Core/Containers/Span.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 
-#include <Vex/RHI/RHICommandList.h>
 #include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHIObject.h>
 #include <Vex/RHI/Synchronization.h>
@@ -19,6 +18,7 @@ namespace vex
 class RHICommandPool : public RHIObject
 {
 public:
+    ~RHICommandPool() override;
     RHICommandPool(const RHICommandPool&) = delete;
     RHICommandPool& operator=(const RHICommandPool&) = delete;
     RHICommandPool(RHICommandPool&&) = delete;

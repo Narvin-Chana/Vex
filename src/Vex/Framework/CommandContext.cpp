@@ -11,6 +11,7 @@
 #include <Vex/Core/Utility/Visitor.h>
 #include <Vex/Framework/Generated/MipGeneration.h>
 #include <Vex/Framework/Graphics.h>
+#include <Vex/Framework/PipelineStateCache.h>
 #include <Vex/Framework/ResourceBindingUtils.h>
 #include <Vex/Framework/Validation.h>
 #include <VexMacros.h>
@@ -18,13 +19,18 @@
 #include <Vex/RHI/AccelerationStructure.h>
 #include <Vex/RHI/DrawHelpers.h>
 #include <Vex/RHI/GraphicsPipeline.h>
+#include <Vex/RHI/RHI.h>
 #include <Vex/RHI/RHIAccelerationStructure.h>
 #include <Vex/RHI/RHIBarrier.h>
 #include <Vex/RHI/RHIBindings.h>
+#include <Vex/RHI/RHIBuffer.h>
 #include <Vex/RHI/RHICommandList.h>
-#include <Vex/RHI/RHIImpl/RHIPipelineState.h>
-#include <Vex/RHI/RHIImpl/RHIResourceLayout.h>
+#include <Vex/RHI/RHIObject.h>
 #include <Vex/RHI/RHIPhysicalDevice.h>
+#include <Vex/RHI/RHIPipelineState.h>
+#include <Vex/RHI/RHIResourceLayout.h>
+#include <Vex/RHI/RHITexture.h>
+#include <Vex/RHI/RHITimestampQueryPool.h>
 
 namespace vex
 {
@@ -131,6 +137,9 @@ CommandContext::CommandContext(NonNullPtr<Graphics> graphics,
     cmdList->SetTimestampQueryPool(queryPool);
     SetDescriptorPool();
 }
+
+CommandContext::CommandContext(CommandContext&&) = default;
+CommandContext& CommandContext::operator=(CommandContext&&) = default;
 
 CommandContext::~CommandContext()
 {
@@ -1076,7 +1085,7 @@ void CommandContext::EndTimestampQuery(QueryHandle handle)
 ScopedGPUEvent CommandContext::CreateScopedGPUEvent(const char* markerLabel, std::array<float, 3> color)
 {
     VEX_CHECK(cmdList->IsOpen(), "Cannot create a scoped GPU Event with a closed command context.");
-    return { cmdList->CreateScopedMarker(markerLabel, color) };
+    return { *cmdList, markerLabel, color };
 }
 
 void CommandContext::DestroyResourceAfterExecution(const Buffer& buffer)
@@ -1499,6 +1508,17 @@ void CommandContext::SetConstants(CommandListBindPoint bindPoint, const Constant
     std::array<byte, GMaxTheoreticalLocalConstantsByteSize> paddedData{};
     std::memcpy(paddedData.data(), data.data(), data.size_bytes());
     cmdList->SetConstants(bindPoint, std::span(paddedData.data(), alignedSize));
+}
+
+ScopedGPUEvent::ScopedGPUEvent(RHICommandList& commandList, const char* label, std::array<float, 3> color)
+    : commandList{ commandList }
+{
+    commandList.BeginEvent(label, color);
+}
+
+ScopedGPUEvent::~ScopedGPUEvent()
+{
+    commandList.EndEvent();
 }
 
 } // namespace vex

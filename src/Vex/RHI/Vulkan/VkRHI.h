@@ -57,7 +57,6 @@ public:
     ::vk::UniquePipelineCache PSOCache;
 
     std::array<VkCommandQueue, QueueTypes::Count> queues;
-    std::optional<std::array<VkFence, QueueTypes::Count>> fences;
 
     // To be submitted when the next submission happens. Avoids submitting with an empty command buffer.
     std::array<std::vector<SyncToken>, QueueTypes::Count> pendingWaits;
