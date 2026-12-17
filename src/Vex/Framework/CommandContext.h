@@ -6,7 +6,13 @@
 #include <unordered_set>
 #include <vector>
 
+#include <Vex/Core/Barrier.h>
 #include <Vex/Core/Containers/Span.h>
+#include <Vex/Core/DrawHelpers.h>
+#include <Vex/Core/Query.h>
+#include <Vex/Core/QueueType.h>
+#include <Vex/Core/ResourceCopy.h>
+#include <Vex/Core/ShaderView.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/MagicEnum.h>
 #include <Vex/Core/Utility/MovablePtr.h>
@@ -17,13 +23,7 @@
 #include <Vex/Framework/ScopedGPUEvent.h>
 #include <Vex/Framework/TextureStateMap.h>
 
-#include <Vex/RHI/Barrier.h>
-#include <Vex/RHI/DrawHelpers.h>
-#include <Vex/RHI/Query.h>
-#include <Vex/RHI/QueueType.h>
 #include <Vex/RHI/RHIFwd.h>
-#include <Vex/RHI/ResourceCopy.h>
-#include <Vex/RHI/ShaderView.h>
 
 namespace vex
 {
@@ -239,10 +239,6 @@ public:
 
     // ---------------------------------------------------------------------------------------------------------------
 
-    // Returns the RHI command list associated with this context allowing for access to the native
-    // CommandList/CommandContext (you should avoid using this unless you know what you are doing).
-    RHICommandList& GetRHICommandList() const;
-
 private:
     static constexpr u64 BarrierSyncCount = std::to_underlying(BarrierSync::Clear) + 1;
     using BarrierSyncMask = std::bitset<BarrierSyncCount>;
@@ -328,6 +324,7 @@ private:
     bool hasInitializedScissor = false;
 
     friend class Graphics;
+    friend struct NativeAccess;
 };
 
 } // namespace vex

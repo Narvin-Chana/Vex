@@ -4,10 +4,9 @@
 #include <tuple>
 #include <vector>
 
+#include <Vex/Core/Barrier.h>
+#include <Vex/Core/Texture.h>
 #include <Vex/Core/Types.h>
-
-#include <Vex/RHI/Barrier.h>
-#include <Vex/RHI/Texture.h>
 
 namespace vex
 {
@@ -16,9 +15,9 @@ struct TextureStateMap
 {
     constexpr bool operator==(const TextureStateMap&) const = default;
 
-    RHITextureState Get(const TextureDesc& desc, const TextureSubresource& subresource) const;
-    void Set(const TextureDesc& desc, const TextureSubresource& subresource, RHITextureState newState);
-    void SetUniform(RHITextureState state);
+    TextureState Get(const TextureDesc& desc, const TextureSubresource& subresource) const;
+    void Set(const TextureDesc& desc, const TextureSubresource& subresource, TextureState newState);
+    void SetUniform(TextureState state);
 
     bool IsUniform() const
     {
@@ -40,7 +39,7 @@ struct TextureStateMap
         const u32 sliceCount = desc.GetSliceCount();
         const u32 planeCount = desc.GetPlaneCount();
 
-        std::optional<RHITextureState> sectionState;
+        std::optional<TextureState> sectionState;
 
         u32 sectionIdxStart = 0;
         // Inclusive end.
@@ -83,7 +82,7 @@ struct TextureStateMap
                                                {
                                                    const u32 idx =
                                                        TextureUtil::GetSubresourceIndex(desc, mip, slice, plane);
-                                                   const RHITextureState state = (*perSubresourceState)[idx];
+                                                   const TextureState state = (*perSubresourceState)[idx];
 
                                                    if (!sectionState || *sectionState != state)
                                                    {
@@ -101,8 +100,8 @@ struct TextureStateMap
     void DetectUniformity();
 
 private:
-    RHITextureState uniformState;
-    std::optional<std::vector<RHITextureState>> perSubresourceState;
+    TextureState uniformState;
+    std::optional<std::vector<TextureState>> perSubresourceState;
 };
 
 } // namespace vex

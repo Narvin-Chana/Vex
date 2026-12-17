@@ -1,27 +1,7 @@
 ﻿#pragma once
 
 #include <Vex.h>
-
-#include <Vex/RHI/RHI.h>
-#include <Vex/RHI/RHICommandList.h>
-#include <Vex/RHI/RHIDescriptorPool.h>
-#include <Vex/RHI/RHIPhysicalDevice.h>
-#include <Vex/RHI/RHIResourceLayout.h>
-#include <Vex/RHI/RHITexture.h>
-
-#if VEX_VULKAN
-#include <Vex/RHI/Vulkan/VkCommandList.h>
-#include <Vex/RHI/Vulkan/VkErrorHandler.h>
-#include <Vex/RHI/Vulkan/VkFormats.h>
-#include <Vex/RHI/Vulkan/VkPhysicalDevice.h>
-#include <Vex/RHI/Vulkan/VkRHI.h>
-#include <Vex/RHI/Vulkan/VkTexture.h>
-#elif VEX_DX12
-#include <Vex/RHI/DX12/DX12CommandList.h>
-#include <Vex/RHI/DX12/DX12DescriptorPool.h>
-#include <Vex/RHI/DX12/DX12Formats.h>
-#include <Vex/RHI/DX12/DX12RHI.h>
-#endif
+#include <Vex/Native/VexNative.h>
 
 #if VEX_VULKAN
 #include <imgui_impl_vulkan.h>
@@ -50,24 +30,20 @@ inline ImGui_ImplVex_Context GImGuiVexContext;
 
 inline void ImGui_ImplVex_Init(ImGui_ImplVex_InitInfo& data)
 {
-    const vex::RHIAccessor accessor{ *data.graphics };
-    vex::NonNullPtr rhi = accessor.GetRHI();
-    vex::NonNullPtr descriptorPool = accessor.GetDescriptorPool();
+    vex::Graphics& graphics = *data.graphics;
 
     GImGuiVexContext.graphics = data.graphics;
 #if VEX_VULKAN
     ImGui_ImplVulkan_InitInfo initInfo{};
-    initInfo.ApiVersion = accessor.GetPhysicalDevice().Impl().GetVulkanInstanceVersion();
-    initInfo.Device = rhi->Impl().GetNativeDevice();
-    initInfo.Instance = rhi->Impl().GetNativeInstance();
-    initInfo.PhysicalDevice = rhi->Impl().GetNativePhysicalDevice();
-
-    const auto& commandQueue = rhi->Impl().GetCommandQueue(vex::QueueType::Graphics);
-    initInfo.Queue = commandQueue.queue;
-    initInfo.QueueFamily = commandQueue.family;
+    initInfo.ApiVersion = vex::GetNativeApiVersion(graphics);
+    initInfo.Device = vex::GetNativeDevice(graphics);
+    initInfo.Instance = vex::GetNativeInstance(graphics);
+    initInfo.PhysicalDevice = vex::GetNativePhysicalDevice(graphics);
+    initInfo.Queue = vex::GetNativeQueue(graphics, vex::QueueType::Graphics);
+    initInfo.QueueFamily = vex::GetNativeQueueFamily(graphics, vex::QueueType::Graphics);
     initInfo.ImageCount = std::to_underlying(data.buffering);
     initInfo.MinImageCount = initInfo.ImageCount;
-    initInfo.PipelineCache = rhi->Impl().GetNativePSOCache();
+    initInfo.PipelineCache = vex::GetNativePipelineCache(graphics);
     initInfo.DescriptorPool = VK_NULL_HANDLE;
     initInfo.DescriptorPoolSize = IMGUI_IMPL_VULKAN_MINIMUM_SAMPLED_IMAGE_POOL_SIZE;
     initInfo.MinAllocationSize = 1024 * 1024;
@@ -94,36 +70,38 @@ inline void ImGui_ImplVex_Init(ImGui_ImplVex_InitInfo& data)
                                        .minLod = -1000,
                                        .maxLod = 1000 };
 
-    GImGuiVexContext.linearSampler = VEX_VK_CHECK <<= rhi->Impl().GetNativeDevice().createSamplerUnique(samplerCI);
+    auto sampler = vex::GetNativeDevice(graphics).createSamplerUnique(samplerCI);
+    VEX_CHECK(sampler.result == ::vk::Result::eSuccess, "Vex Imgui: Failed to create the sampler");
+    GImGuiVexContext.linearSampler = std::move(sampler.value);
 #elif VEX_DX12
     static struct DescriptorHelper
     {
         std::unordered_map<size_t, vex::BindlessHandle> descriptorsMap;
-        vex::RHIDescriptorPool& descriptorPool;
-    } helper{ .descriptorPool = *descriptorPool };
+        vex::Graphics& graphics;
+    } helper{ .graphics = graphics };
 
     ImGui_ImplDX12_InitInfo initInfo;
-    initInfo.Device = rhi->Impl().GetNativeDevice().Get();
-    initInfo.CommandQueue = rhi->Impl().GetNativeQueue(vex::QueueType::Graphics).Get();
+    initInfo.Device = vex::GetNativeDevice(graphics);
+    initInfo.CommandQueue = vex::GetNativeQueue(graphics, vex::QueueType::Graphics);
     initInfo.NumFramesInFlight = std::to_underlying(data.buffering);
     initInfo.RTVFormat = vex::dx12::TextureFormatToDXGI(data.renderTargetFormat, data.useSRGBOutputRenderTarget);
     initInfo.DSVFormat = vex::dx12::TextureFormatToDXGI(data.depthStencilFormat, false);
 
     // Descriptors callbacks to register and unregister handles.
-    initInfo.SrvDescriptorHeap = helper.descriptorPool.Impl().GetNativeDescriptorHeap().Get();
+    initInfo.SrvDescriptorHeap = vex::GetNativeDescriptorHeap(helper.graphics);
     initInfo.SrvDescriptorAllocFn =
         [](ImGui_ImplDX12_InitInfo*, D3D12_CPU_DESCRIPTOR_HANDLE* cpuHandle, D3D12_GPU_DESCRIPTOR_HANDLE* gpuHandle)
     {
-        vex::BindlessHandle handle = helper.descriptorPool.AllocateStaticDescriptor(vex::DescriptorType::Resource);
-        *cpuHandle = helper.descriptorPool.Impl().GetCPUDescriptor(handle);
-        *gpuHandle = helper.descriptorPool.Impl().GetGPUDescriptor(handle);
+        vex::BindlessHandle handle = vex::AllocateBindlessDescriptor(helper.graphics);
+        *cpuHandle = vex::GetNativeCPUDescriptor(helper.graphics, handle);
+        *gpuHandle = vex::GetNativeGPUDescriptor(helper.graphics, handle);
         helper.descriptorsMap[cpuHandle->ptr] = handle;
     };
     initInfo.SrvDescriptorFreeFn =
         [](ImGui_ImplDX12_InitInfo*, D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle, D3D12_GPU_DESCRIPTOR_HANDLE gpuHandle)
     {
         vex::BindlessHandle handle = helper.descriptorsMap[cpuHandle.ptr];
-        helper.descriptorPool.FreeStaticDescriptor(vex::DescriptorType::Resource, handle);
+        vex::FreeBindlessDescriptor(helper.graphics, handle);
         helper.descriptorsMap.erase(cpuHandle.ptr);
     };
 
@@ -144,9 +122,9 @@ inline void ImGui_ImplVex_Shutdown()
 inline void ImGui_ImplVex_RenderDrawData(ImDrawData* drawData, vex::CommandContext& ctx)
 {
 #if VEX_VULKAN
-    ImGui_ImplVulkan_RenderDrawData(drawData, ctx.GetRHICommandList().Impl().GetNativeCommandList());
+    ImGui_ImplVulkan_RenderDrawData(drawData, vex::GetNativeCommandBuffer(ctx));
 #elif VEX_DX12
-    ImGui_ImplDX12_RenderDrawData(drawData, ctx.GetRHICommandList().Impl().GetNativeCommandList().Get());
+    ImGui_ImplDX12_RenderDrawData(drawData, vex::GetNativeCommandList(ctx));
 #endif
 }
 
@@ -165,15 +143,8 @@ inline ImTextureID ImGui_ImplVex_ResolveTextureId(const vex::TextureBinding& bin
     VEX_CHECK(binding.texture.handle != vex::GInvalidTextureHandle,
               "Vex Imgui: Texture handle need to be valid to draw");
 
-    vex::RHIAccessor accessor{ *GImGuiVexContext.graphics };
 #if VEX_VULKAN
-    ::vk::ImageView img = accessor.GetTexture(binding.texture)
-                              .Impl()
-                              .GetOrCreateImageView(vex::TextureViewDesc::Create(binding.texture.desc,
-                                                                                 binding.subresource,
-                                                                                 vex::TextureUsage::ShaderRead,
-                                                                                 binding.isSRGB,
-                                                                                 binding.viewTypeOverride));
+    ::vk::ImageView img = vex::GetNativeImageView(*GImGuiVexContext.graphics, binding);
     if (!GImGuiVexContext.imageCache.contains(img))
     {
         GImGuiVexContext.imageCache.insert({ img,
@@ -184,7 +155,7 @@ inline ImTextureID ImGui_ImplVex_ResolveTextureId(const vex::TextureBinding& bin
     return GImGuiVexContext.imageCache[img];
 #elif VEX_DX12
     vex::BindlessHandle handle = GImGuiVexContext.graphics->GetBindlessHandle(binding);
-    return static_cast<ImTextureID>(accessor.GetDescriptorPool().Impl().GetGPUDescriptor(handle).ptr);
+    return static_cast<ImTextureID>(vex::GetNativeGPUDescriptor(*GImGuiVexContext.graphics, handle).ptr);
 #endif
 }
 
