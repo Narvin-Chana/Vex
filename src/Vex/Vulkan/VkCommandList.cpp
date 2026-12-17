@@ -751,14 +751,14 @@ void VkCommandList::BuildBLAS(RHIAccelerationStructure& as, RHIBuffer& scratchBu
         .type = ::vk::AccelerationStructureTypeKHR::eBottomLevel,
         .flags = ASBuildFlagsToVkASBuildFlags(as.GetDesc().buildFlags),
         .mode = ::vk::BuildAccelerationStructureModeKHR::eBuild,
-        .geometryCount = static_cast<u32>(as.geometries.size()),
-        .pGeometries = as.geometries.data(),
+        .geometryCount = static_cast<u32>(as.Impl().geometries.size()),
+        .pGeometries = as.Impl().geometries.data(),
     };
 
-    asBuildInfo.dstAccelerationStructure = *as.vkAccelerationStructure;
+    asBuildInfo.dstAccelerationStructure = *as.Impl().vkAccelerationStructure;
     asBuildInfo.scratchData.deviceAddress = scratchBuffer.Impl().GetDeviceAddress();
 
-    commandBuffer->buildAccelerationStructuresKHR({ asBuildInfo }, { as.ranges.data() });
+    commandBuffer->buildAccelerationStructuresKHR({ asBuildInfo }, { as.Impl().ranges.data() });
 }
 
 void VkCommandList::BuildTLAS(RHIAccelerationStructure& as,
@@ -770,14 +770,14 @@ void VkCommandList::BuildTLAS(RHIAccelerationStructure& as,
         .type = ::vk::AccelerationStructureTypeKHR::eTopLevel,
         .flags = ASBuildFlagsToVkASBuildFlags(as.GetDesc().buildFlags),
         .mode = ::vk::BuildAccelerationStructureModeKHR::eBuild,
-        .geometryCount = static_cast<u32>(as.geometries.size()),
-        .pGeometries = as.geometries.data(),
+        .geometryCount = static_cast<u32>(as.Impl().geometries.size()),
+        .pGeometries = as.Impl().geometries.data(),
     };
 
-    asBuildInfo.dstAccelerationStructure = *as.vkAccelerationStructure;
+    asBuildInfo.dstAccelerationStructure = *as.Impl().vkAccelerationStructure;
     asBuildInfo.scratchData.deviceAddress = scratchBuffer.Impl().GetDeviceAddress();
 
-    commandBuffer->buildAccelerationStructuresKHR({ asBuildInfo }, { as.ranges.data() });
+    commandBuffer->buildAccelerationStructuresKHR({ asBuildInfo }, { as.Impl().ranges.data() });
 }
 
 void VkCommandList::Copy(RHITexture& src, RHITexture& dst, Span<const TextureCopyDesc> textureCopyDescriptions)

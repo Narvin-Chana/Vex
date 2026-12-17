@@ -61,14 +61,69 @@ namespace VkAccelerationStructure_Internal
 }
 
 VkAccelerationStructure::VkAccelerationStructure(NonNullPtr<VkGPUContext> ctx, const AccelerationStructureDesc& desc)
-    : RHIAccelerationStructureBase(desc)
+    : RHIAccelerationStructure(desc)
     , ctx{ ctx }
 {
 }
 
-const RHIAccelerationStructureBuildInfo& VkAccelerationStructure::SetupBLASBuild(RHIAllocator& allocator,
-                                                                                 const RHIBLASBuildDesc& desc)
+::vk::DeviceAddress VkAccelerationStructure::GetNativeAddress()
 {
+    return VEX_VK_CHECK <<= ctx->device.getAccelerationStructureAddressKHR({
+               .accelerationStructure = *vkAccelerationStructure,
+           });
+}
+
+void VkAccelerationStructure::BuildAccelerationStructure(::vk::AccelerationStructureTypeKHR type,
+                                                         RHIAllocator& allocator)
+{
+    ::vk::AccelerationStructureBuildGeometryInfoKHR asBuildInfo{
+        .type = type,
+        .flags = ASBuildFlagsToVkASBuildFlags(GetDesc().buildFlags),
+        .mode = ::vk::BuildAccelerationStructureModeKHR::eBuild,
+        .geometryCount = static_cast<u32>(geometries.size()),
+        .pGeometries = geometries.data(), // The geometry to build the acceleration structure from
+    };
+
+    ::vk::AccelerationStructureBuildSizesInfoKHR asBuildSize =
+        ctx->device.getAccelerationStructureBuildSizesKHR(::vk::AccelerationStructureBuildTypeKHR::eDevice,
+                                                          asBuildInfo,
+                                                          geometryCount);
+
+    prebuildInfo = {
+        .asByteSize = asBuildSize.accelerationStructureSize,
+        .scratchByteSize = asBuildSize.buildScratchSize,
+        .updateScratchByteSize = asBuildSize.updateScratchSize,
+    };
+
+    BufferDesc asBufferDesc{
+        .name = GetDesc().name,
+        .byteSize = prebuildInfo.asByteSize,
+        .usage = BufferUsage::AccelerationStructure,
+        .memoryLocality = ResourceMemoryLocality::GPUOnly,
+    };
+    accelerationStructure = std::make_unique<VkBuffer>(ctx, allocator, asBufferDesc);
+
+    ::vk::AccelerationStructureCreateInfoKHR asCreateInfo{
+        .buffer = accelerationStructure->Impl().GetNativeBuffer(),
+        .size = asBuildSize.accelerationStructureSize,
+        .type = type,
+    };
+    vkAccelerationStructure = VEX_VK_CHECK <<= ctx->device.createAccelerationStructureKHRUnique(asCreateInfo);
+}
+
+} // namespace vex::vk
+
+namespace vex
+{
+
+const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupBLASBuild(RHIAllocator& allocator,
+                                                                                  const RHIBLASBuildDesc& desc)
+{
+    auto& self = Impl();
+    auto& geometries = self.geometries;
+    auto& ranges = self.ranges;
+    auto& geometryCount = self.geometryCount;
+
     geometries.clear();
     ranges.clear();
     geometryCount.clear();
@@ -157,19 +212,24 @@ const RHIAccelerationStructureBuildInfo& VkAccelerationStructure::SetupBLASBuild
             });
         }
 
-        geometry.flags = GeometryFlagsToVkGeometryFlags(geom.flags);
+        geometry.flags = vk::GeometryFlagsToVkGeometryFlags(geom.flags);
 
         geometries.push_back(geometry);
     }
 
-    BuildAccelerationStructure(::vk::AccelerationStructureTypeKHR::eBottomLevel, allocator);
+    self.BuildAccelerationStructure(::vk::AccelerationStructureTypeKHR::eBottomLevel, allocator);
 
     return prebuildInfo;
 }
 
-const RHIAccelerationStructureBuildInfo& VkAccelerationStructure::SetupTLASBuild(RHIAllocator& allocator,
-                                                                                 const RHITLASBuildDesc& desc)
+const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupTLASBuild(RHIAllocator& allocator,
+                                                                                  const RHITLASBuildDesc& desc)
 {
+    auto& self = Impl();
+    auto& geometries = self.geometries;
+    auto& ranges = self.ranges;
+    auto& geometryCount = self.geometryCount;
+
     geometries.clear();
     ranges.clear();
     geometryCount.clear();
@@ -192,12 +252,12 @@ const RHIAccelerationStructureBuildInfo& VkAccelerationStructure::SetupTLASBuild
     });
     geometryCount.push_back(primitiveCount);
 
-    BuildAccelerationStructure(::vk::AccelerationStructureTypeKHR::eTopLevel, allocator);
+    self.BuildAccelerationStructure(::vk::AccelerationStructureTypeKHR::eTopLevel, allocator);
 
     return prebuildInfo;
 }
 
-std::vector<std::byte> VkAccelerationStructure::GetInstanceBufferData(const RHITLASBuildDesc& desc)
+std::vector<std::byte> RHIAccelerationStructure::GetInstanceBufferData(const RHITLASBuildDesc& desc)
 {
     std::vector<::vk::AccelerationStructureInstanceKHR> instances;
     for (const RHITLASInstanceDesc& tlasDesc : desc.instances)
@@ -206,13 +266,13 @@ std::vector<std::byte> VkAccelerationStructure::GetInstanceBufferData(const RHIT
         const NonNullPtr<RHIAccelerationStructure> as = tlasDesc.blas;
 
         instances.push_back(::vk::AccelerationStructureInstanceKHR{
-            .transform = VkAccelerationStructure_Internal::GetVkTransformMatrix(instance.transform),
+            .transform = vk::VkAccelerationStructure_Internal::GetVkTransformMatrix(instance.transform),
             .instanceCustomIndex = instance.instanceID,
             .mask = instance.instanceMask,
             .instanceShaderBindingTableRecordOffset = instance.instanceContributionToHitGroupIndex,
             .flags = static_cast<VkGeometryInstanceFlagsKHR>(
-                ASInstanceFlagsToVkGeometryInstanceFlags(instance.instanceFlags)),
-            .accelerationStructureReference = as->GetNativeAddress(),
+                vk::ASInstanceFlagsToVkGeometryInstanceFlags(instance.instanceFlags)),
+            .accelerationStructureReference = as->Impl().GetNativeAddress(),
         });
     }
 
@@ -221,54 +281,9 @@ std::vector<std::byte> VkAccelerationStructure::GetInstanceBufferData(const RHIT
     return { byteSpan.begin(), byteSpan.end() };
 }
 
-u32 VkAccelerationStructure::GetInstanceBufferStride()
+u32 RHIAccelerationStructure::GetInstanceBufferStride()
 {
     return sizeof(::vk::AccelerationStructureInstanceKHR);
 }
 
-::vk::DeviceAddress VkAccelerationStructure::GetNativeAddress()
-{
-    return VEX_VK_CHECK <<= ctx->device.getAccelerationStructureAddressKHR({
-               .accelerationStructure = *vkAccelerationStructure,
-           });
-}
-
-void VkAccelerationStructure::BuildAccelerationStructure(::vk::AccelerationStructureTypeKHR type,
-                                                         RHIAllocator& allocator)
-{
-    ::vk::AccelerationStructureBuildGeometryInfoKHR asBuildInfo{
-        .type = type,
-        .flags = ASBuildFlagsToVkASBuildFlags(GetDesc().buildFlags),
-        .mode = ::vk::BuildAccelerationStructureModeKHR::eBuild,
-        .geometryCount = static_cast<u32>(geometries.size()),
-        .pGeometries = geometries.data(), // The geometry to build the acceleration structure from
-    };
-
-    ::vk::AccelerationStructureBuildSizesInfoKHR asBuildSize =
-        ctx->device.getAccelerationStructureBuildSizesKHR(::vk::AccelerationStructureBuildTypeKHR::eDevice,
-                                                          asBuildInfo,
-                                                          geometryCount);
-
-    prebuildInfo = {
-        .asByteSize = asBuildSize.accelerationStructureSize,
-        .scratchByteSize = asBuildSize.buildScratchSize,
-        .updateScratchByteSize = asBuildSize.updateScratchSize,
-    };
-
-    BufferDesc asBufferDesc{
-        .name = GetDesc().name,
-        .byteSize = prebuildInfo.asByteSize,
-        .usage = BufferUsage::AccelerationStructure,
-        .memoryLocality = ResourceMemoryLocality::GPUOnly,
-    };
-    accelerationStructure = std::make_unique<VkBuffer>(ctx, allocator, asBufferDesc);
-
-    ::vk::AccelerationStructureCreateInfoKHR asCreateInfo{
-        .buffer = accelerationStructure->Impl().GetNativeBuffer(),
-        .size = asBuildSize.accelerationStructureSize,
-        .type = type,
-    };
-    vkAccelerationStructure = VEX_VK_CHECK <<= ctx->device.createAccelerationStructureKHRUnique(asCreateInfo);
-}
-
-} // namespace vex::vk
+} // namespace vex

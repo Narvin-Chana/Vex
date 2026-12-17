@@ -15,7 +15,6 @@
 #include <Vex/RHI/Buffer.h>
 #include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/RHI/RHICommandList.h>
-#include <Vex/RHI/RHIImpl/RHIAccelerationStructure.h>
 #include <Vex/RHI/RHIImpl/RHIAllocator.h>
 #include <Vex/RHI/RHIImpl/RHICommandList.h>
 #include <Vex/RHI/RHIImpl/RHICommandPool.h>
@@ -30,6 +29,7 @@
 #include <Vex/RHI/Synchronization.h>
 #include <Vex/RHI/Texture.h>
 
+#include <Vex/Vulkan/VkAccelerationStructure.h>
 #include <Vex/Vulkan/VkBuffer.h>
 #include <Vex/Vulkan/VkCommandQueue.h>
 #include <Vex/Vulkan/VkDebug.h>
@@ -575,9 +575,9 @@ RHITimestampQueryPool VkRHI::CreateTimestampQueryPool(RHIAllocator& allocator)
     return { GetGPUContext(), *this, allocator };
 }
 
-RHIAccelerationStructure VkRHI::CreateAS(const AccelerationStructureDesc& desc)
+std::unique_ptr<RHIAccelerationStructure> VkRHI::CreateAS(const AccelerationStructureDesc& desc)
 {
-    return { GetGPUContext(), desc };
+    return std::make_unique<VkAccelerationStructure>(GetGPUContext(), desc);
 }
 
 ::vk::Instance VkRHI::GetNativeInstance()

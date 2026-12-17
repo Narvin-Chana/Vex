@@ -9,7 +9,7 @@
 namespace vex::dx12
 {
 
-class DX12AccelerationStructure final : public RHIAccelerationStructureBase
+class DX12AccelerationStructure final : public RHIAccelerationStructure
 {
 public:
     DX12AccelerationStructure(ComPtr<DX12Device>& device, const AccelerationStructureDesc& desc);
@@ -19,15 +19,6 @@ public:
         return geometryDescs;
     }
 
-    virtual const RHIAccelerationStructureBuildInfo& SetupBLASBuild(RHIAllocator& allocator,
-                                                                    const RHIBLASBuildDesc& desc) override;
-    virtual const RHIAccelerationStructureBuildInfo& SetupTLASBuild(RHIAllocator& allocator,
-                                                                    const RHITLASBuildDesc& desc) override;
-
-    virtual std::vector<std::byte> GetInstanceBufferData(const RHITLASBuildDesc& desc) override;
-    virtual u32 GetInstanceBufferStride() override;
-
-private:
     void InitRayTracingGeometryDesc(const RHIBLASBuildDesc& desc);
 
     ComPtr<DX12Device> device;
@@ -39,3 +30,9 @@ D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAGS ASBuildFlagsToDX12ASBuildFla
 u32 ASInstanceFlagsToDX12InstanceFlags(Flags<ASInstance> flags);
 
 } // namespace vex::dx12
+
+template <>
+struct vex::RHIImplType<vex::RHIAccelerationStructure>
+{
+    using Type = dx12::DX12AccelerationStructure;
+};

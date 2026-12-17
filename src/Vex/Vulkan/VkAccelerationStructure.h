@@ -7,18 +7,10 @@
 
 namespace vex::vk
 {
-class VkAccelerationStructure final : public RHIAccelerationStructureBase
+class VkAccelerationStructure final : public RHIAccelerationStructure
 {
 public:
     VkAccelerationStructure(NonNullPtr<VkGPUContext> ctx, const AccelerationStructureDesc& desc);
-
-    virtual const RHIAccelerationStructureBuildInfo& SetupBLASBuild(RHIAllocator& allocator,
-                                                                    const RHIBLASBuildDesc& desc) override;
-    virtual const RHIAccelerationStructureBuildInfo& SetupTLASBuild(RHIAllocator& allocator,
-                                                                    const RHITLASBuildDesc& desc) override;
-
-    virtual std::vector<std::byte> GetInstanceBufferData(const RHITLASBuildDesc& desc) override;
-    virtual u32 GetInstanceBufferStride() override;
 
     std::vector<u32> geometryCount;
     std::vector<::vk::AccelerationStructureGeometryKHR> geometries;
@@ -36,3 +28,9 @@ public:
 ::vk::GeometryFlagsKHR GeometryFlagsToVkGeometryFlags(Flags<ASGeometry> flags);
 ::vk::BuildAccelerationStructureFlagsKHR ASBuildFlagsToVkASBuildFlags(Flags<ASBuild> flags);
 } // namespace vex::vk
+
+template <>
+struct vex::RHIImplType<vex::RHIAccelerationStructure>
+{
+    using Type = vk::VkAccelerationStructure;
+};

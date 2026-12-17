@@ -1,6 +1,8 @@
 #pragma once
 
+#include <memory>
 #include <optional>
+#include <vector>
 
 #include <Vex/Core/Utility/MaybeUninitialized.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
@@ -9,6 +11,7 @@
 #include <Vex/RHI/RHIBindings.h>
 #include <Vex/RHI/RHIBuffer.h>
 #include <Vex/RHI/RHIFwd.h>
+#include <Vex/RHI/RHIObject.h>
 
 namespace vex
 {
@@ -58,18 +61,13 @@ struct RHIAccelerationStructureBuildInfo
     u64 updateScratchByteSize;
 };
 
-class RHIAccelerationStructureBase
+class RHIAccelerationStructure : public RHIObject
 {
 public:
-    explicit RHIAccelerationStructureBase(const AccelerationStructureDesc& desc)
-        : desc(desc)
-    {
-    }
-    RHIAccelerationStructureBase(const RHIAccelerationStructureBase&) = delete;
-    RHIAccelerationStructureBase& operator=(const RHIAccelerationStructureBase&) = delete;
-    RHIAccelerationStructureBase(RHIAccelerationStructureBase&&) = default;
-    RHIAccelerationStructureBase& operator=(RHIAccelerationStructureBase&&) = default;
-    ~RHIAccelerationStructureBase();
+    RHIAccelerationStructure(const RHIAccelerationStructure&) = delete;
+    RHIAccelerationStructure& operator=(const RHIAccelerationStructure&) = delete;
+    RHIAccelerationStructure(RHIAccelerationStructure&&) = delete;
+    RHIAccelerationStructure& operator=(RHIAccelerationStructure&&) = delete;
 
     const AccelerationStructureDesc& GetDesc() const
     {
@@ -86,18 +84,21 @@ public:
         return *accelerationStructure;
     }
 
-    virtual const RHIAccelerationStructureBuildInfo& SetupBLASBuild(RHIAllocator& allocator,
-                                                                    const RHIBLASBuildDesc& desc) = 0;
-    virtual const RHIAccelerationStructureBuildInfo& SetupTLASBuild(RHIAllocator& allocator,
-                                                                    const RHITLASBuildDesc& desc) = 0;
+    const RHIAccelerationStructureBuildInfo& SetupBLASBuild(RHIAllocator& allocator, const RHIBLASBuildDesc& desc);
+    const RHIAccelerationStructureBuildInfo& SetupTLASBuild(RHIAllocator& allocator, const RHITLASBuildDesc& desc);
 
-    virtual std::vector<std::byte> GetInstanceBufferData(const RHITLASBuildDesc& desc) = 0;
-    virtual u32 GetInstanceBufferStride() = 0;
+    std::vector<std::byte> GetInstanceBufferData(const RHITLASBuildDesc& desc);
+    u32 GetInstanceBufferStride();
 
     void FreeBindlessHandles(RHIDescriptorPool& descriptorPool);
     void FreeAllocation();
 
 protected:
+    explicit RHIAccelerationStructure(const AccelerationStructureDesc& desc)
+        : desc(desc)
+    {
+    }
+
     AccelerationStructureDesc desc;
     std::unique_ptr<RHIBuffer> accelerationStructure;
     RHIAccelerationStructureBuildInfo prebuildInfo{};

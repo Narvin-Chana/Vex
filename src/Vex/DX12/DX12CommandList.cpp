@@ -774,9 +774,9 @@ void DX12CommandList::BuildBLAS(RHIAccelerationStructure& as, RHIBuffer& scratch
     buildDesc.Inputs = D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS{
         .Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL,
         .Flags = ASBuildFlagsToDX12ASBuildFlags(as.GetDesc().buildFlags),
-        .NumDescs = static_cast<u32>(as.GetGeometryDescs().size()),
+        .NumDescs = static_cast<u32>(as.Impl().GetGeometryDescs().size()),
         .DescsLayout = D3D12_ELEMENTS_LAYOUT_ARRAY,
-        .pGeometryDescs = as.GetGeometryDescs().data(),
+        .pGeometryDescs = as.Impl().GetGeometryDescs().data(),
         // TODO(https://trello.com/c/YPn5ypzR): handle opacity micromaps
     };
     buildDesc.ScratchAccelerationStructureData = scratchBuffer.Impl().GetGPUVirtualAddress();

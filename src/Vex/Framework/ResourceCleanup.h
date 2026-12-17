@@ -5,9 +5,9 @@
 
 #include <Vex/Core/Utility/MaybeUninitialized.h>
 
+#include <Vex/RHI/RHIAccelerationStructure.h>
 #include <Vex/RHI/RHIBuffer.h>
 #include <Vex/RHI/RHIFwd.h>
-#include <Vex/RHI/RHIImpl/RHIAccelerationStructure.h>
 #include <Vex/RHI/RHIImpl/RHIDeferredRelease.h>
 #include <Vex/RHI/RHITexture.h>
 
