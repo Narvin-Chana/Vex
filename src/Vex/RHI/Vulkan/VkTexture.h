@@ -31,7 +31,7 @@ namespace vex::vk
 struct VkGPUContext;
 class VkDescriptorPool;
 
-class VkTexture final : public RHITextureBase
+class VkTexture final : public RHITexture
 {
 public:
     // BackBuffer constructor:
@@ -45,20 +45,14 @@ public:
     // Creates a new image from the description
     VkTexture(NonNullPtr<VkGPUContext> ctx, RHIAllocator& allocator, TextureDesc&& desc);
 
-    [[nodiscard]] ::vk::Image GetRawTexture();
+    [[nodiscard]] ::vk::Image GetNativeTexture() const;
 
     [[nodiscard]] bool IsBackBufferTexture() const
     {
         return isBackBuffer;
     }
 
-    virtual BindlessHandle GetOrCreateBindlessView(const TextureViewDesc& view,
-                                                   RHIDescriptorPool& descriptorPool) override;
-
     ::vk::ImageView GetOrCreateImageView(const TextureViewDesc& view);
-
-    virtual void FreeBindlessHandles(RHIDescriptorPool& descriptorPool) override;
-    virtual void FreeAllocation(RHIAllocator& allocator) override;
 
     struct CacheEntry
     {
@@ -69,7 +63,6 @@ public:
     std::unordered_map<TextureViewDesc, CacheEntry> bindlessCache;
     std::unordered_map<TextureViewDesc, ::vk::UniqueImageView> viewCache;
 
-private:
     void CreateImage(RHIAllocator& allocator);
 
     NonNullPtr<VkGPUContext> ctx;
@@ -81,8 +74,12 @@ private:
     ::vk::UniqueDeviceMemory memory;
 #endif
     std::variant<::vk::Image, ::vk::UniqueImage> image;
-
-    friend class VkCommandList;
 };
 
 } // namespace vex::vk
+
+template <>
+struct vex::RHIImplType<vex::RHITexture>
+{
+    using Type = vk::VkTexture;
+};

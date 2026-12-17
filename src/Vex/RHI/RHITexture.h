@@ -4,26 +4,23 @@
 #include <Vex/RHI/RHIBarrier.h>
 #include <Vex/RHI/RHIBindings.h>
 #include <Vex/RHI/RHIFwd.h>
+#include <Vex/RHI/RHIObject.h>
 #include <Vex/RHI/Texture.h>
 
 namespace vex
 {
 
-class RHITextureBase
+class RHITexture : public RHIObject
 {
 public:
-    RHITextureBase() = default;
-    explicit RHITextureBase(RHIAllocator& allocator)
-        : allocator{ &allocator } {};
-    RHITextureBase(const RHITextureBase&) = delete;
-    RHITextureBase& operator=(const RHITextureBase&) = delete;
-    RHITextureBase(RHITextureBase&&) = default;
-    RHITextureBase& operator=(RHITextureBase&&) = default;
-    ~RHITextureBase() = default;
+    RHITexture(const RHITexture&) = delete;
+    RHITexture& operator=(const RHITexture&) = delete;
+    RHITexture(RHITexture&&) = delete;
+    RHITexture& operator=(RHITexture&&) = delete;
 
-    virtual BindlessHandle GetOrCreateBindlessView(const TextureViewDesc& view, RHIDescriptorPool& descriptorPool) = 0;
-    virtual void FreeBindlessHandles(RHIDescriptorPool& descriptorPool) = 0;
-    virtual void FreeAllocation(RHIAllocator& allocator) = 0;
+    BindlessHandle GetOrCreateBindlessView(const TextureViewDesc& view, RHIDescriptorPool& descriptorPool);
+    void FreeBindlessHandles(RHIDescriptorPool& descriptorPool);
+    void FreeAllocation(RHIAllocator& allocator);
 
     [[nodiscard]] const TextureDesc& GetDesc() const
     {
@@ -36,6 +33,12 @@ public:
     }
 
 protected:
+    RHITexture() = default;
+    explicit RHITexture(RHIAllocator& allocator)
+        : allocator{ &allocator }
+    {
+    }
+
     TextureDesc desc{};
     RHIAllocator* allocator{};
     Allocation allocation;

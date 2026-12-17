@@ -1,8 +1,8 @@
 #include "RHICommandList.h"
 
 #include <Vex/RHI/RHIBuffer.h>
-#include <Vex/RHI/RHIImpl/RHITexture.h>
 #include <Vex/RHI/RHIImpl/RHITimestampQueryPool.h>
+#include <Vex/RHI/RHITexture.h>
 
 namespace vex
 {

@@ -24,7 +24,6 @@
 #include <Vex/RHI/RHIImpl/RHIPipelineState.h>
 #include <Vex/RHI/RHIImpl/RHIResourceLayout.h>
 #include <Vex/RHI/RHIImpl/RHISwapChain.h>
-#include <Vex/RHI/RHIImpl/RHITexture.h>
 #include <Vex/RHI/RHIImpl/RHITimestampQueryPool.h>
 #include <Vex/RHI/RHIPhysicalDevice.h>
 #include <Vex/RHI/RHIPipelineState.h>
@@ -38,6 +37,7 @@
 #include <Vex/RHI/Vulkan/VkExtensions.h>
 #include <Vex/RHI/Vulkan/VkHeaders.h>
 #include <Vex/RHI/Vulkan/VkPhysicalDevice.h>
+#include <Vex/RHI/Vulkan/VkTexture.h>
 
 VULKAN_HPP_DEFAULT_DISPATCH_LOADER_DYNAMIC_STORAGE
 
@@ -550,9 +550,9 @@ RHIResourceLayout VkRHI::CreateResourceLayout(RHIDescriptorPool& descriptorPool)
     return { GetGPUContext(), descriptorPool };
 }
 
-RHITexture VkRHI::CreateTexture(RHIAllocator& allocator, const TextureDesc& desc)
+std::unique_ptr<RHITexture> VkRHI::CreateTexture(RHIAllocator& allocator, const TextureDesc& desc)
 {
-    return { GetGPUContext(), allocator, TextureDesc(desc) };
+    return std::make_unique<VkTexture>(GetGPUContext(), allocator, TextureDesc(desc));
 }
 
 std::unique_ptr<RHIBuffer> VkRHI::CreateBuffer(RHIAllocator& allocator, const BufferDesc& desc)

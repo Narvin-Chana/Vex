@@ -13,7 +13,7 @@
 #include <Vex/RHI/GraphicsPipeline.h>
 #include <Vex/RHI/RHIBuffer.h>
 #include <Vex/RHI/RHIImpl/RHIAccelerationStructure.h>
-#include <Vex/RHI/RHIImpl/RHITexture.h>
+#include <Vex/RHI/RHITexture.h>
 #include <Vex/RHI/RayTracing.h>
 #include <Vex/RHI/TextureSampler.h>
 

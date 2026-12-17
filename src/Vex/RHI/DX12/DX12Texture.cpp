@@ -212,7 +212,7 @@ DXGI_FORMAT TextureViewToDXGIFormat(const TextureDesc& desc, const TextureViewDe
 }
 
 DX12Texture::DX12Texture(ComPtr<DX12Device>& device, RHIAllocator& allocator, const TextureDesc& desc)
-    : RHITextureBase(allocator)
+    : RHITexture(allocator)
     , texture(nullptr)
     , device(device)
 {
@@ -382,62 +382,6 @@ DX12Texture::DX12Texture(ComPtr<DX12Device>& device, std::string name, ComPtr<ID
 #endif
 }
 
-BindlessHandle DX12Texture::GetOrCreateBindlessView(const TextureViewDesc& view, RHIDescriptorPool& descriptorPool)
-{
-    using namespace Texture_Internal;
-
-    bool isSRVView = (view.usage == TextureUsage::ShaderRead) && (desc.usage & TextureUsage::ShaderRead);
-    bool isUAVView = (view.usage == TextureUsage::ShaderReadWrite) && (desc.usage & TextureUsage::ShaderReadWrite);
-
-    VEX_ASSERT(isSRVView || isUAVView,
-               "Texture view requested must be of type SRV or UAV AND the underlying texture must support this usage.");
-
-    // Check cache first
-    if (auto it = viewCache.find(view);
-        it != viewCache.end() && descriptorPool.IsValid(DescriptorType::Resource, it->second.bindlessHandle))
-    {
-        return it->second.bindlessHandle;
-    }
-
-    BindlessHandle handle = descriptorPool.AllocateStaticDescriptor(DescriptorType::Resource);
-
-    if (isSRVView)
-    {
-        auto srvDesc = CreateShaderResourceViewDesc(desc, view, TextureViewToDXGIFormat(desc, view));
-        auto cpuDescriptorHandle = descriptorPool.GetCPUDescriptor(handle);
-        device->CreateShaderResourceView(texture.Get(), &srvDesc, cpuDescriptorHandle);
-    }
-    else // if (isUAVView)
-    {
-        auto uavDesc = CreateUnorderedAccessViewDesc(desc, view, TextureViewToDXGIFormat(desc, view));
-        auto cpuDescriptorHandle = descriptorPool.GetCPUDescriptor(handle);
-        device->CreateUnorderedAccessView(texture.Get(), nullptr, &uavDesc, cpuDescriptorHandle);
-    }
-
-    viewCache[view] = { .bindlessHandle = handle };
-    return handle;
-}
-
-void DX12Texture::FreeBindlessHandles(RHIDescriptorPool& descriptorPool)
-{
-    for (auto& [_, bindlessHandle] : viewCache | std::views::values)
-    {
-        if (bindlessHandle != GInvalidBindlessHandle)
-        {
-            descriptorPool.FreeStaticDescriptor(DescriptorType::Resource, bindlessHandle);
-        }
-    }
-    viewCache.clear();
-}
-
-void DX12Texture::FreeAllocation(RHIAllocator& allocator)
-{
-    if (allocation.has_value())
-    {
-        allocator.FreeResource(*allocation);
-    }
-}
-
 CD3DX12_CPU_DESCRIPTOR_HANDLE DX12Texture::GetOrCreateRTVDSVView(const TextureViewDesc& view)
 {
     using namespace Texture_Internal;
@@ -482,3 +426,69 @@ CD3DX12_CPU_DESCRIPTOR_HANDLE DX12Texture::GetOrCreateRTVDSVView(const TextureVi
 }
 
 } // namespace vex::dx12
+
+namespace vex
+{
+
+BindlessHandle RHITexture::GetOrCreateBindlessView(const TextureViewDesc& view, RHIDescriptorPool& descriptorPool)
+{
+    using namespace dx12::Texture_Internal;
+    auto& self = Impl();
+    auto& viewCache = self.viewCache;
+    auto& device = self.device;
+    auto& texture = self.texture;
+
+    bool isSRVView = (view.usage == TextureUsage::ShaderRead) && (desc.usage & TextureUsage::ShaderRead);
+    bool isUAVView = (view.usage == TextureUsage::ShaderReadWrite) && (desc.usage & TextureUsage::ShaderReadWrite);
+
+    VEX_ASSERT(isSRVView || isUAVView,
+               "Texture view requested must be of type SRV or UAV AND the underlying texture must support this usage.");
+
+    // Check cache first
+    if (auto it = viewCache.find(view);
+        it != viewCache.end() && descriptorPool.IsValid(DescriptorType::Resource, it->second.bindlessHandle))
+    {
+        return it->second.bindlessHandle;
+    }
+
+    BindlessHandle handle = descriptorPool.AllocateStaticDescriptor(DescriptorType::Resource);
+
+    if (isSRVView)
+    {
+        auto srvDesc = CreateShaderResourceViewDesc(desc, view, dx12::TextureViewToDXGIFormat(desc, view));
+        auto cpuDescriptorHandle = descriptorPool.GetCPUDescriptor(handle);
+        device->CreateShaderResourceView(texture.Get(), &srvDesc, cpuDescriptorHandle);
+    }
+    else // if (isUAVView)
+    {
+        auto uavDesc = CreateUnorderedAccessViewDesc(desc, view, dx12::TextureViewToDXGIFormat(desc, view));
+        auto cpuDescriptorHandle = descriptorPool.GetCPUDescriptor(handle);
+        device->CreateUnorderedAccessView(texture.Get(), nullptr, &uavDesc, cpuDescriptorHandle);
+    }
+
+    viewCache[view] = { .bindlessHandle = handle };
+    return handle;
+}
+
+void RHITexture::FreeBindlessHandles(RHIDescriptorPool& descriptorPool)
+{
+    auto& viewCache = Impl().viewCache;
+    for (auto& [_, bindlessHandle] : viewCache | std::views::values)
+    {
+        if (bindlessHandle != GInvalidBindlessHandle)
+        {
+            descriptorPool.FreeStaticDescriptor(DescriptorType::Resource, bindlessHandle);
+        }
+    }
+    viewCache.clear();
+}
+
+void RHITexture::FreeAllocation(RHIAllocator& allocator)
+{
+    if (Impl().allocation.has_value())
+    {
+        allocator.FreeResource(*Impl().allocation);
+    }
+}
+
+} // namespace vex
