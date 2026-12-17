@@ -3,7 +3,7 @@
 #include <filesystem>
 #include <vector>
 
-#include <Vex/RHI/PhysicalDevice.h>
+#include <Vex/Core/PhysicalDevice.h>
 
 namespace vex::sc
 {

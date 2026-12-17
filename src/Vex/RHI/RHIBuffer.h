@@ -3,14 +3,14 @@
 #include <span>
 #include <unordered_map>
 
+#include <Vex/Core/Buffer.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
+#include <Vex/Core/ViewDesc.h>
 
-#include <Vex/RHI/Buffer.h>
 #include <Vex/RHI/MemoryAllocation.h>
 #include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHIObject.h>
-#include <Vex/RHI/ViewDesc.h>
 
 namespace vex
 {

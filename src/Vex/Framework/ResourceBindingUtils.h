@@ -1,9 +1,9 @@
 ﻿#pragma once
 
 #include <Vex/Core/Containers/Span.h>
+#include <Vex/Core/GraphicsPipeline.h>
 #include <Vex/Framework/Bindings.h>
 
-#include <Vex/RHI/GraphicsPipeline.h>
 #include <Vex/RHI/RHIBindings.h>
 
 namespace vex

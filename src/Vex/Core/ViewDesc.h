@@ -5,9 +5,9 @@
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/Hash.h>
 
-#include <Vex/RHI/Buffer.h>
-#include <Vex/RHI/GraphicsPipeline.h>
-#include <Vex/RHI/Texture.h>
+#include <Vex/Core/Buffer.h>
+#include <Vex/Core/GraphicsPipeline.h>
+#include <Vex/Core/Texture.h>
 
 namespace vex
 {

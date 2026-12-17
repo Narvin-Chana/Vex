@@ -3,7 +3,7 @@
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/Hash.h>
 
-#include <Vex/RHI/GraphicsPipeline.h>
+#include <Vex/Core/GraphicsPipeline.h>
 
 namespace vex
 {

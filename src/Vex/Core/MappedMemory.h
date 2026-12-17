@@ -4,15 +4,13 @@
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/Concepts.h>
 
-#include <Vex/RHI/RHIFwd.h>
-
 namespace vex
 {
 
 class MappedMemory
 {
 public:
-    explicit MappedMemory(const RHIBuffer& buffer);
+    explicit MappedMemory(Span<byte> mappedData);
 
     MappedMemory() = delete;
     MappedMemory(const MappedMemory&) = delete;

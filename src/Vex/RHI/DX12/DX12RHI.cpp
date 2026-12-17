@@ -3,8 +3,7 @@
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Platform/PlatformWindow.h>
 #include <Vex/Core/Platform/Windows/HRChecker.h>
-
-#include <Vex/RHI/Synchronization.h>
+#include <Vex/Core/Synchronization.h>
 
 #include <Vex/RHI/DX12/DX12AccelerationStructure.h>
 #include <Vex/RHI/DX12/DX12Allocator.h>

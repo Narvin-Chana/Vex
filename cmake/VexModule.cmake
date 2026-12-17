@@ -4,6 +4,7 @@
 #     [PRIVATE_LIBS <library>...]
 #     [INSTALL_EXCLUDE <folder>...]
 #     [ALSO_ALLOW <module>...]
+#     [NO_INSTALL]
 # )
 #
 # Turns <target> into one of the modules Vex is built from. The target must be an OBJECT library, created with
@@ -22,8 +23,9 @@
 #               their include paths.
 # INSTALL_EXCLUDE  Folders whose headers are not installed.
 # ALSO_ALLOW    Modules whose headers can be included without depending on them.
+# NO_INSTALL    The module's headers are not installed, the module installs the public ones itself.
 function(vex_setup_module NAME)
-    cmake_parse_arguments(PARSE_ARGV 1 ARG "" "" "MODULES;PUBLIC_LIBS;PRIVATE_LIBS;INSTALL_EXCLUDE;ALSO_ALLOW")
+    cmake_parse_arguments(PARSE_ARGV 1 ARG "NO_INSTALL" "" "MODULES;PUBLIC_LIBS;PRIVATE_LIBS;INSTALL_EXCLUDE;ALSO_ALLOW")
     if(ARG_UNPARSED_ARGUMENTS)
         message(FATAL_ERROR "vex_setup_module(${NAME}): unknown arguments: ${ARG_UNPARSED_ARGUMENTS}")
     endif()
@@ -62,6 +64,10 @@ function(vex_setup_module NAME)
     )
     add_custom_target(${NAME}CheckIncludes DEPENDS "${CHECK_STAMP}")
     add_dependencies(${NAME} ${NAME}CheckIncludes)
+
+    if(ARG_NO_INSTALL)
+        return()
+    endif()
 
     list(TRANSFORM ARG_INSTALL_EXCLUDE REPLACE "(.+)" "PATTERN;\\1;EXCLUDE")
     file(RELATIVE_PATH FOLDER "${PROJECT_SOURCE_DIR}/src/Vex" "${CMAKE_CURRENT_SOURCE_DIR}")
