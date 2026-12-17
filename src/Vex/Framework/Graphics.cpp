@@ -31,8 +31,9 @@ Graphics::Graphics(const GraphicsCreateDesc& desc)
     : desc(desc)
     , rhi(CreateRHI({
           .windowHandle = desc.platformWindow.windowHandle,
-          .enableGPUDebugLayer = desc.enableGPUDebugLayer,
-          .enableGPUBasedValidation = desc.enableGPUBasedValidation,
+          .creation = { .enableGPUDebugLayer = desc.enableGPUDebugLayer,
+                        .enableGPUBasedValidation = desc.enableGPUBasedValidation,
+                        .enableNamedGPUResources = desc.nameResources },
           .specifiedDevice = desc.specifiedDevice,
       }))
     , textureRegistry(DefaultRegistrySize)
@@ -578,9 +579,9 @@ bool Graphics::IsRayTracingSupported() const
     return rhi->GetPhysicalDevice().IsFeatureSupported(Feature::RayTracing);
 }
 
-void Graphics::SetGPUScopedEventsEnabled(bool enabled)
+DeviceRuntimeSettings& Graphics::GetRuntimeSettings()
 {
-    rhi->SetGPUScopedEventsEnabled(enabled);
+    return rhi->GetRuntimeSettings();
 }
 
 std::expected<Query, QueryStatus> Graphics::GetTimestampValue(const QueryHandle handle)

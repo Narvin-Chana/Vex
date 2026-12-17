@@ -67,10 +67,8 @@ static std::vector<std::unique_ptr<RHIPhysicalDevice>> EnumeratePhysicalDevices(
 
 } // namespace DX12RHI_Internal
 
-DX12RHI::DX12RHI([[maybe_unused]] const PlatformWindowHandle& windowHandle,
-                 bool enableGPUDebugLayer,
-                 bool enableGPUBasedValidation)
-    : enableGPUDebugLayer(enableGPUDebugLayer)
+DX12RHI::DX12RHI(const CreateRHIDesc& desc)
+    : RHI(desc)
 {
     if (HMODULE d3d12Module = GetModuleHandleA("D3D12Core.dll"))
     {
@@ -84,7 +82,7 @@ DX12RHI::DX12RHI([[maybe_unused]] const PlatformWindowHandle& windowHandle,
 
     DXGIFactory::InitializeDXGIFactory();
 
-    InitializeDebugLayer(enableGPUDebugLayer, enableGPUBasedValidation);
+    InitializeDebugLayer(desc.creation.enableGPUDebugLayer, desc.creation.enableGPUBasedValidation);
 }
 
 DX12RHI::~DX12RHI()
@@ -122,7 +120,7 @@ namespace vex
 
 std::unique_ptr<RHI> RHI::CreateBackend(const CreateRHIDesc& desc)
 {
-    return std::make_unique<dx12::DX12RHI>(desc.windowHandle, desc.enableGPUDebugLayer, desc.enableGPUBasedValidation);
+    return std::make_unique<dx12::DX12RHI>(desc);
 }
 
 std::vector<std::unique_ptr<RHIPhysicalDevice>> RHI::EnumeratePhysicalDevices()
@@ -141,9 +139,9 @@ void RHI::InitDevice(std::unique_ptr<RHIPhysicalDevice> selectedDevice)
         dx12::DX12PhysicalDevice::ConvertFeatureLevelToDX12FeatureLevel(physicalDevice->GetFeatureLevel()));
     VEX_ASSERT(device.Get(), "D3D12 device creation must succeed");
 
-    self.ctx = std::make_unique<dx12::DX12GPUContext>(device, physicalDevice->Impl());
+    self.ctx = std::make_unique<dx12::DX12GPUContext>(device, physicalDevice->Impl(), settings);
 
-    if (self.enableGPUDebugLayer)
+    if (settings.creation.enableGPUDebugLayer)
     {
         dx12::SetupDebugMessageCallback(device);
         self.liveObjectsReporter.emplace();
@@ -155,9 +153,10 @@ void RHI::InitDevice(std::unique_ptr<RHIPhysicalDevice> selectedDevice)
                                        .Flags = D3D12_COMMAND_QUEUE_FLAG_NONE,
                                        .NodeMask = 0 };
         chk << device->CreateCommandQueue(&desc, IID_PPV_ARGS(&self.GetNativeQueue(QueueType::Graphics)));
-#if !VEX_SHIPPING
-        chk << self.GetNativeQueue(QueueType::Graphics)->SetName(L"CommandQueue: Graphics");
-#endif
+        if (settings.creation.enableNamedGPUResources)
+        {
+            chk << self.GetNativeQueue(QueueType::Graphics)->SetName(L"CommandQueue: Graphics");
+        }
     }
 
     {
@@ -166,9 +165,10 @@ void RHI::InitDevice(std::unique_ptr<RHIPhysicalDevice> selectedDevice)
                                        .Flags = D3D12_COMMAND_QUEUE_FLAG_NONE,
                                        .NodeMask = 0 };
         chk << device->CreateCommandQueue(&desc, IID_PPV_ARGS(&self.GetNativeQueue(QueueType::Compute)));
-#if !VEX_SHIPPING
-        chk << self.GetNativeQueue(QueueType::Compute)->SetName(L"CommandQueue: Compute");
-#endif
+        if (settings.creation.enableNamedGPUResources)
+        {
+            chk << self.GetNativeQueue(QueueType::Compute)->SetName(L"CommandQueue: Compute");
+        }
     }
 
     {
@@ -177,9 +177,10 @@ void RHI::InitDevice(std::unique_ptr<RHIPhysicalDevice> selectedDevice)
                                        .Flags = D3D12_COMMAND_QUEUE_FLAG_NONE,
                                        .NodeMask = 0 };
         chk << device->CreateCommandQueue(&desc, IID_PPV_ARGS(&self.GetNativeQueue(QueueType::Copy)));
-#if !VEX_SHIPPING
-        chk << self.GetNativeQueue(QueueType::Copy)->SetName(L"CommandQueue: Copy");
-#endif
+        if (settings.creation.enableNamedGPUResources)
+        {
+            chk << self.GetNativeQueue(QueueType::Copy)->SetName(L"CommandQueue: Copy");
+        }
     }
 
     self.fences = dx12::DX12RHI_Internal::CreateFences(device);
@@ -377,10 +378,5 @@ std::vector<PhysicalDeviceInfo> GetSupportedDevices()
                            infos.begin(),
                            [](const std::unique_ptr<RHIPhysicalDevice>& device) { return device->info; });
     return infos;
-}
-
-void RHI::SetGPUScopedEventsEnabled(bool enabled)
-{
-    Impl().ctx->emitGPUScopedEvents = enabled;
 }
 } // namespace vex

@@ -233,9 +233,10 @@ void DX12GraphicsPipelineState::CreatePipelineState(CD3DX12_PIPELINE_STATE_STREA
     // Update versions for staleness purposes.
     rootSignatureVersion = resourceLayout.version;
 
-#if !VEX_SHIPPING
-    chk << graphicsPSO->SetName(PlatformUtil::StringToWString(name).c_str());
-#endif
+    if (ctx->settings->creation.enableNamedGPUResources)
+    {
+        chk << graphicsPSO->SetName(PlatformUtil::StringToWString(name).c_str());
+    }
 }
 
 DX12ComputePipelineState::DX12ComputePipelineState(NonNullPtr<DX12GPUContext> ctx, std::string name, const Key& key)
@@ -258,9 +259,10 @@ void DX12ComputePipelineState::Compile(const ShaderView& computeShader, RHIResou
     // Update versions for staleness purposes.
     rootSignatureVersion = resourceLayout.version;
 
-#if !VEX_SHIPPING
-    chk << computePSO->SetName(PlatformUtil::StringToWString(name).c_str());
-#endif
+    if (ctx->settings->creation.enableNamedGPUResources)
+    {
+        chk << computePSO->SetName(PlatformUtil::StringToWString(name).c_str());
+    }
 }
 
 void DX12ComputePipelineState::Cleanup(std::vector<RHIDeferredRelease>& deferredReleases)
@@ -405,9 +407,10 @@ DX12RayTracingPipelineState::ShaderTableBuffers DX12RayTracingPipelineState::Com
 
     rootSignatureVersion = resourceLayout.version;
 
-#if !VEX_SHIPPING
-    chk << stateObject->SetName(PlatformUtil::StringToWString(name).c_str());
-#endif
+    if (ctx->settings->creation.enableNamedGPUResources)
+    {
+        chk << stateObject->SetName(PlatformUtil::StringToWString(name).c_str());
+    }
 
     return oldShaderTables;
 }

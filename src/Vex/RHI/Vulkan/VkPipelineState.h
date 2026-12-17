@@ -31,7 +31,10 @@ public:
         return seed;
     });
 
-    VkGraphicsPipelineState(std::string name, const Key& key, ::vk::Device device, ::vk::PipelineCache psoCache);
+    VkGraphicsPipelineState(std::string name,
+                            const Key& key,
+                            NonNullPtr<VkGPUContext> ctx,
+                            ::vk::PipelineCache psoCache);
     VkGraphicsPipelineState(VkGraphicsPipelineState&&) = default;
     VkGraphicsPipelineState& operator=(VkGraphicsPipelineState&&) = default;
     virtual void Compile(const ShaderView& vertexShader,
@@ -52,14 +55,17 @@ public:
     ::vk::UniquePipeline graphicsPipeline;
 
 private:
-    ::vk::Device device;
+    NonNullPtr<VkGPUContext> ctx;
     ::vk::PipelineCache psoCache;
 };
 
 class VkComputePipelineState final : public RHIComputePipelineStateBase
 {
 public:
-    VkComputePipelineState(std::string name, const Key& key, ::vk::Device device, ::vk::PipelineCache psoCache);
+    VkComputePipelineState(std::string name,
+                           const Key& key,
+                           NonNullPtr<VkGPUContext> ctx,
+                           ::vk::PipelineCache psoCache);
     VkComputePipelineState(VkComputePipelineState&&) = default;
     VkComputePipelineState& operator=(VkComputePipelineState&&) = default;
     virtual void Compile(const ShaderView& computeShader, RHIResourceLayout& resourceLayout) override;
@@ -68,7 +74,7 @@ public:
     ::vk::UniquePipeline computePipeline;
 
 private:
-    ::vk::Device device;
+    NonNullPtr<VkGPUContext> ctx;
     ::vk::PipelineCache psoCache;
 };
 

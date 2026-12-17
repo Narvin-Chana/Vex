@@ -77,7 +77,8 @@ static std::vector<::vk::BufferImageCopy> GetBufferImageCopyFromBufferToImageDes
 
 void VkCommandList::Open()
 {
-    emitGPUScopedEvents = ctx->emitGPUScopedEvents && VULKAN_HPP_DEFAULT_DISPATCHER.vkCmdBeginDebugUtilsLabelEXT;
+    emitGPUScopedEvents =
+        ctx->settings->runtime.emitGPUScopedEvents && VULKAN_HPP_DEFAULT_DISPATCHER.vkCmdBeginDebugUtilsLabelEXT;
     VEX_VK_CHECK << commandBuffer->reset();
 
     constexpr ::vk::CommandBufferBeginInfo beginInfo{};

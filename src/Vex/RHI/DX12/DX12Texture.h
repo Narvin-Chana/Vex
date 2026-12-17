@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <unordered_map>
 
 #include <Vex/Core/Containers/FreeList.h>
@@ -50,8 +51,8 @@ public:
 
     // CPU-only visible heaps are "free" to create.
     // Aka they are just CPU memory, requiring no GPU calls.
-    DX12DescriptorHeap<DX12HeapType::RTV> rtvHeap;
-    DX12DescriptorHeap<DX12HeapType::DSV> dsvHeap;
+    std::optional<DX12DescriptorHeap<DX12HeapType::RTV>> rtvHeap;
+    std::optional<DX12DescriptorHeap<DX12HeapType::DSV>> dsvHeap;
 
     FreeListAllocator32 rtvHeapAllocator;
     FreeListAllocator32 dsvHeapAllocator;

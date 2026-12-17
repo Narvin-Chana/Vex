@@ -95,7 +95,7 @@ VkBuffer::VkBuffer(NonNullPtr<VkGPUContext> ctx, VkAllocator& allocator, const B
                                                                           reqs.memoryTypeBits,
                                                                           memPropFlags) });
 
-    SetDebugName(*ctx->device, *memory, std::format("Memory: {}", desc.name).c_str());
+    SetDebugName(*ctx, *memory, std::format("Memory: {}", desc.name).c_str());
     VEX_VK_CHECK << ctx->device->bindBufferMemory(*buffer, *memory, 0);
 #endif
 
@@ -109,7 +109,7 @@ VkBuffer::VkBuffer(NonNullPtr<VkGPUContext> ctx, VkAllocator& allocator, const B
 #endif
     }
 
-    SetDebugName(*ctx->device, *buffer, std::format("Buffer: {}", desc.name).c_str());
+    SetDebugName(*ctx, *buffer, std::format("Buffer: {}", desc.name).c_str());
 }
 
 ::vk::Buffer VkBuffer::GetNativeBuffer() const

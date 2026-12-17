@@ -164,7 +164,7 @@ VkTexture::VkTexture(NonNullPtr<VkGPUContext> ctx, TextureDesc&& inDescription, 
     , image{ backbufferImage }
 {
     desc = std::move(inDescription);
-    SetDebugName(*ctx->device, backbufferImage, std::format("{}: {}", desc.type, desc.name).c_str());
+    SetDebugName(*ctx, backbufferImage, std::format("{}: {}", desc.type, desc.name).c_str());
 }
 
 VkTexture::VkTexture(const NonNullPtr<VkGPUContext> ctx, const TextureDesc& inDescription, ::vk::UniqueImage rawImage)
@@ -173,7 +173,7 @@ VkTexture::VkTexture(const NonNullPtr<VkGPUContext> ctx, const TextureDesc& inDe
     , image{ std::move(rawImage) }
 {
     desc = inDescription;
-    SetDebugName(*ctx->device, *rawImage, std::format("{}: {}", desc.type, desc.name).c_str());
+    SetDebugName(*ctx, *rawImage, std::format("{}: {}", desc.type, desc.name).c_str());
 }
 
 VkTexture::VkTexture(NonNullPtr<VkGPUContext> ctx, TextureDesc&& inDescription, ::vk::UniqueImage rawImage)
@@ -182,7 +182,7 @@ VkTexture::VkTexture(NonNullPtr<VkGPUContext> ctx, TextureDesc&& inDescription, 
     , image{ std::move(rawImage) }
 {
     desc = std::move(inDescription);
-    SetDebugName(*ctx->device, *rawImage, std::format("{}: {}", desc.type, desc.name).c_str());
+    SetDebugName(*ctx, *rawImage, std::format("{}: {}", desc.type, desc.name).c_str());
 }
 
 VkTexture::VkTexture(NonNullPtr<VkGPUContext> ctx, RHIAllocator& allocator, TextureDesc&& inDescription)
@@ -348,10 +348,10 @@ void VkTexture::CreateImage(RHIAllocator& allocator)
                                                                         ::vk::MemoryPropertyFlagBits::eDeviceLocal),
     };
     memory = VEX_VK_CHECK <<= ctx->device->allocateMemoryUnique(allocateInfo);
-    SetDebugName(*ctx->device, *memory, std::format("Memory: {}", desc.name).c_str());
+    SetDebugName(*ctx, *memory, std::format("Memory: {}", desc.name).c_str());
     VEX_VK_CHECK << ctx->device->bindImageMemory(*imageTmp, *memory, 0);
 #endif
-    SetDebugName(*ctx->device, imageTmp.get(), std::format("{}: {}", desc.type, desc.name).c_str());
+    SetDebugName(*ctx, imageTmp.get(), std::format("{}: {}", desc.type, desc.name).c_str());
 
     image = std::move(imageTmp);
 }

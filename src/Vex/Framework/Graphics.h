@@ -56,6 +56,8 @@ struct GraphicsCreateDesc
     bool enableGPUDebugLayer = !VEX_SHIPPING;
     // Enables GPU-based validation. Can be very costly in terms of performance.
     bool enableGPUBasedValidation = VEX_DEBUG;
+    // Gives GPU resources debug names, visible in GPU capture tools.
+    bool nameResources = !VEX_SHIPPING;
 
     // This specifies the device to use when desired. If unset the "best" device according to Vex will be picked
     std::optional<PhysicalDeviceInfo> specifiedDevice;
@@ -183,8 +185,8 @@ public:
     // Determines if the current RHI supports raytracing.
     [[nodiscard]] bool IsRayTracingSupported() const;
 
-    // Toggles the GPU markers emitted by VEX_GPU_SCOPED_EVENT, applies to command lists opened afterwards.
-    void SetGPUScopedEventsEnabled(bool enabled);
+    // Settings which can be changed after creation, see DeviceRuntimeSettings.
+    [[nodiscard]] DeviceRuntimeSettings& GetRuntimeSettings();
 
     // Returns Query or status if query is not yet ready
     [[nodiscard]] std::expected<Query, QueryStatus> GetTimestampValue(QueryHandle handle);

@@ -32,7 +32,6 @@ template <DX12HeapType Type, DX12HeapFlags Flags = DX12HeapFlags::NONE>
 class DX12DescriptorHeap
 {
 public:
-    DX12DescriptorHeap() = default;
     DX12DescriptorHeap(NonNullPtr<DX12GPUContext> ctx, u32 heapSize, const std::string& heapName)
         : ctx{ ctx }
         , name{ heapName }
@@ -48,7 +47,7 @@ public:
         descriptorByteSize =
             ctx->device->GetDescriptorHandleIncrementSize(static_cast<D3D12_DESCRIPTOR_HEAP_TYPE>(Type));
 
-        heap = CreateHeap(ctx->device, size, name);
+        heap = CreateHeap(ctx, size, name);
     }
 
     CD3DX12_CPU_DESCRIPTOR_HANDLE GetCPUDescriptorHandle(u32 index)
@@ -83,7 +82,7 @@ public:
     }
 
 private:
-    static ComPtr<ID3D12DescriptorHeap> CreateHeap(const ComPtr<DX12Device>& device, u32 size, const std::string& name)
+    static ComPtr<ID3D12DescriptorHeap> CreateHeap(NonNullPtr<DX12GPUContext> ctx, u32 size, const std::string& name)
     {
         ComPtr<ID3D12DescriptorHeap> heap;
 
@@ -92,15 +91,16 @@ private:
         heapDesc.Type = static_cast<D3D12_DESCRIPTOR_HEAP_TYPE>(Type);
         heapDesc.Flags = static_cast<D3D12_DESCRIPTOR_HEAP_FLAGS>(Flags);
         heapDesc.NodeMask = 0;
-        chk << device->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&heap));
+        chk << ctx->device->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&heap));
 
-#if !VEX_SHIPPING
-        chk << heap->SetName(PlatformUtil::StringToWString(std::format("DescriptorHeap: {} {} ({})",
-                                                                       name,
-                                                                       magic_enum::enum_name(Type),
-                                                                       magic_enum::enum_name(Flags)))
-                                 .c_str());
-#endif
+        if (ctx->settings->creation.enableNamedGPUResources)
+        {
+            chk << heap->SetName(PlatformUtil::StringToWString(std::format("DescriptorHeap: {} {} ({})",
+                                                                           name,
+                                                                           magic_enum::enum_name(Type),
+                                                                           magic_enum::enum_name(Flags)))
+                                     .c_str());
+        }
         return heap;
     }
 
@@ -114,7 +114,7 @@ private:
             return;
         }
 
-        ComPtr<ID3D12DescriptorHeap> newHeap = CreateHeap(ctx->device, newSize, name);
+        ComPtr<ID3D12DescriptorHeap> newHeap = CreateHeap(ctx, newSize, name);
         ctx->device->CopyDescriptorsSimple(size,
                                            newHeap->GetCPUDescriptorHandleForHeapStart(),
                                            heap->GetCPUDescriptorHandleForHeapStart(),
@@ -124,7 +124,7 @@ private:
         heap = newHeap;
     }
 
-    DX12GPUContext* ctx;
+    NonNullPtr<DX12GPUContext> ctx;
     std::string name;
 
     // Number of descriptors able to be used in this heap.

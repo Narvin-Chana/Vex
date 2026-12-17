@@ -10,6 +10,7 @@
 #include <Vex/Core/Platform/PlatformWindow.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 
+#include <Vex/RHI/DeviceSettings.h>
 #include <Vex/RHI/QueueType.h>
 #include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHIObject.h>
@@ -30,8 +31,8 @@ struct AccelerationStructureDesc;
 struct CreateRHIDesc
 {
     PlatformWindowHandle windowHandle;
-    bool enableGPUDebugLayer = false;
-    bool enableGPUBasedValidation = false;
+    DeviceCreationSettings creation;
+    DeviceRuntimeSettings runtime;
     std::optional<PhysicalDeviceInfo> specifiedDevice;
 };
 
@@ -52,6 +53,16 @@ public:
     const RHIPhysicalDevice& GetPhysicalDevice() const
     {
         return *physicalDevice;
+    }
+
+    const DeviceCreationSettings& GetCreationSettings() const
+    {
+        return settings.creation;
+    }
+
+    DeviceRuntimeSettings& GetRuntimeSettings()
+    {
+        return settings.runtime;
     }
 
     RHISwapChain CreateSwapChain(SwapChainDesc& desc, const PlatformWindow& platformWindow);
@@ -85,10 +96,13 @@ public:
 
     void FlushGPU();
 
-    void SetGPUScopedEventsEnabled(bool enabled);
-
 protected:
-    RHI() = default;
+    explicit RHI(const CreateRHIDesc& desc)
+        : settings{ desc.creation, desc.runtime }
+    {
+    }
+
+    DeviceSettings settings;
 
     std::unique_ptr<RHIPhysicalDevice> physicalDevice;
 };

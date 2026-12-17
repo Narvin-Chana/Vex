@@ -132,12 +132,13 @@ void DX12Allocator::OnPageAllocated(PageHandle pageHandle, u32 heapIndex)
     }
 
     chk << ctx->device->CreateHeap(&heapDesc, IID_PPV_ARGS(&heapList[pageHandle]));
-#if !VEX_SHIPPING
-    chk << heapList[pageHandle]->SetName(
-        PlatformUtil::StringToWString(
-            std::format("AllocatorHeap: {}", magic_enum::enum_name(static_cast<HeapType>(heapIndex))))
-            .c_str());
-#endif
+    if (ctx->settings->creation.enableNamedGPUResources)
+    {
+        chk << heapList[pageHandle]->SetName(
+            PlatformUtil::StringToWString(
+                std::format("AllocatorHeap: {}", magic_enum::enum_name(static_cast<HeapType>(heapIndex))))
+                .c_str());
+    }
 }
 
 void DX12Allocator::OnPageFreed(PageHandle pageHandle, u32 heapIndex)

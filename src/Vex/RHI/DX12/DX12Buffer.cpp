@@ -83,14 +83,14 @@ DX12Buffer::DX12Buffer(NonNullPtr<DX12GPUContext> ctx, RHIAllocator& allocator, 
     allocation = allocator.AllocateResource(buffer, bufferDesc, desc.memoryLocality, forcedAlignment);
 #else
     chk << ctx->device->CreateCommittedResource3(&heapProps,
-                                            D3D12_HEAP_FLAG_NONE,
-                                            &bufferDesc,
-                                            D3D12_BARRIER_LAYOUT_UNDEFINED,
-                                            nullptr,
-                                            nullptr,
-                                            0,
-                                            nullptr,
-                                            IID_PPV_ARGS(&buffer));
+                                                 D3D12_HEAP_FLAG_NONE,
+                                                 &bufferDesc,
+                                                 D3D12_BARRIER_LAYOUT_UNDEFINED,
+                                                 nullptr,
+                                                 nullptr,
+                                                 0,
+                                                 nullptr,
+                                                 IID_PPV_ARGS(&buffer));
 #endif
 
     if (IsMappable())
@@ -106,9 +106,10 @@ DX12Buffer::DX12Buffer(NonNullPtr<DX12GPUContext> ctx, RHIAllocator& allocator, 
         // Meaning we don't have to ever call Unmap.
     }
 
-#if !VEX_SHIPPING
-    chk << buffer->SetName(PlatformUtil::StringToWString(std::format("Buffer: {}", desc.name)).data());
-#endif
+    if (ctx->settings->creation.enableNamedGPUResources)
+    {
+        chk << buffer->SetName(PlatformUtil::StringToWString(std::format("Buffer: {}", desc.name)).data());
+    }
 }
 
 D3D12_VERTEX_BUFFER_VIEW DX12Buffer::GetVertexBufferView(const BufferViewDesc& view) const

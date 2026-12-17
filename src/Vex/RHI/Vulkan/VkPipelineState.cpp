@@ -21,10 +21,10 @@ namespace vex::vk
 
 VkGraphicsPipelineState::VkGraphicsPipelineState(std::string name,
                                                  const Key& key,
-                                                 ::vk::Device device,
+                                                 NonNullPtr<VkGPUContext> ctx,
                                                  ::vk::PipelineCache psoCache)
     : RHIGraphicsPipelineStateBase(std::move(name), key)
-    , device{ device }
+    , ctx{ ctx }
     , psoCache{ psoCache }
 {
 }
@@ -48,9 +48,10 @@ void VkGraphicsPipelineState::Compile(const ShaderView& vertexShader,
         };
     }
 
-    auto vsShaderModule = VEX_VK_CHECK <<= device.createShaderModuleUnique(vsShaderModuleCreateInfo);
-    auto psShaderModule = pixelShader ? VEX_VK_CHECK <<= device.createShaderModuleUnique(*psShaderModuleCreateInfo)
-                                      : ::vk::UniqueShaderModule{};
+    auto vsShaderModule = VEX_VK_CHECK <<= ctx->device->createShaderModuleUnique(vsShaderModuleCreateInfo);
+    auto psShaderModule = pixelShader
+                              ? VEX_VK_CHECK <<= ctx->device->createShaderModuleUnique(*psShaderModuleCreateInfo)
+                              : ::vk::UniqueShaderModule{};
 
     std::string vertexShaderEntryPoint{ vertexShader.entryPoint };
     std::optional<std::string> pixelShaderEntryPoint{ pixelShader ? std::optional{ pixelShader->entryPoint }
@@ -105,12 +106,12 @@ void VkGraphicsPipelineState::Compile(const ShaderView& meshShader,
         };
     };
 
-    auto msShaderModule = VEX_VK_CHECK <<= device.createShaderModuleUnique(msShaderModuleCreateInfo);
+    auto msShaderModule = VEX_VK_CHECK <<= ctx->device->createShaderModuleUnique(msShaderModuleCreateInfo);
     auto asShaderModule = asShaderModuleCreateInfo
-                              ? VEX_VK_CHECK <<= device.createShaderModuleUnique(*asShaderModuleCreateInfo)
+                              ? VEX_VK_CHECK <<= ctx->device->createShaderModuleUnique(*asShaderModuleCreateInfo)
                               : ::vk::UniqueShaderModule{};
     auto psShaderModule = psShaderModuleCreateInfo
-                              ? VEX_VK_CHECK <<= device.createShaderModuleUnique(*psShaderModuleCreateInfo)
+                              ? VEX_VK_CHECK <<= ctx->device->createShaderModuleUnique(*psShaderModuleCreateInfo)
                               : ::vk::UniqueShaderModule{};
 
     std::string meshShaderEntryPoint{ meshShader.entryPoint };
@@ -271,19 +272,19 @@ void VkGraphicsPipelineState::CreateGraphicsPipeline(RHIResourceLayout& resource
                                                          .basePipelineHandle = nullptr,
                                                          .basePipelineIndex = -1 };
 
-    graphicsPipeline = VEX_VK_CHECK <<= device.createGraphicsPipelineUnique(psoCache, graphicsPipelineCI);
+    graphicsPipeline = VEX_VK_CHECK <<= ctx->device->createGraphicsPipelineUnique(psoCache, graphicsPipelineCI);
 
     rootSignatureVersion = resourceLayout.version;
 
-    SetDebugName(device, *graphicsPipeline, name.c_str());
+    SetDebugName(*ctx, *graphicsPipeline, name.c_str());
 }
 
 VkComputePipelineState::VkComputePipelineState(std::string name,
                                                const Key& key,
-                                               ::vk::Device device,
+                                               NonNullPtr<VkGPUContext> ctx,
                                                ::vk::PipelineCache psoCache)
     : RHIComputePipelineStateBase(std::move(name), key)
-    , device{ device }
+    , ctx{ ctx }
     , psoCache{ psoCache }
 {
 }
@@ -296,7 +297,7 @@ void VkComputePipelineState::Compile(const ShaderView& computeShader, RHIResourc
         .pCode = reinterpret_cast<const u32*>(&shaderCode[0]),
     };
 
-    auto computeShaderModule = VEX_VK_CHECK <<= device.createShaderModuleUnique(shaderModulecreateInfo);
+    auto computeShaderModule = VEX_VK_CHECK <<= ctx->device->createShaderModuleUnique(shaderModulecreateInfo);
 
     std::string computeShaderEntryPoint{ computeShader.entryPoint };
 
@@ -310,11 +311,11 @@ void VkComputePipelineState::Compile(const ShaderView& computeShader, RHIResourc
         .layout = resourceLayout.GetPipelineLayout(),
     };
 
-    computePipeline = VEX_VK_CHECK <<= device.createComputePipelineUnique(psoCache, computePipelineCreateInfo);
+    computePipeline = VEX_VK_CHECK <<= ctx->device->createComputePipelineUnique(psoCache, computePipelineCreateInfo);
 
     rootSignatureVersion = resourceLayout.version;
 
-    SetDebugName(device, *computePipeline, name.c_str());
+    SetDebugName(*ctx, *computePipeline, name.c_str());
 }
 
 void VkComputePipelineState::Cleanup(std::vector<RHIDeferredRelease>& deferredReleases)
@@ -515,7 +516,7 @@ VkRayTracingPipelineState::ShaderTableBuffers VkRayTracingPipelineState::Compile
 
     rootSignatureVersion = resourceLayout.version;
 
-    SetDebugName(*ctx->device, *rtPipeline, name.c_str());
+    SetDebugName(*ctx, *rtPipeline, name.c_str());
 
     return oldBuffers;
 }

@@ -54,6 +54,7 @@ using vex::CullMode;
 using vex::DepthStencilBinding;
 using vex::DepthStencilState;
 using vex::DescriptorType;
+using vex::DeviceRuntimeSettings;
 using vex::DispatchMeshDesc;
 using vex::DrawDesc;
 using vex::DrawIndexedResourceBinding;

@@ -24,7 +24,7 @@ namespace vex::vk
 class VkRHI final : public RHI
 {
 public:
-    VkRHI(const PlatformWindowHandle& windowHandle, bool enableGPUDebugLayer, bool enableGPUBasedValidation);
+    explicit VkRHI(const CreateRHIDesc& desc);
     ~VkRHI();
 
     ::vk::Instance GetNativeInstance();

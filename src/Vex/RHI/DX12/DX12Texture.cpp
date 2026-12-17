@@ -240,7 +240,7 @@ DX12Texture::DX12Texture(NonNullPtr<DX12GPUContext> ctx, RHIAllocator& allocator
     if (desc.usage & TextureUsage::RenderTarget)
     {
         texDesc.Flags |= D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
-        rtvHeap = DX12DescriptorHeap<DX12HeapType::RTV>(ctx, InitialViewCountPerRTVHeap, desc.name);
+        rtvHeap.emplace(ctx, InitialViewCountPerRTVHeap, desc.name);
         rtvHeapAllocator = FreeListAllocator(InitialViewCountPerRTVHeap);
         useFastTextureClear = true;
     }
@@ -256,7 +256,7 @@ DX12Texture::DX12Texture(NonNullPtr<DX12GPUContext> ctx, RHIAllocator& allocator
         }
 
         texDesc.Flags |= D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL;
-        dsvHeap = DX12DescriptorHeap<DX12HeapType::DSV>(ctx, InitialViewCountPerDSVHeap, desc.name);
+        dsvHeap.emplace(ctx, InitialViewCountPerDSVHeap, desc.name);
         dsvHeapAllocator = FreeListAllocator(InitialViewCountPerDSVHeap);
         useFastTextureClear = true;
     }
@@ -306,10 +306,11 @@ DX12Texture::DX12Texture(NonNullPtr<DX12GPUContext> ctx, RHIAllocator& allocator
                                                  IID_PPV_ARGS(&texture));
 #endif
 
-#if !VEX_SHIPPING
-    chk << texture->SetName(
-        PlatformUtil::StringToWString(std::format("{}: {}", magic_enum::enum_name(desc.type), desc.name)).data());
-#endif
+    if (ctx->settings->creation.enableNamedGPUResources)
+    {
+        chk << texture->SetName(
+            PlatformUtil::StringToWString(std::format("{}: {}", magic_enum::enum_name(desc.type), desc.name)).data());
+    }
 }
 
 DX12Texture::DX12Texture(NonNullPtr<DX12GPUContext> ctx, std::string name, ComPtr<ID3D12Resource> nativeTex)
@@ -353,7 +354,7 @@ DX12Texture::DX12Texture(NonNullPtr<DX12GPUContext> ctx, std::string name, ComPt
     if (nativeDesc.Flags & D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET)
     {
         desc.usage |= TextureUsage::RenderTarget;
-        rtvHeap = DX12DescriptorHeap<DX12HeapType::RTV>(ctx, InitialViewCountPerRTVHeap, desc.name);
+        rtvHeap.emplace(ctx, InitialViewCountPerRTVHeap, desc.name);
         rtvHeapAllocator = FreeListAllocator(InitialViewCountPerRTVHeap);
     }
     if (nativeDesc.Flags & D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS)
@@ -363,14 +364,15 @@ DX12Texture::DX12Texture(NonNullPtr<DX12GPUContext> ctx, std::string name, ComPt
     if (nativeDesc.Flags & D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL)
     {
         desc.usage |= TextureUsage::DepthStencil;
-        dsvHeap = DX12DescriptorHeap<DX12HeapType::DSV>(ctx, InitialViewCountPerDSVHeap, desc.name);
+        dsvHeap.emplace(ctx, InitialViewCountPerDSVHeap, desc.name);
         dsvHeapAllocator = FreeListAllocator(InitialViewCountPerDSVHeap);
     }
 
-#if !VEX_SHIPPING
-    chk << texture->SetName(
-        PlatformUtil::StringToWString(std::format("{}: {}", magic_enum::enum_name(desc.type), desc.name)).data());
-#endif
+    if (ctx->settings->creation.enableNamedGPUResources)
+    {
+        chk << texture->SetName(
+            PlatformUtil::StringToWString(std::format("{}: {}", magic_enum::enum_name(desc.type), desc.name)).data());
+    }
 }
 
 CD3DX12_CPU_DESCRIPTOR_HANDLE DX12Texture::GetOrCreateRTVDSVView(const TextureViewDesc& view)
@@ -386,11 +388,11 @@ CD3DX12_CPU_DESCRIPTOR_HANDLE DX12Texture::GetOrCreateRTVDSVView(const TextureVi
     {
         if (isRTVView)
         {
-            return rtvHeap.GetCPUDescriptorHandle(it->second.heapSlot);
+            return rtvHeap->GetCPUDescriptorHandle(it->second.heapSlot);
         }
         else // if (isDSVView)
         {
-            return dsvHeap.GetCPUDescriptorHandle(it->second.heapSlot);
+            return dsvHeap->GetCPUDescriptorHandle(it->second.heapSlot);
         }
     }
 
@@ -400,7 +402,7 @@ CD3DX12_CPU_DESCRIPTOR_HANDLE DX12Texture::GetOrCreateRTVDSVView(const TextureVi
         auto idx = rtvHeapAllocator.Allocate();
         viewCache[view] = { .heapSlot = idx };
         auto rtvDesc = CreateRenderTargetViewDesc(desc, view, TextureViewToDXGIFormat(desc, view));
-        auto rtvDescriptor = rtvHeap.GetCPUDescriptorHandle(idx);
+        auto rtvDescriptor = rtvHeap->GetCPUDescriptorHandle(idx);
         ctx->device->CreateRenderTargetView(texture.Get(), &rtvDesc, rtvDescriptor);
         return rtvDescriptor;
     }
@@ -409,7 +411,7 @@ CD3DX12_CPU_DESCRIPTOR_HANDLE DX12Texture::GetOrCreateRTVDSVView(const TextureVi
         auto idx = dsvHeapAllocator.Allocate();
         viewCache[view] = { .heapSlot = idx };
         auto dsvDesc = CreateDepthStencilViewDesc(view, TextureViewToDXGIFormat(desc, view));
-        auto dsvDescriptor = dsvHeap.GetCPUDescriptorHandle(idx);
+        auto dsvDescriptor = dsvHeap->GetCPUDescriptorHandle(idx);
         ctx->device->CreateDepthStencilView(texture.Get(), &dsvDesc, dsvDescriptor);
 
         return dsvDescriptor;

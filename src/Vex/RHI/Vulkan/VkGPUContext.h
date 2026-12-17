@@ -1,10 +1,11 @@
 #pragma once
 
-#include <atomic>
 #include <vector>
 
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
+
+#include <Vex/RHI/DeviceSettings.h>
 
 #include <Vex/RHI/Vulkan/VkHeaders.h>
 
@@ -18,13 +19,12 @@ struct VkGPUContext
 {
     ::vk::UniqueDevice device;
     NonNullPtr<VkPhysicalDevice> physicalDevice;
+    NonNullPtr<DeviceSettings> settings;
     ::vk::SurfaceKHR surface;
 
     NonNullPtr<VkCommandQueue> graphicsPresentQueue;
 
     std::vector<u32> queueFamilyIndices;
-
-    std::atomic<bool> emitGPUScopedEvents = !VEX_SHIPPING;
 };
 
 } // namespace vex::vk

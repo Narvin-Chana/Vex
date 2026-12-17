@@ -37,12 +37,13 @@ NonNullPtr<RHICommandList> DX12CommandPool::GetOrCreateCommandList(QueueType que
         // No more available command lists, create and return a new one.
         pool.push_back(std::make_unique<DX12CommandList>(ctx, queueType));
         cmdListPtr = pool.back().get();
-#if !VEX_SHIPPING
-        chk << cmdListPtr->GetNativeCommandList()->SetName(
-            PlatformUtil::StringToWString(
-                std::format("CommandList: {}_{}", magic_enum::enum_name(queueType), pool.size() - 1))
-                .c_str());
-#endif
+        if (ctx->settings->creation.enableNamedGPUResources)
+        {
+            chk << cmdListPtr->GetNativeCommandList()->SetName(
+                PlatformUtil::StringToWString(
+                    std::format("CommandList: {}_{}", magic_enum::enum_name(queueType), pool.size() - 1))
+                    .c_str());
+        }
         VEX_LOG(Verbose, "Created new command list for queue {}", magic_enum::enum_name(queueType));
     }
 
