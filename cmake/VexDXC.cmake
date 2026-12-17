@@ -1,10 +1,5 @@
 include(FetchContent)
 
-if(NOT VEX_ENABLE_SHADER_COMPILER OR NOT VEX_ENABLE_DXC)
-    function(build_with_dxc target)
-    endfunction()
-    return()
-endif()
 
 set(DXC_VERSION 1.9.2602)
 set(DXC_MAX_VERSION 2)
@@ -47,10 +42,3 @@ if(NOT TARGET Microsoft::DirectXShaderCompiler)
     endif()
 endif()
 
-function(build_with_dxc target)
-    target_link_libraries(${target} PUBLIC Microsoft::DirectXShaderCompiler)
-    target_sources(${target} PRIVATE
-        "src/ShaderCompiler/Compiler/DXC/DXCCompiler.h"
-        "src/ShaderCompiler/Compiler/DXC/DXCCompiler.cpp"
-    )
-endfunction()

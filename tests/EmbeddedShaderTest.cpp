@@ -3,8 +3,8 @@
 #include <sstream>
 #include <string>
 
-#if __has_include(<ShaderCompiler/Generated/EmbeddedShaders.h>)
-#include <ShaderCompiler/Generated/EmbeddedShaders.h>
+#if __has_include(<Vex/ShaderCompiler/Generated/EmbeddedShaders.h>)
+#include <Vex/ShaderCompiler/Generated/EmbeddedShaders.h>
 #define VEX_HAS_EMBEDDED_SHADERS 1
 #else
 #define VEX_HAS_EMBEDDED_SHADERS 0

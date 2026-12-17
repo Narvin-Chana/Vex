@@ -55,8 +55,6 @@ option(VEX_ENABLE_DXC "Enables the possibility to use the DXC shader compiler ba
 option(VEX_ENABLE_SLANG "Enables the possibility to use the Slang shader compiler backend." ${VEX_ENABLE_SLANG_DEFAULT})
 
 # Contains all logic to fetch and include shader compiler backends.
-include(VexDXC)
-include(VexSlang)
 
 # =========================================
 # Graphics Backend Selection
@@ -135,164 +133,41 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(magic_enum)
 # =========================================
 
-# Set static library output
-add_library(Vex STATIC
-    # Platform
-    "src/Vex/Platform/Platform.h"
-    "src/Vex/Platform/Debug.h"
-    # RHI
-    "src/RHI/RHIFwd.h"
-    "src/RHI/RHI.h"
-    "src/RHI/RHICommandPool.h"
-    "src/RHI/RHICommandPool.cpp"
-    "src/RHI/RHISwapChain.h"
-    "src/RHI/RHITexture.h"
-    "src/RHI/RHIBuffer.h"
-    "src/RHI/RHIBuffer.cpp"
-    "src/RHI/RHIPipelineState.h"
-    "src/RHI/RHIResourceLayout.cpp"
-    "src/RHI/RHIBindings.h"
-    "src/RHI/RHIBarrier.h"
-    "src/RHI/RHIResourceLayout.h"
-    "src/RHI/RHIDescriptorPool.h"
-    "src/RHI/RHIDescriptorPool.cpp"
-    "src/RHI/RHIAccelerationStructure.h"
-    "src/RHI/RHIAccelerationStructure.cpp"
-    "src/RHI/RHICommandList.h"
-    "src/RHI/RHICommandList.cpp"
-    "src/RHI/RHIAllocator.h"
-    "src/RHI/RHIAllocator.cpp"
-    "src/RHI/RHIFence.h"
-    "src/RHI/RHITimestampQueryPool.cpp"
-    "src/RHI/RHITimestampQueryPool.h"
-    "src/RHI/RHIScopedGPUEvent.h"
-    "src/RHI/RHIScopedGPUEvent.cpp"
-    "src/RHI/RHIPhysicalDevice.h"
-    "src/RHI/RHIPhysicalDevice.cpp"
-    "src/Vex/RHIImpl/RHIFence.h"
-    "src/Vex/RHIImpl/RHICommandList.h"
-    "src/Vex/RHIImpl/RHICommandPool.h"
-    "src/Vex/RHIImpl/RHIDescriptorPool.h"
-    "src/Vex/RHIImpl/RHIPipelineState.h"
-    "src/Vex/RHIImpl/RHISwapChain.h"
-    "src/Vex/RHIImpl/RHIResourceLayout.h"
-    "src/Vex/RHIImpl/RHITexture.h"
-    "src/Vex/RHIImpl/RHI.h"
-    "src/Vex/RHIImpl/RHIBuffer.h"
-    "src/Vex/RHIImpl/RHIAllocator.h"
-    "src/Vex/RHIImpl/RHITimestampQueryPool.h"
-    "src/Vex/RHIImpl/RHIAccelerationStructure.h"
-    "src/Vex/RHIImpl/RHIDeferredRelease.h"
-    "src/Vex/RHIImpl/RHIPhysicalDevice.h"
-    # Vex Utilities
-    "src/Vex/Utility/Concepts.h"
-    "src/Vex/Utility/EnumFlags.h"
-    "src/Vex/Utility/Handle.h"
-    "src/Vex/Utility/Formattable.h"
-    "src/Vex/Utility/Hash.h"
-    "src/Vex/Utility/Hash.cpp"
-    "src/Vex/Utility/MaybeUninitialized.h"
-    "src/Vex/Utility/NonNullPtr.h"
-    "src/Vex/Utility/ByteUtils.h"
-    "src/Vex/Utility/WString.h"
-    "src/Vex/Utility/Visitor.h"
-    "src/Vex/Utility/Algorithms.h"
-    "src/Vex/Utility/SHA1.h"
-    "src/Vex/Utility/SHA1.cpp"
-    "src/Vex/Utility/Functional/__functional_base.h"
-    "src/Vex/Utility/Functional/function.h"
-    "src/Vex/Utility/Functional/function_ref.h"
-    "src/Vex/Utility/Functional/move_only_function.h"
-    "src/Vex/Utility/MoveOnlyFunction.h"
-    "src/Vex/Utility/MagicEnum.h"
-    "src/Vex/Utility/UniqueResource.h"
-    "src/Vex/Utility/MovablePtr.h"
-    # Vex Platform
-    "src/Vex/Platform/PlatformWindow.h"
-    # Vex Containers
-    "src/Vex/Containers/FreeList.h"
-    "src/Vex/Containers/InlineVector.h"
-    "src/Vex/Containers/Span.h"
-    "src/Vex/Containers/beman/inplace_vector.hpp"
-    # Vex Built-In Shaders
-    "src/Vex/Generated/MipGeneration.h"
-    # Vex API
-    "src/Vex.h"
-    "src/VexMacros.h"
-    "src/Vex/Graphics.h"
-    "src/Vex/Graphics.cpp"
-    "src/Vex/Formats.h"
-    "src/Vex/Types.h"
-    "src/Vex/Logger.h"
-    "src/Vex/Logger.cpp"
-    "src/Vex/FrameResource.h"
-    "src/Vex/Formats.cpp"
-    "src/Vex/Texture.h"
-    "src/Vex/Texture.cpp"
-    "src/Vex/Buffer.h"
-    "src/Vex/Buffer.cpp"
-    "src/Vex/ResourceCleanup.h"
-    "src/Vex/ResourceCleanup.cpp"
-    "src/Vex/QueueType.h"
-    "src/Vex/CommandContext.h"
-    "src/Vex/CommandContext.cpp"
-    "src/Vex/Bindings.h"
-    "src/Vex/Bindings.cpp"
-    "src/Vex/PipelineStateCache.h"
-    "src/Vex/PipelineStateCache.cpp"
-    "src/Vex/Resource.cpp"
-    "src/Vex/Resource.h"
-    "src/Vex/TextureSampler.h"
-    "src/Vex/GraphicsPipeline.h"
-    "src/Vex/DrawHelpers.h"
-    "src/Vex/ResourceBindingUtils.cpp"
-    "src/Vex/Synchronization.h"
-    "src/Vex/ResourceCopy.h"
-    "src/Vex/ResourceCopy.cpp"
-    "src/Vex/ResourceReadbackContext.cpp"
-    "src/Vex/ResourceReadbackContext.h"
-    "src/Vex/AccelerationStructure.h"
-    "src/Vex/PhysicalDevice.h"
-    "src/Vex/TextureStateMap.h"
-    "src/Vex/TextureStateMap.cpp"
-    "src/Vex/BuildAccelerationStructure.h"
-    "src/Vex/ShaderView.h"
-    "src/Vex/RayTracing.h"
-    "src/Vex/PipelineState.cpp"
-    "src/Vex/PipelineState.h"
+# =========================================
+# BACKEND AND SHADER COMPILER DEPENDENCIES
+# =========================================
+# Included here and not in the modules: VexConfig.cmake needs some of the variables they set.
+if(VEX_ENABLE_DX12)
+    include(VexDX12)
+elseif(VEX_ENABLE_VULKAN)
+    include(VexVulkan)
+endif()
+if(VEX_ENABLE_SHADER_COMPILER AND VEX_ENABLE_DXC)
+    include(VexDXC)
+endif()
+if(VEX_ENABLE_SHADER_COMPILER AND VEX_ENABLE_SLANG)
+    include(VexSlang)
+endif()
+
+# =========================================
+# LIBRARY
+# =========================================
+# Vex is the only library users see. It has no sources of its own: it is made of the modules below.
+add_library(Vex STATIC)
+add_library(Vex::Vex ALIAS Vex)
+set_target_properties(Vex PROPERTIES LINKER_LANGUAGE CXX CXX_SCAN_FOR_MODULES ${VEX_INTERNAL_USE_MODULES})
+target_compile_features(Vex PUBLIC cxx_std_23)
+target_include_directories(Vex PUBLIC
+    "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>"
+    "$<INSTALL_INTERFACE:include>"
 )
 
-if(WIN32)
-    target_sources(Vex PRIVATE
-        "src/Vex/Platform/Windows/HResult.h"
-    )
-endif()
-
-if(LINUX)
-    target_sources(Vex PRIVATE
-    # Nothing for now...
-    )
-endif()
-
-# Vex Shader Compiler
-if (VEX_ENABLE_SHADER_COMPILER)
-    target_sources(Vex PRIVATE
-        "src/ShaderCompiler/ShaderKey.h"
-        "src/ShaderCompiler/Shader.h"
-        "src/ShaderCompiler/Shader.cpp"
-        "src/ShaderCompiler/ShaderCompiler.h"
-        "src/ShaderCompiler/ShaderCompiler.cpp"
-        "src/ShaderCompiler/ShaderCompilerSettings.h"
-        "src/ShaderCompiler/Compiler/DXC/DXCCompiler.h"
-        "src/ShaderCompiler/Compiler/DXC/DXCCompiler.cpp"
-        "src/ShaderCompiler/Compiler/DXC/DXCReflection.cpp"
-        "src/ShaderCompiler/ShaderEnvironment.h"
-        "src/ShaderCompiler/Compiler/CompilerBase.h"
-        "src/ShaderCompiler/RayTracingShaderKey.h"
-        "src/ShaderCompiler/RayTracingShaderKey.cpp"
-    )
-
-    include(VexEmbedShaders)
+include(VexModule)
+add_subdirectory(src/Vex/Core)
+add_subdirectory(src/Vex/RHI)
+add_subdirectory(src/Vex/Graphics)
+if(VEX_ENABLE_SHADER_COMPILER)
+    add_subdirectory(src/Vex/ShaderCompiler)
 endif()
 
 if(VEX_INTERNAL_USE_MODULES)
@@ -306,72 +181,6 @@ if(VEX_INTERNAL_USE_MODULES)
             "${magic_enum_SOURCE_DIR}/module/magic_enum.cppm"
     )
 endif()
-
-set_target_properties(Vex PROPERTIES CXX_SCAN_FOR_MODULES ${VEX_INTERNAL_USE_MODULES})
-# Also needed by projects using an installed Vex: its exported module requires a C++ standard.
-target_compile_features(Vex PUBLIC cxx_std_23)
-# Same name as the installed target, for projects which add Vex with FetchContent or add_subdirectory.
-add_library(Vex::Vex ALIAS Vex)
-
-target_include_directories(Vex PUBLIC
-    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>
-    $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/src>
-    $<INSTALL_INTERFACE:include>
-)
-
-# =========================================
-# REGISTER DEPENDENCIES
-# =========================================
-message(STATUS "Setting up Vex headers...")
-
-# Configure selected backend
-if(VEX_ENABLE_DX12)
-    include(VexDX12)
-    setup_dx12_backend(Vex)
-elseif(VEX_ENABLE_VULKAN)
-    include(VexVulkan)
-    setup_vulkan_backend(Vex)
-endif()
-
-# Static linking with DXC.
-build_with_dxc(Vex)
-
-# Static linking with Slang.
-build_with_slang(Vex)
-
-target_link_libraries(Vex PUBLIC magic_enum::magic_enum)
-
-# =========================================
-# DEFINES
-# =========================================
-
-# =========================================
-# Set configuration defines
-# Debug: Full debug symbols
-# Development: Optimizations with some debug symbols
-# Shipping: Fully optimized build without debug symbols
-# =========================================
-target_compile_definitions(Vex PUBLIC
-    $<$<CONFIG:Debug>:VEX_DEBUG=1 VEX_DEVELOPMENT=0 VEX_SHIPPING=0>
-    $<$<CONFIG:RelWithDebInfo>:VEX_DEBUG=0 VEX_DEVELOPMENT=1 VEX_SHIPPING=0>
-    $<$<CONFIG:Release>:VEX_DEBUG=0 VEX_DEVELOPMENT=0 VEX_SHIPPING=1>
-)
-
-# Graphics API defines
-target_compile_definitions(Vex PUBLIC VEX_DX12=$<BOOL:${VEX_ENABLE_DX12}> VEX_VULKAN=$<BOOL:${VEX_ENABLE_VULKAN}>)
-
-if(WIN32)
-    # Avoid windows polluting the code with macros.
-    # Allow for typically "unsafe" C functions.
-    target_compile_definitions(Vex PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
-endif()
-
-target_compile_definitions(Vex PUBLIC VEX_MODULES=$<BOOL:${VEX_INTERNAL_USE_MODULES}>)
-
-# Shader compiler defines
-target_compile_definitions(Vex PUBLIC VEX_SHADER_COMPILER=$<BOOL:${VEX_ENABLE_SHADER_COMPILER}>)
-target_compile_definitions(Vex PUBLIC VEX_DXC=$<BOOL:${VEX_ENABLE_DXC}>)
-target_compile_definitions(Vex PUBLIC VEX_SLANG=$<BOOL:${VEX_ENABLE_SLANG}>)
 
 # =========================================
 # INSTALLATION
@@ -388,13 +197,13 @@ install(TARGETS Vex
         ${VEX_INSTALL_MODULES}
 )
 
-# Install Vex headers
-install(DIRECTORY src/ DESTINATION include FILES_MATCHING PATTERN "*.h" PATTERN "*.hpp")
+# The headers in src/Vex are installed by each module.
+install(FILES src/Vex.h src/VexMacros.h DESTINATION include)
 
 # Files used by vex_setup_runtime, VexConfig.cmake points VEX_ROOT_DIR at this directory.
 install(DIRECTORY shaders DESTINATION share/Vex)
 if(VEX_ENABLE_DX12)
-    install(FILES src/DX12/DX12AgilitySDK.cpp DESTINATION share/Vex/src/DX12)
+    install(FILES src/Vex/RHI/DX12/DX12AgilitySDK.cpp DESTINATION share/Vex/src/Vex/RHI/DX12)
 endif()
 
 # Add the examples projects.

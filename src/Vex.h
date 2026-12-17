@@ -1,26 +1,26 @@
 #pragma once
 
-#include <Vex/Bindings.h>
-#include <Vex/CommandContext.h>
-#include <Vex/DrawHelpers.h>
-#include <Vex/Graphics.h>
-#include <Vex/GraphicsPipeline.h>
-#include <Vex/Logger.h>
-#include <Vex/RHIImpl/RHIAccelerationStructure.h>
-#include <Vex/RHIImpl/RHIBuffer.h>
-#include <Vex/RHIImpl/RHITexture.h>
-#include <Vex/RayTracing.h>
-#include <Vex/TextureSampler.h>
-#include <Vex/Utility/ByteUtils.h>
-#include <Vex/Utility/NonNullPtr.h>
-#include <Vex/Utility/UniqueResource.h>
+#include <Vex/RHI/Bindings.h>
+#include <Vex/Graphics/CommandContext.h>
+#include <Vex/Core/DrawHelpers.h>
+#include <Vex/Graphics/Graphics.h>
+#include <Vex/Core/GraphicsPipeline.h>
+#include <Vex/Core/Logger.h>
+#include <Vex/RHI/RHIImpl/RHIAccelerationStructure.h>
+#include <Vex/RHI/RHIImpl/RHIBuffer.h>
+#include <Vex/RHI/RHIImpl/RHITexture.h>
+#include <Vex/Core/RayTracing.h>
+#include <Vex/Core/TextureSampler.h>
+#include <Vex/Core/Utility/ByteUtils.h>
+#include <Vex/Core/Utility/NonNullPtr.h>
+#include <Vex/Graphics/Utility/UniqueResource.h>
 #include <VexMacros.h>
 
 #if VEX_SHADER_COMPILER
-#include <ShaderCompiler/RayTracingShaderKey.h>
-#include <ShaderCompiler/Shader.h>
-#include <ShaderCompiler/ShaderCompiler.h>
-#include <ShaderCompiler/ShaderKey.h>
+#include <Vex/ShaderCompiler/RayTracingShaderKey.h>
+#include <Vex/ShaderCompiler/Shader.h>
+#include <Vex/ShaderCompiler/ShaderCompiler.h>
+#include <Vex/ShaderCompiler/ShaderKey.h>
 namespace vex
 {
 using namespace sc;

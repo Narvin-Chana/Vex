@@ -1,10 +1,5 @@
 include(FetchContent)
 
-if(NOT VEX_ENABLE_SHADER_COMPILER OR NOT VEX_ENABLE_SLANG)
-    function(build_with_slang target)
-    endfunction()
-    return()
-endif()
 
 set(SLANG_VERSION 2026.18)
 set(SLANG_MAX_VERSION 2027)
@@ -56,10 +51,3 @@ if(WIN32)
     endforeach()
 endif()
 
-function(build_with_slang target)
-    target_link_libraries(${target} PUBLIC slang::slang)
-    target_sources(${target} PRIVATE
-        "src/ShaderCompiler/Compiler/Slang/SlangCompiler.h"
-        "src/ShaderCompiler/Compiler/Slang/SlangCompiler.cpp"
-    )
-endfunction()

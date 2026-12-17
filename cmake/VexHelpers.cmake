@@ -50,7 +50,7 @@ function(vex_setup_runtime TARGET)
             COMMAND ${CMAKE_COMMAND} -E copy_if_different ${AGILITY_SDK_DLLS} "${OUTPUT_DIR}/D3D12"
             COMMENT "Copying the D3D12 Agility SDK to ${TARGET}"
         )
-        target_sources(${TARGET} PRIVATE "${VEX_ROOT_DIR}/src/DX12/DX12AgilitySDK.cpp")
+        target_sources(${TARGET} PRIVATE "${VEX_ROOT_DIR}/src/Vex/RHI/DX12/DX12AgilitySDK.cpp")
         target_compile_definitions(${TARGET} PRIVATE
             DIRECTX_AGILITY_SDK_VERSION=${AGILITY_SDK_VERSION}
             D3D12_AGILITY_SDK_ENABLED

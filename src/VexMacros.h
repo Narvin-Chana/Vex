@@ -1,6 +1,6 @@
 #pragma once
 
-#include <Vex/Platform/Debug.h>
+#include <Vex/Core/Platform/Debug.h>
 
 #if !VEX_SHIPPING
 

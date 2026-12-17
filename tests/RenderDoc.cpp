@@ -6,7 +6,7 @@
 
 #include <renderdoc_app.h>
 
-#include <Vex/Logger.h>
+#include <Vex/Core/Logger.h>
 
 namespace RenderDoc
 {
