@@ -5,15 +5,20 @@
 #include <string>
 
 #include <Vex/Core/Logger.h>
+#include <Vex/Core/RayTracing.h>
 #include <Vex/Core/Utility/Formattable.h>
 #include <Vex/Core/Utility/Hash.h>
 #include <Vex/Core/Utility/MagicEnum.h>
 #include <VexMacros.h>
 
+#if VEX_DXC
+#include <Vex/ShaderCompiler/Compiler/DXC/DXCCompiler.h>
+#endif
+#if VEX_SLANG
+#include <Vex/ShaderCompiler/Compiler/Slang/SlangCompiler.h>
+#endif
 #include <Vex/ShaderCompiler/RayTracingShaderKey.h>
 #include <Vex/ShaderCompiler/Shader.h>
-
-#include <Vex/RHI/RayTracing.h>
 
 #define VEX_HAS_AT_LEAST_ONE_COMPILER (VEX_DXC || VEX_SLANG)
 
@@ -116,18 +121,40 @@ std::filesystem::path GetShaderDumpPath(const Shader& shader, const std::filesys
 
 } // namespace ShaderUtil
 
-ShaderCompiler::ShaderCompiler(const ShaderCompilerSettings& compilerSettings)
-    : compilerSettings(compilerSettings)
+struct ShaderCompiler::Impl
+{
+    explicit Impl(const ShaderCompilerSettings& compilerSettings)
+        : compilerSettings(compilerSettings)
 #if VEX_DXC
-    , dxcCompiler(compilerSettings.shaderIncludeDirectories)
+        , dxcCompiler(compilerSettings.shaderIncludeDirectories)
 #endif
 #if VEX_SLANG
-    , slangCompiler(compilerSettings.shaderIncludeDirectories)
+        , slangCompiler(compilerSettings.shaderIncludeDirectories)
 #endif
+        , globalShaderEnv(CreateShaderEnvironment(compilerSettings))
+    {
+    }
+
+    ShaderCompilerSettings compilerSettings;
+#if VEX_DXC
+    DXCCompiler dxcCompiler;
+#endif
+#if VEX_SLANG
+    SlangCompiler slangCompiler;
+#endif
+    ShaderEnvironment globalShaderEnv;
+    std::unordered_map<ShaderKey, Shader> shaderCache;
+
+    ShaderHotReloadErrorsCallback errorsCallback;
+};
+
+ShaderCompiler::ShaderCompiler(const ShaderCompilerSettings& compilerSettings)
+    : impl(std::make_unique<Impl>(compilerSettings))
 {
-    globalShaderEnv = CreateShaderEnvironment(compilerSettings);
 }
 
+ShaderCompiler::ShaderCompiler(ShaderCompiler&&) = default;
+ShaderCompiler& ShaderCompiler::operator=(ShaderCompiler&&) = default;
 ShaderCompiler::~ShaderCompiler() = default;
 
 ShaderView ShaderCompiler::GetShaderView(const ShaderKey& key)
@@ -186,8 +213,9 @@ std::optional<std::string> ShaderCompiler::CompileShaderFromFilepath(const Shade
     VEX_CHECK(filepathString.has_value(), "Unable to find shader at filepath: {}", key.filepath);
     Shader& shader = *GetShader(key, false);
     CompilerBase& compiler = GetCompiler(key);
-    return HandleCompiledShader(shader,
-                                compiler.CompileShader(shader, *filepathString, globalShaderEnv, compilerSettings));
+    return HandleCompiledShader(
+        shader,
+        compiler.CompileShader(shader, *filepathString, impl->globalShaderEnv, impl->compilerSettings));
 }
 
 std::optional<std::string> ShaderCompiler::CompileShaderFromSourceCode(const ShaderKey& key,
@@ -202,25 +230,27 @@ std::optional<std::string> ShaderCompiler::CompileShaderFromSourceCode(const Sha
     VEX_CHECK(!sourceCode.empty(), "Error compiling shader {} from source code: Cannot compile an empty shader.", key);
     Shader& shader = *GetShader(key, false);
     CompilerBase& compiler = GetCompiler(key);
-    return HandleCompiledShader(shader, compiler.CompileShader(shader, sourceCode, globalShaderEnv, compilerSettings));
+    return HandleCompiledShader(
+        shader,
+        compiler.CompileShader(shader, sourceCode, impl->globalShaderEnv, impl->compilerSettings));
 }
 
 void ShaderCompiler::SetShaderCompilationErrorsCallback(ShaderHotReloadErrorsCallback&& callback)
 {
-    if (!compilerSettings.enableShaderHotReload)
+    if (!impl->compilerSettings.enableShaderHotReload)
     {
         VEX_LOG(
             Warning,
             "Setting the shader compilation errors callback when not in shader hot-reload mode will have no effect...");
         return;
     }
-    errorsCallback = std::move(callback);
+    impl->errorsCallback = std::move(callback);
 }
 
 void ShaderCompiler::RecompileChangedShaders()
 {
     std::vector<ShaderKey> changedShaders;
-    for (auto& [key, shader] : shaderCache)
+    for (auto& [key, shader] : impl->shaderCache)
     {
         if (const bool isShaderStale = IsShaderStale(shader); !shader.IsValid() || isShaderStale)
         {
@@ -233,7 +263,7 @@ void ShaderCompiler::RecompileChangedShaders()
 
 void ShaderCompiler::RecompileAllShaders()
 {
-    const u32 numRecompiledShaders = HotReloadShaders(shaderCache | std::views::keys);
+    const u32 numRecompiledShaders = HotReloadShaders(impl->shaderCache | std::views::keys);
     VEX_LOG(Info, "Recompiled all filepath-based shaders ({})...", numRecompiledShaders);
 }
 
@@ -258,11 +288,11 @@ CompilerBase& ShaderCompiler::GetCompiler(const ShaderKey& key)
     {
 #if VEX_DXC
     case ShaderCompilerBackend::DXC:
-        return dxcCompiler;
+        return impl->dxcCompiler;
 #endif
 #if VEX_SLANG
     case ShaderCompilerBackend::Slang:
-        return slangCompiler;
+        return impl->slangCompiler;
 #endif
     default:
         VEX_LOG(Fatal,
@@ -275,15 +305,15 @@ CompilerBase& ShaderCompiler::GetCompiler(const ShaderKey& key)
 
 NonNullPtr<Shader> ShaderCompiler::GetShader(const ShaderKey& key, bool allowHotReload)
 {
-    if (const auto shader = shaderCache.find(key); shader != shaderCache.end())
+    if (const auto shader = impl->shaderCache.find(key); shader != impl->shaderCache.end())
     {
         return shader->second;
     }
 
     // Avoids the default constructor being called (it is not defined for class Shader)
-    shaderCache.emplace(std::piecewise_construct, std::make_tuple(key), std::make_tuple(Shader(key)));
-    const NonNullPtr shader = shaderCache.find(key)->second;
-    if (allowHotReload && compilerSettings.enableShaderHotReload && VEX_HAS_AT_LEAST_ONE_COMPILER)
+    impl->shaderCache.emplace(std::piecewise_construct, std::make_tuple(key), std::make_tuple(Shader(key)));
+    const NonNullPtr shader = impl->shaderCache.find(key)->second;
+    if (allowHotReload && impl->compilerSettings.enableShaderHotReload && VEX_HAS_AT_LEAST_ONE_COMPILER)
     {
         // If the shader does not yet exist, attempt to compile it via the hotreload path.
         std::ignore = HotReloadShaders(Span<const ShaderKey>{ key });
@@ -307,7 +337,7 @@ std::optional<std::string> ShaderCompiler::HandleCompiledShader(
 
     // Outputs raw bytecode if we ever need to figure out a difficult shader issue (for spirv can use
     // spirv-dis to read raw .spv file, similar tools like RenderDoc work for dxil).
-    if (compilerSettings.dumpShaderOutputBytecode)
+    if (impl->compilerSettings.dumpShaderOutputBytecode)
     {
         const std::vector<byte>& shaderBytecode = compilationResult->compiledCode;
 
@@ -321,16 +351,17 @@ std::optional<std::string> ShaderCompiler::HandleCompiledShader(
             metadataStream << "\t" << define.name << " = " << define.value << "\n";
         }
 
-        std::filesystem::path outputPath = ShaderUtil::GetShaderDumpPath(shader, compilerSettings.shaderDumpRootPath);
+        std::filesystem::path outputPath =
+            ShaderUtil::GetShaderDumpPath(shader, impl->compilerSettings.shaderDumpRootPath);
         std::filesystem::path bytecodePath = outputPath;
         std::filesystem::path metaPath = outputPath;
         metaPath.replace_extension(".meta");
 
-        if (compilerSettings.target == CompilationTarget::SPIRV)
+        if (impl->compilerSettings.target == CompilationTarget::SPIRV)
         {
             bytecodePath.replace_extension(".spv"); // or ".spirv"
         }
-        else if (compilerSettings.target == CompilationTarget::DXIL)
+        else if (impl->compilerSettings.target == CompilationTarget::DXIL)
         {
             bytecodePath.replace_extension(".dxil");
         }
@@ -398,11 +429,11 @@ bool ShaderCompiler::HandleCompilationErrors(Span<const std::pair<ShaderKey, std
     }
 
     // If we're not in a hot-reload context, a non-compiling shader is fatal.
-    bool displayFatalError = !compilerSettings.enableShaderHotReload;
+    bool displayFatalError = !impl->compilerSettings.enableShaderHotReload;
 
-    if (errorsCallback)
+    if (impl->errorsCallback)
     {
-        switch (errorsCallback(shaderKeysAndErrors))
+        switch (impl->errorsCallback(shaderKeysAndErrors))
         {
         case ShaderHotReloadErrorResponse::RetryAndRetainPreviousShader:
             return true;
@@ -425,7 +456,7 @@ template <std::ranges::input_range TRange>
     requires std::same_as<std::ranges::range_value_t<TRange>, ShaderKey>
 u32 ShaderCompiler::HotReloadShaders(TRange&& shaderKeys)
 {
-    if (!compilerSettings.enableShaderHotReload)
+    if (!impl->compilerSettings.enableShaderHotReload)
     {
         VEX_LOG(Warning, "Cannot recompile shaders when shader hot reload is not enabled.");
         return 0;

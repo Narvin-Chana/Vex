@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include <Vex/Core/Logger.h>
+#include <Vex/Core/ShaderView.h>
 #include <Vex/Core/Utility/SHA1.h>
 
 #include <Vex/ShaderCompiler/Compiler/DXC/DXCReflection.h>
@@ -11,8 +12,6 @@
 #include <Vex/ShaderCompiler/ShaderCompilerSettings.h>
 #include <Vex/ShaderCompiler/ShaderEnvironment.h>
 #include <Vex/ShaderCompiler/ShaderKey.h>
-
-#include <Vex/RHI/ShaderView.h>
 
 namespace vex::sc
 {

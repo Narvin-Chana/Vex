@@ -3,10 +3,10 @@
 #include <algorithm>
 
 #include <Vex/Core/Logger.h>
+#include <Vex/Core/Synchronization.h>
 
 #include <Vex/RHI/RHIFence.h>
 #include <Vex/RHI/RHIPhysicalDevice.h>
-#include <Vex/RHI/Synchronization.h>
 
 namespace vex
 {

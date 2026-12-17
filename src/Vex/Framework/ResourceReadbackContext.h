@@ -2,14 +2,13 @@
 
 #include <memory>
 
+#include <Vex/Core/Buffer.h>
 #include <Vex/Core/Containers/Span.h>
+#include <Vex/Core/Synchronization.h>
+#include <Vex/Core/Texture.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 #include <Vex/Framework/ResourceHandles.h>
-
-#include <Vex/RHI/Buffer.h>
-#include <Vex/RHI/Synchronization.h>
-#include <Vex/RHI/Texture.h>
 
 namespace vex
 {

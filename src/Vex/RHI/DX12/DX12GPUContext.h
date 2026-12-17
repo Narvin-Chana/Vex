@@ -1,8 +1,7 @@
 #pragma once
 
+#include <Vex/Core/DeviceSettings.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
-
-#include <Vex/RHI/DeviceSettings.h>
 
 #include <Vex/RHI/DX12/DX12Headers.h>
 

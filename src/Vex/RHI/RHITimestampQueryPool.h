@@ -5,12 +5,12 @@
 #include <unordered_map>
 
 #include <Vex/Core/Containers/FreeList.h>
+#include <Vex/Core/Query.h>
+#include <Vex/Core/Synchronization.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 
-#include <Vex/RHI/Query.h>
 #include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHIObject.h>
-#include <Vex/RHI/Synchronization.h>
 
 namespace vex
 {

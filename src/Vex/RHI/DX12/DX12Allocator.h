@@ -2,11 +2,11 @@
 
 #include <unordered_map>
 
+#include <Vex/Core/Resource.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 
 #include <Vex/RHI/RHIAllocator.h>
 #include <Vex/RHI/RHIFwd.h>
-#include <Vex/RHI/Resource.h>
 
 #include <Vex/RHI/DX12/DX12Headers.h>
 

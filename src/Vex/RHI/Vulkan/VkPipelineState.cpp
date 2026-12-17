@@ -2,9 +2,8 @@
 
 #include <algorithm>
 
+#include <Vex/Core/RayTracing.h>
 #include <Vex/Core/Utility/ByteUtils.h>
-
-#include <Vex/RHI/RayTracing.h>
 
 #include <Vex/RHI/Vulkan/VkAccelerationStructure.h>
 #include <Vex/RHI/Vulkan/VkBuffer.h>

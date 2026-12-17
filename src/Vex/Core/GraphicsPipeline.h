@@ -7,7 +7,7 @@
 #include <Vex/Core/Utility/EnumFlags.h>
 #include <Vex/Core/Utility/Hash.h>
 
-#include <Vex/RHI/Formats.h>
+#include <Vex/Core/Formats.h>
 
 namespace vex
 {

@@ -6,7 +6,7 @@
 
 #include <Vex/Core/Types.h>
 
-#include <Vex/RHI/ShaderView.h>
+#include <Vex/Core/ShaderView.h>
 
 namespace vex
 {

@@ -4,8 +4,8 @@
 
 #include <Vex/Core/Types.h>
 
-#include <Vex/RHI/Formats.h>
-#include <Vex/RHI/FrameResource.h>
+#include <Vex/Core/Formats.h>
+#include <Vex/Core/FrameResource.h>
 
 namespace vex
 {

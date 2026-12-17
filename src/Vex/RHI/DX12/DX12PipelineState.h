@@ -2,11 +2,11 @@
 
 #include <vector>
 
+#include <Vex/Core/RayTracing.h>
 #include <Vex/Core/Utility/Hash.h>
 #include <Vex/Core/Utility/MaybeUninitialized.h>
 
 #include <Vex/RHI/RHIPipelineState.h>
-#include <Vex/RHI/RayTracing.h>
 
 #include <Vex/RHI/DX12/DX12Headers.h>
 #include <Vex/RHI/DX12/DX12ShaderTable.h>

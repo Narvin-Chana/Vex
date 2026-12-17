@@ -1,8 +1,8 @@
 #pragma once
 
 #include <Vex/Core/Platform/PlatformWindow.h>
+#include <Vex/Core/QueueType.h>
 
-#include <Vex/RHI/QueueType.h>
 #include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHISwapChain.h>
 

@@ -5,6 +5,7 @@
 #include <vector>
 
 #include <Vex/Core/Containers/InlineVector.h>
+#include <Vex/Core/ShaderView.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/MaybeUninitialized.h>
 
@@ -12,7 +13,6 @@
 #include <Vex/RHI/RHIBuffer.h>
 #include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHIObject.h>
-#include <Vex/RHI/ShaderView.h>
 
 namespace vex
 {

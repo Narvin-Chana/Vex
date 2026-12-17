@@ -3,8 +3,8 @@
 #include <array>
 
 #include <Vex/Core/Types.h>
-#include <Vex/RHI/ShaderView.h>
-#include <Vex/RHI/Texture.h>
+#include <Vex/Core/ShaderView.h>
+#include <Vex/Core/Texture.h>
 
 namespace vex
 {

@@ -1,11 +1,10 @@
 #pragma once
 
+#include <Vex/Core/Buffer.h>
 #include <Vex/Core/Containers/Span.h>
+#include <Vex/Core/ResourceCopy.h>
+#include <Vex/Core/Texture.h>
 #include <Vex/Core/Utility/EnumFlags.h>
-
-#include <Vex/RHI/Buffer.h>
-#include <Vex/RHI/ResourceCopy.h>
-#include <Vex/RHI/Texture.h>
 
 namespace vex
 {

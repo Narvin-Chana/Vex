@@ -1,7 +1,6 @@
 module;
 #include <Vex.h>
-
-#include <Vex/RHI/ViewDesc.h>
+#include <Vex/Core/ViewDesc.h>
 export module Vex;
 
 export namespace vex

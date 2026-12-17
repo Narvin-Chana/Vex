@@ -1,8 +1,7 @@
 ﻿#include "VkBuffer.h"
 
+#include <Vex/Core/Buffer.h>
 #include <Vex/Core/Utility/Formattable.h>
-
-#include <Vex/RHI/Buffer.h>
 
 #include <Vex/RHI/Vulkan/VkAllocator.h>
 #include <Vex/RHI/Vulkan/VkCommandQueue.h>
