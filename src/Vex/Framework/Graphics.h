@@ -14,6 +14,7 @@
 #include <Vex/Core/Utility/MoveOnlyFunction.h>
 #include <Vex/Framework/PipelineStateCache.h>
 #include <Vex/Framework/ResourceCleanup.h>
+#include <Vex/Framework/ResourceHandles.h>
 #include <Vex/Framework/TextureStateMap.h>
 
 #include <Vex/RHI/AccelerationStructure.h>

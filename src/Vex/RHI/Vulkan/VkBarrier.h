@@ -9,8 +9,8 @@
 namespace vex::vk
 {
 
-::vk::PipelineStageFlags2 RHIBarrierSyncToVulkan(RHIBarrierSync barrierSync);
-::vk::AccessFlags2 RHIBarrierAccessToVulkan(RHIBarrierAccess barrierAccess);
-::vk::ImageLayout RHITextureLayoutToVulkan(RHITextureLayout textureLayout);
+::vk::PipelineStageFlags2 BarrierSyncToVulkan(BarrierSync barrierSync);
+::vk::AccessFlags2 BarrierAccessToVulkan(BarrierAccess barrierAccess);
+::vk::ImageLayout TextureLayoutToVulkan(TextureLayout textureLayout);
 
 } // namespace vex::vk

@@ -25,6 +25,10 @@ void ValidateCompatibleTextureDescs(const TextureDesc& srcDesc, const TextureDes
 void ValidateTextureClear(const TextureDesc& desc,
                           const TextureSubresource& subresource,
                           Span<const TextureClearRect> clearRects);
+void ValidateViewTypeOverride(const TextureDesc& desc,
+                              const TextureSubresource& subresource,
+                              TextureUsage usage,
+                              TextureViewType viewTypeOverride);
 
 void ValidateBufferTextureCopyDesc(const BufferDesc& srcDesc,
                                    const TextureDesc& dstDesc,

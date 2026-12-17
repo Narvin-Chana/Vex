@@ -43,7 +43,7 @@ public:
 
     virtual void EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
                               Span<const RHITextureBarrier> textureBarriers,
-                              Span<const RHIGlobalBarrier> globalBarriers) override;
+                              Span<const GlobalBarrier> globalBarriers) override;
 
     virtual void BeginRendering(const RHIDrawResources& resources) override;
     virtual void EndRendering() override;

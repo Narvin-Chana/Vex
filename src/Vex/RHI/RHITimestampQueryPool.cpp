@@ -109,11 +109,11 @@ void RHITimestampQueryPoolBase::FetchQueriesTimestamps(RHICommandList& cmdList, 
     }
 
     cmdList.EmitBarriers({ RHIBufferBarrier{
-                             *timestampBuffer,
-                             RHIBarrierSync::Copy,
-                             RHIBarrierSync::Copy,
-                             RHIBarrierAccess::CopySource,
-                             RHIBarrierAccess::CopyDest,
+                             .buffer = *timestampBuffer,
+                             .barrier = { .srcSync = BarrierSync::Copy,
+                                          .dstSync = BarrierSync::Copy,
+                                          .srcAccess = BarrierAccess::CopySource,
+                                          .dstAccess = BarrierAccess::CopyDest },
                          } },
                          {},
                          {});
@@ -122,11 +122,11 @@ void RHITimestampQueryPoolBase::FetchQueriesTimestamps(RHICommandList& cmdList, 
         cmdList.ResolveTimestampQueries(range.begin * 2, range.count * 2);
     }
     cmdList.EmitBarriers({ RHIBufferBarrier{
-                             *timestampBuffer,
-                             RHIBarrierSync::Copy,
-                             RHIBarrierSync::Copy,
-                             RHIBarrierAccess::CopyDest,
-                             RHIBarrierAccess::CopySource,
+                             .buffer = *timestampBuffer,
+                             .barrier = { .srcSync = BarrierSync::Copy,
+                                          .dstSync = BarrierSync::Copy,
+                                          .srcAccess = BarrierAccess::CopyDest,
+                                          .dstAccess = BarrierAccess::CopySource },
                          } },
                          {},
                          {});

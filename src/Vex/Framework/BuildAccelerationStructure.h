@@ -46,24 +46,7 @@ struct BLASBuildDesc
 
 struct TLASInstanceDesc
 {
-    // 3x4 row-major transform matrix.
-    std::array<float, 3 * 4> transform{
-        // clang-format off
-        1, 0, 0, 0, 
-        0, 1, 0, 0,
-        0, 0, 1, 0,
-        // clang-format on
-    };
-
-    // Custom InstanceID for user usage in RT shaders.
-    u32 instanceID : 24 = 0;
-    // Custom InstanceMask for user usage in RT shaders.
-    u32 instanceMask : 8 = 0xFF;
-    // Shader Binding Table (SBT) offset.
-    u32 instanceContributionToHitGroupIndex = 0;
-    // Flags for the instance.
-    Flags<ASInstance> instanceFlags = ASInstance::ForceOpaque;
-
+    TLASInstance instance;
     // Handle to this instance's corresponding BLAS.
     AccelerationStructure blas;
 };

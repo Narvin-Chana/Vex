@@ -35,14 +35,17 @@ struct RHIBLASBuildDesc
     Span<const RHIBLASGeometryDesc> geometries;
 };
 
+struct RHITLASInstanceDesc
+{
+    TLASInstance instance;
+    NonNullPtr<RHIAccelerationStructure> blas;
+};
+
 // RHI version of TLASBuildDesc
 struct RHITLASBuildDesc
 {
     std::optional<RHIBufferView> instancesView;
-    // Description of each individual instance in the TLAS.
-    Span<const TLASInstanceDesc> instances;
-    // Per-instance BLAS to map each TLAS instance to.
-    Span<const NonNullPtr<RHIAccelerationStructure>> perInstanceBLAS;
+    Span<const RHITLASInstanceDesc> instances;
 };
 
 struct RHIAccelerationStructureBuildInfo

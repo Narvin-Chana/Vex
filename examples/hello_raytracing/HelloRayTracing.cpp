@@ -76,22 +76,26 @@ HelloRayTracing::HelloRayTracing()
     std::array<vex::TLASInstanceDesc, 2> instances{
         // Left triangle (in front)
         vex::TLASInstanceDesc{
-            .transform = {
-                1.0f, 0.0f, 0.0f, -0.3f,
-                0.0f, 1.0f, 0.0f, 0.0f,
-                0.0f, 0.0f, 1.0f, 0.0f,
+            .instance = {
+                .transform = {
+                    1.0f, 0.0f, 0.0f, -0.3f,
+                    0.0f, 1.0f, 0.0f, 0.0f,
+                    0.0f, 0.0f, 1.0f, 0.0f,
+                },
+                .instanceID = 0,
             },
-            .instanceID = 0,
             .blas = triangleBLAS,
         },
         // Right triangle (behind)
         vex::TLASInstanceDesc{
-            .transform = {
-                1.0f, 0.0f, 0.0f, 0.3f,
-                0.0f, 1.0f, 0.0f, 0.0f,
-                0.0f, 0.0f, 1.0f, 1.0f,
+            .instance = {
+                .transform = {
+                    1.0f, 0.0f, 0.0f, 0.3f,
+                    0.0f, 1.0f, 0.0f, 0.0f,
+                    0.0f, 0.0f, 1.0f, 1.0f,
+                },
+                .instanceID = 1,
             },
-            .instanceID = 1,
             .blas = triangleBLAS,
         },
     };

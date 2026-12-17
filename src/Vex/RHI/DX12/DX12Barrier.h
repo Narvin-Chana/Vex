@@ -8,11 +8,11 @@
 namespace vex::dx12
 {
 
-D3D12_BARRIER_SYNC RHIBarrierSyncToDX12(RHIBarrierSync barrierSync);
-D3D12_BARRIER_ACCESS RHIBarrierAccessToDX12(RHIBarrierAccess barrierAccess,
-                                            QueueType queueType,
-                                            bool isTexture,
-                                            bool allowsShaderReadWriteUsage);
-D3D12_BARRIER_LAYOUT RHITextureLayoutToDX12(RHITextureLayout textureLayout);
+D3D12_BARRIER_SYNC BarrierSyncToDX12(BarrierSync barrierSync);
+D3D12_BARRIER_ACCESS BarrierAccessToDX12(BarrierAccess barrierAccess,
+                                         QueueType queueType,
+                                         bool isTexture,
+                                         bool allowsShaderReadWriteUsage);
+D3D12_BARRIER_LAYOUT TextureLayoutToDX12(TextureLayout textureLayout);
 
 } // namespace vex::dx12

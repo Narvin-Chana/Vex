@@ -231,9 +231,9 @@ public:
     // Manual synchronization is typically unnecessary as long as you use the "tracked resources" provided by
     // Draw/Dispatch/TraceRays. In the cases it is necessary we still expose it here.
 
-    void Barrier(const Buffer& buffer, RHIBarrierAccess access);
-    void Barrier(const Texture& texture, RHIBarrierAccess access, const TextureSubresource& subresource = {});
-    void Barrier(const AccelerationStructure& as, RHIBarrierAccess access);
+    void Barrier(const Buffer& buffer, BarrierAccess access);
+    void Barrier(const Texture& texture, BarrierAccess access, const TextureSubresource& subresource = {});
+    void Barrier(const AccelerationStructure& as, BarrierAccess access);
 
     // ---------------------------------------------------------------------------------------------------------------
 
@@ -242,7 +242,7 @@ public:
     RHICommandList& GetRHICommandList() const;
 
 private:
-    static constexpr u64 BarrierSyncCount = std::to_underlying(RHIBarrierSync::Clear) + 1;
+    static constexpr u64 BarrierSyncCount = std::to_underlying(BarrierSync::Clear) + 1;
     using BarrierSyncMask = std::bitset<BarrierSyncCount>;
 
     TextureStateMap& GetOrFetchTextureState(TextureHandle handle);
@@ -250,16 +250,16 @@ private:
     void FlushBarriers();
     void EnqueueTextureBarrier(const Texture& texture,
                                const TextureSubresource& subresource,
-                               RHIBarrierSync dstSync,
-                               RHIBarrierAccess dstAccess,
-                               RHITextureLayout dstLayout);
-    void EnqueueGlobalBarrier(const RHIGlobalBarrier& globalBarrier);
+                               BarrierSync dstSync,
+                               BarrierAccess dstAccess,
+                               TextureLayout dstLayout);
+    void EnqueueGlobalBarrier(const GlobalBarrier& globalBarrier);
 
-    void SynchronizeBufferAccesses(RHIBarrierSync syncStage,
-                                   RHIBarrierAccess writeAccess = RHIBarrierAccess::NoAccess,
+    void SynchronizeBufferAccesses(BarrierSync syncStage,
+                                   BarrierAccess writeAccess = BarrierAccess::NoAccess,
                                    bool readsAccelerationStructure = false);
 
-    void InferResourceBarriers(RHIBarrierSync syncStage, Span<const ResourceBinding> resources);
+    void InferResourceBarriers(BarrierSync syncStage, Span<const ResourceBinding> resources);
     void BarrierDrawResources(const DrawResourceBinding& drawBindings,
                               const DepthStencilState* depthStencilState = nullptr);
 
@@ -317,7 +317,7 @@ private:
     // submits the command context.
     std::vector<RHIBufferBarrier> pendingBufferBarriers;
     std::vector<RHITextureBarrier> pendingTextureBarriers;
-    std::vector<RHIGlobalBarrier> pendingGlobalBarriers;
+    std::vector<GlobalBarrier> pendingGlobalBarriers;
 
     BarrierSyncMask bufferWriteSyncedStages = BarrierSyncMask{}.set();
     BarrierSyncMask accelerationStructureSyncedStages = BarrierSyncMask{}.set();

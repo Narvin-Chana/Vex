@@ -95,12 +95,18 @@ struct BufferViewDesc
     }
 };
 
+struct IndexBufferViewDesc
+{
+    BufferRegion region;
+    IndexFormat format = IndexFormat::U32;
+};
+
 // clang-format off
 struct RHIRenderTargetView  { NonNullPtr<RHITexture> texture; TextureViewDesc view; };
 struct RHIDepthStencilView  { NonNullPtr<RHITexture> texture; TextureViewDesc view; };
 struct RHITextureView       { NonNullPtr<RHITexture> texture; TextureViewDesc view; };
 struct RHIBufferView        { NonNullPtr<RHIBuffer> buffer; BufferViewDesc view; };
-struct RHIIndexBufferView   { NonNullPtr<RHIBuffer> buffer; BufferRegion region; IndexFormat format; };
+struct RHIIndexBufferView   { NonNullPtr<RHIBuffer> buffer; IndexBufferViewDesc view; };
 // clang-format on
 
 struct RHIDrawResources

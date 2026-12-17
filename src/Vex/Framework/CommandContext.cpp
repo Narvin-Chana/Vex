@@ -90,16 +90,16 @@ static std::vector<BufferTextureCopyDesc> GetBufferTextureCopyDescFromTextureReg
     return copyDescs;
 }
 
-static RHIBarrierAccess GetBufferReadAccess(RHIBarrierSync syncStage)
+static BarrierAccess GetBufferReadAccess(BarrierSync syncStage)
 {
     switch (syncStage)
     {
-    case RHIBarrierSync::Copy:
-        return RHIBarrierAccess::CopySource;
-    case RHIBarrierSync::BuildAccelerationStructure:
-        return RHIBarrierAccess::ShaderRead;
+    case BarrierSync::Copy:
+        return BarrierAccess::CopySource;
+    case BarrierSync::BuildAccelerationStructure:
+        return BarrierAccess::ShaderRead;
     default:
-        return RHIBarrierAccess::MemoryRead;
+        return BarrierAccess::MemoryRead;
     }
 }
 
@@ -259,7 +259,7 @@ void CommandContext::Dispatch(const ShaderView& computeShader,
 {
     using namespace CommandContext_Internal;
 
-    InferResourceBarriers(RHIBarrierSync::ComputeShader, trackedResources);
+    InferResourceBarriers(BarrierSync::ComputeShader, trackedResources);
     FlushBarriers();
 
     // Setup the layout for our pass (must be done before PSO handling).
@@ -314,7 +314,7 @@ void CommandContext::TraceRays(const RayTracingShaderCollection& rayTracingShade
     VEX_CHECK(GPhysicalDevice->IsFeatureSupported(Feature::RayTracing),
               "Your GPU does not support ray tracing, unable to dispatch rays!");
 
-    InferResourceBarriers(RHIBarrierSync::RayTracing, trackedResources);
+    InferResourceBarriers(BarrierSync::RayTracing, trackedResources);
     FlushBarriers();
 
     // Setup the layout for our pass (must be done before PSO handling).
@@ -381,14 +381,14 @@ void CommandContext::GenerateMips(const TextureBinding& textureBinding)
     {
         EnqueueTextureBarrier(texture,
                               { .startMip = sourceMip, .mipCount = 1 },
-                              RHIBarrierSync::Blit,
-                              RHIBarrierAccess::CopySource,
-                              RHITextureLayout::CopySource);
+                              BarrierSync::Blit,
+                              BarrierAccess::CopySource,
+                              TextureLayout::CopySource);
         EnqueueTextureBarrier(texture,
                               { .startMip = static_cast<u16>(sourceMip + 1), .mipCount = GTextureAllMips },
-                              RHIBarrierSync::Blit,
-                              RHIBarrierAccess::CopyDest,
-                              RHITextureLayout::CopyDest);
+                              BarrierSync::Blit,
+                              BarrierAccess::CopyDest,
+                              TextureLayout::CopyDest);
         FlushBarriers();
         cmdList->GenerateMips(graphics->GetRHITexture(texture.handle), textureBinding.subresource);
         return;
@@ -443,15 +443,15 @@ void CommandContext::GenerateMips(const TextureBinding& textureBinding)
 
     EnqueueTextureBarrier(texture,
                           { .startMip = sourceMip, .mipCount = 1 },
-                          RHIBarrierSync::ComputeShader,
-                          RHIBarrierAccess::ShaderRead,
-                          RHITextureLayout::ShaderRead);
+                          BarrierSync::ComputeShader,
+                          BarrierAccess::ShaderRead,
+                          TextureLayout::ShaderRead);
 
     EnqueueTextureBarrier(texture,
                           { .startMip = static_cast<u16>(sourceMip + 1), .mipCount = GTextureAllMips },
-                          RHIBarrierSync::ComputeShader,
-                          RHIBarrierAccess::ShaderReadWrite,
-                          RHITextureLayout::ShaderReadWrite);
+                          BarrierSync::ComputeShader,
+                          BarrierAccess::ShaderReadWrite,
+                          TextureLayout::ShaderReadWrite);
 
     auto [width, height, depth] = TextureUtil::GetMipSize(texture.desc, sourceMip);
     bool isLastIteration = false;
@@ -531,14 +531,14 @@ void CommandContext::Copy(const Texture& source, const Texture& destination)
 
     EnqueueTextureBarrier(source,
                           TextureSubresource{},
-                          RHIBarrierSync::Copy,
-                          RHIBarrierAccess::CopySource,
-                          RHITextureLayout::CopySource);
+                          BarrierSync::Copy,
+                          BarrierAccess::CopySource,
+                          TextureLayout::CopySource);
     EnqueueTextureBarrier(destination,
                           TextureSubresource{},
-                          RHIBarrierSync::Copy,
-                          RHIBarrierAccess::CopyDest,
-                          RHITextureLayout::CopyDest);
+                          BarrierSync::Copy,
+                          BarrierAccess::CopyDest,
+                          TextureLayout::CopyDest);
     FlushBarriers();
 
     RHITexture& sourceRHI = graphics->GetRHITexture(source.handle);
@@ -558,14 +558,14 @@ void CommandContext::Copy(const Texture& source, const Texture& destination, Spa
         ValidateCopyDesc(source.desc, destination.desc, mapping);
         EnqueueTextureBarrier(source,
                               mapping.srcRegion.subresource,
-                              RHIBarrierSync::Copy,
-                              RHIBarrierAccess::CopySource,
-                              RHITextureLayout::CopySource);
+                              BarrierSync::Copy,
+                              BarrierAccess::CopySource,
+                              TextureLayout::CopySource);
         EnqueueTextureBarrier(destination,
                               mapping.dstRegion.subresource,
-                              RHIBarrierSync::Copy,
-                              RHIBarrierAccess::CopyDest,
-                              RHITextureLayout::CopyDest);
+                              BarrierSync::Copy,
+                              BarrierAccess::CopyDest,
+                              TextureLayout::CopyDest);
     }
     FlushBarriers();
 
@@ -581,7 +581,7 @@ void CommandContext::Copy(const Buffer& source, const Buffer& destination)
     ValidateSimpleBufferCopy(source.desc, destination.desc);
 
     // Waits on previous writes to the source, and previous accesses to the dest.
-    SynchronizeBufferAccesses(RHIBarrierSync::Copy, RHIBarrierAccess::CopyDest);
+    SynchronizeBufferAccesses(BarrierSync::Copy, BarrierAccess::CopyDest);
     FlushBarriers();
 
     RHIBuffer& sourceRHI = graphics->GetRHIBuffer(source.handle);
@@ -594,7 +594,7 @@ void CommandContext::Copy(const Buffer& source, const Buffer& destination, const
     ValidateBufferCopyDesc(source.desc, destination.desc, bufferCopyDesc);
 
     // Waits on previous writes to the source, and previous accesses to the dest.
-    SynchronizeBufferAccesses(RHIBarrierSync::Copy, RHIBarrierAccess::CopyDest);
+    SynchronizeBufferAccesses(BarrierSync::Copy, BarrierAccess::CopyDest);
     FlushBarriers();
 
     RHIBuffer& sourceRHI = graphics->GetRHIBuffer(source.handle);
@@ -605,13 +605,13 @@ void CommandContext::Copy(const Buffer& source, const Buffer& destination, const
 void CommandContext::Copy(const Buffer& source, const Texture& destination)
 {
     // Waits on previous writes to the source.
-    SynchronizeBufferAccesses(RHIBarrierSync::Copy);
+    SynchronizeBufferAccesses(BarrierSync::Copy);
     // Waits on reads of the dst texture.
     EnqueueTextureBarrier(destination,
                           TextureSubresource{},
-                          RHIBarrierSync::Copy,
-                          RHIBarrierAccess::CopyDest,
-                          RHITextureLayout::CopyDest);
+                          BarrierSync::Copy,
+                          BarrierAccess::CopyDest,
+                          TextureLayout::CopyDest);
     FlushBarriers();
 
     RHIBuffer& sourceRHI = graphics->GetRHIBuffer(source.handle);
@@ -632,15 +632,15 @@ void CommandContext::Copy(const Buffer& source, const Texture& destination, Span
     }
 
     // Waits on previous writes to the source.
-    SynchronizeBufferAccesses(RHIBarrierSync::Copy);
+    SynchronizeBufferAccesses(BarrierSync::Copy);
     for (const BufferTextureCopyDesc& copyDesc : copyDescs)
     {
         // Makes sure that reads of the dest texture subresources are finished.
         EnqueueTextureBarrier(destination,
                               copyDesc.textureRegion.subresource,
-                              RHIBarrierSync::Copy,
-                              RHIBarrierAccess::CopyDest,
-                              RHITextureLayout::CopyDest);
+                              BarrierSync::Copy,
+                              BarrierAccess::CopyDest,
+                              TextureLayout::CopyDest);
     }
     FlushBarriers();
 
@@ -672,13 +672,13 @@ void CommandContext::Copy(const Texture& source,
         regionSubresource.aspect = aspects;
         EnqueueTextureBarrier(source,
                               regionSubresource,
-                              RHIBarrierSync::Copy,
-                              RHIBarrierAccess::CopySource,
-                              RHITextureLayout::CopySource);
+                              BarrierSync::Copy,
+                              BarrierAccess::CopySource,
+                              TextureLayout::CopySource);
     }
 
     // Waits on previous accesses to the dest.
-    SynchronizeBufferAccesses(RHIBarrierSync::Copy, RHIBarrierAccess::CopyDest);
+    SynchronizeBufferAccesses(BarrierSync::Copy, BarrierAccess::CopyDest);
     FlushBarriers();
 
     RHITexture& sourceRHI = graphics->GetRHITexture(source.handle);
@@ -987,7 +987,7 @@ void CommandContext::BuildBLAS(const AccelerationStructure& accelerationStructur
     };
     Buffer scratchBuffer = CreateTemporaryBuffer(scratchBufferDesc);
 
-    SynchronizeBufferAccesses(RHIBarrierSync::BuildAccelerationStructure, RHIBarrierAccess::AccelerationStructureWrite);
+    SynchronizeBufferAccesses(BarrierSync::BuildAccelerationStructure, BarrierAccess::AccelerationStructureWrite);
     FlushBarriers();
     cmdList->BuildBLAS(graphics->GetRHIAccelerationStructure(accelerationStructure.handle),
                        graphics->GetRHIBuffer(scratchBuffer.handle));
@@ -1002,17 +1002,17 @@ void CommandContext::BuildTLAS(const AccelerationStructure& accelerationStructur
               "BuildTLAS only accepts top level acceleration structures...");
     VEX_CHECK(!desc.instances.empty(), "Cannot build an empty TLAS...");
 
-    std::vector<NonNullPtr<RHIAccelerationStructure>> perInstanceBLAS;
-    perInstanceBLAS.reserve(desc.instances.size());
+    std::vector<RHITLASInstanceDesc> rhiInstances;
+    rhiInstances.reserve(desc.instances.size());
     for (const TLASInstanceDesc& tlasInstanceDesc : desc.instances)
     {
-        perInstanceBLAS.push_back(graphics->GetRHIAccelerationStructure(tlasInstanceDesc.blas.handle));
+        rhiInstances.push_back({
+            .instance = tlasInstanceDesc.instance,
+            .blas = graphics->GetRHIAccelerationStructure(tlasInstanceDesc.blas.handle),
+        });
     }
 
-    RHITLASBuildDesc rhiTLASDesc{
-        .instances = desc.instances,
-        .perInstanceBLAS = perInstanceBLAS,
-    };
+    RHITLASBuildDesc rhiTLASDesc{ .instances = rhiInstances };
 
     RHIAccelerationStructure& accelStruct = graphics->GetRHIAccelerationStructure(accelerationStructure.handle);
     std::vector<std::byte> instanceData = accelStruct.GetInstanceBufferData(rhiTLASDesc);
@@ -1034,7 +1034,7 @@ void CommandContext::BuildTLAS(const AccelerationStructure& accelerationStructur
         .usage = BufferUsage::Scratch,
     });
 
-    SynchronizeBufferAccesses(RHIBarrierSync::BuildAccelerationStructure, RHIBarrierAccess::AccelerationStructureWrite);
+    SynchronizeBufferAccesses(BarrierSync::BuildAccelerationStructure, BarrierAccess::AccelerationStructureWrite);
     FlushBarriers();
     cmdList->BuildTLAS(accelStruct,
                        graphics->GetRHIBuffer(scratchBuffer.handle),
@@ -1047,7 +1047,7 @@ void CommandContext::ExecuteInDrawContext(const DrawResourceBinding& drawBinding
                                           const std::function<void()>& callback)
 {
     BindingUtil::ValidateDrawResourceBindings(drawBindings, true);
-    InferResourceBarriers(RHIBarrierSync::AllGraphics, trackedResources);
+    InferResourceBarriers(BarrierSync::AllGraphics, trackedResources);
     BarrierDrawResources(drawBindings, nullptr);
 
     RHIDrawResources drawResources =
@@ -1095,30 +1095,29 @@ void CommandContext::DestroyResourceAfterExecution(const AccelerationStructure& 
     temporaryAccelerationStructures.emplace_back(as);
 }
 
-void CommandContext::Barrier(const Buffer&, RHIBarrierAccess access)
+void CommandContext::Barrier(const Buffer&, BarrierAccess access)
 {
     EnqueueGlobalBarrier({
-        .srcSync = RHIBarrierSync::AllCommands,
-        .dstSync = RHIBarrierSync::AllCommands,
-        .srcAccess = RHIBarrierAccess::MemoryWrite,
+        .srcSync = BarrierSync::AllCommands,
+        .dstSync = BarrierSync::AllCommands,
+        .srcAccess = BarrierAccess::MemoryWrite,
         .dstAccess = access,
     });
 }
 
-void CommandContext::Barrier(const Texture& texture, RHIBarrierAccess access, const TextureSubresource& subresource)
+void CommandContext::Barrier(const Texture& texture, BarrierAccess access, const TextureSubresource& subresource)
 {
-    EnqueueTextureBarrier(texture, subresource, RHIBarrierSync::AllCommands, access, RHIAccessToRHILayout(access));
+    EnqueueTextureBarrier(texture, subresource, BarrierSync::AllCommands, access, AccessToTextureLayout(access));
 }
 
-void CommandContext::Barrier(const AccelerationStructure& as, RHIBarrierAccess access)
+void CommandContext::Barrier(const AccelerationStructure& as, BarrierAccess access)
 {
-    VEX_CHECK(
-        access == RHIBarrierAccess::AccelerationStructureRead || access == RHIBarrierAccess::AccelerationStructureWrite,
-        "An acceleration structure can only have Acceleration structure accesses.");
+    VEX_CHECK(access == BarrierAccess::AccelerationStructureRead || access == BarrierAccess::AccelerationStructureWrite,
+              "An acceleration structure can only have Acceleration structure accesses.");
     EnqueueGlobalBarrier({
-        .srcSync = RHIBarrierSync::BuildAccelerationStructure,
-        .dstSync = RHIBarrierSync::AllCommands,
-        .srcAccess = RHIBarrierAccess::AccelerationStructureWrite,
+        .srcSync = BarrierSync::BuildAccelerationStructure,
+        .dstSync = BarrierSync::AllCommands,
+        .srcAccess = BarrierAccess::AccelerationStructureWrite,
         .dstAccess = access,
     });
 }
@@ -1133,9 +1132,9 @@ TextureStateMap& CommandContext::GetOrFetchTextureState(TextureHandle handle)
     auto [it, inserted] = textureStates.try_emplace(handle, TextureStateMap{});
     if (inserted)
     {
-        it->second.SetUniform(RHITextureState{ .sync = RHIBarrierSync::None,
-                                               .access = RHIBarrierAccess::NoAccess,
-                                               .layout = RHITextureLayout::Common });
+        it->second.SetUniform(RHITextureState{ .sync = BarrierSync::None,
+                                               .access = BarrierAccess::NoAccess,
+                                               .layout = TextureLayout::Common });
     }
     return it->second;
 }
@@ -1156,9 +1155,9 @@ void CommandContext::FlushBarriers()
 
 void CommandContext::EnqueueTextureBarrier(const Texture& texture,
                                            const TextureSubresource& subresource,
-                                           RHIBarrierSync dstSync,
-                                           RHIBarrierAccess dstAccess,
-                                           RHITextureLayout dstLayout)
+                                           BarrierSync dstSync,
+                                           BarrierAccess dstAccess,
+                                           TextureLayout dstLayout)
 {
     TextureStateMap& textureStateMap = GetOrFetchTextureState(texture.handle);
     RHITexture& rhiTexture = graphics->GetRHITexture(texture.handle);
@@ -1170,10 +1169,10 @@ void CommandContext::EnqueueTextureBarrier(const Texture& texture,
                                             RHITextureBarrier barrier{
                                                 .texture = rhiTexture,
                                                 .subresource = section,
-                                                .srcSync = srcState.sync,
-                                                .dstSync = dstSync,
-                                                .srcAccess = srcState.access,
-                                                .dstAccess = dstAccess,
+                                                .barrier = { .srcSync = srcState.sync,
+                                                             .dstSync = dstSync,
+                                                             .srcAccess = srcState.access,
+                                                             .dstAccess = dstAccess },
                                                 .srcLayout = srcState.layout,
                                                 .dstLayout = dstLayout,
                                             };
@@ -1210,29 +1209,29 @@ void CommandContext::EnqueueTextureBarrier(const Texture& texture,
                         });
 }
 
-void CommandContext::EnqueueGlobalBarrier(const RHIGlobalBarrier& globalBarrier)
+void CommandContext::EnqueueGlobalBarrier(const GlobalBarrier& globalBarrier)
 {
     pendingGlobalBarriers.push_back(globalBarrier);
 }
 
-void CommandContext::SynchronizeBufferAccesses(RHIBarrierSync syncStage,
-                                               RHIBarrierAccess writeAccess,
+void CommandContext::SynchronizeBufferAccesses(BarrierSync syncStage,
+                                               BarrierAccess writeAccess,
                                                bool readsAccelerationStructure)
 {
     const u64 stage = std::to_underlying(syncStage);
-    const bool isWrite = writeAccess != RHIBarrierAccess::NoAccess;
+    const bool isWrite = writeAccess != BarrierAccess::NoAccess;
     const bool needsAccelerationStructureSync = readsAccelerationStructure ||
-                                                syncStage == RHIBarrierSync::BuildAccelerationStructure ||
-                                                syncStage == RHIBarrierSync::RayTracing;
+                                                syncStage == BarrierSync::BuildAccelerationStructure ||
+                                                syncStage == BarrierSync::RayTracing;
     // Read after write: only the first access from each stage needs to wait.
     // Operations that write already wait on all previous work (see below), so also make previous writes visible to what
     // they read. This is required to read back a buffer that was written by an untracked access.
     if (!bufferWriteSyncedStages.test(stage) || isWrite)
     {
         EnqueueGlobalBarrier({
-            .srcSync = RHIBarrierSync::AllCommands,
+            .srcSync = BarrierSync::AllCommands,
             .dstSync = syncStage,
-            .srcAccess = RHIBarrierAccess::MemoryWrite,
+            .srcAccess = BarrierAccess::MemoryWrite,
             .dstAccess = CommandContext_Internal::GetBufferReadAccess(syncStage),
         });
         bufferWriteSyncedStages.set(stage);
@@ -1240,10 +1239,10 @@ void CommandContext::SynchronizeBufferAccesses(RHIBarrierSync syncStage,
     if (needsAccelerationStructureSync && !accelerationStructureSyncedStages.test(stage))
     {
         EnqueueGlobalBarrier({
-            .srcSync = RHIBarrierSync::AllCommands,
+            .srcSync = BarrierSync::AllCommands,
             .dstSync = syncStage,
-            .srcAccess = RHIBarrierAccess::AccelerationStructureWrite,
-            .dstAccess = RHIBarrierAccess::AccelerationStructureRead,
+            .srcAccess = BarrierAccess::AccelerationStructureWrite,
+            .dstAccess = BarrierAccess::AccelerationStructureRead,
         });
         accelerationStructureSyncedStages.set(stage);
     }
@@ -1252,9 +1251,9 @@ void CommandContext::SynchronizeBufferAccesses(RHIBarrierSync syncStage,
     if (isWrite)
     {
         EnqueueGlobalBarrier({
-            .srcSync = RHIBarrierSync::AllCommands,
+            .srcSync = BarrierSync::AllCommands,
             .dstSync = syncStage,
-            .srcAccess = RHIBarrierAccess::MemoryRead,
+            .srcAccess = BarrierAccess::MemoryRead,
             .dstAccess = writeAccess,
         });
         bufferWriteSyncedStages.reset();
@@ -1262,7 +1261,7 @@ void CommandContext::SynchronizeBufferAccesses(RHIBarrierSync syncStage,
     }
 }
 
-void CommandContext::InferResourceBarriers(RHIBarrierSync syncStage, Span<const ResourceBinding> resources)
+void CommandContext::InferResourceBarriers(BarrierSync syncStage, Span<const ResourceBinding> resources)
 {
     bool writesBuffers = false;
     bool readsAccelerationStructures = false;
@@ -1279,17 +1278,17 @@ void CommandContext::InferResourceBarriers(RHIBarrierSync syncStage, Span<const 
                      [this, syncStage](const TextureBinding& texBinding)
                      {
                          using enum TextureBindingUsage;
-                         RHIBarrierAccess access;
-                         RHITextureLayout layout;
+                         BarrierAccess access;
+                         TextureLayout layout;
                          switch (texBinding.usage)
                          {
                          case ShaderRead:
-                             access = RHIBarrierAccess::ShaderRead;
-                             layout = RHITextureLayout::ShaderRead;
+                             access = BarrierAccess::ShaderRead;
+                             layout = TextureLayout::ShaderRead;
                              break;
                          case ShaderReadWrite:
-                             access = RHIBarrierAccess::ShaderReadWrite;
-                             layout = RHITextureLayout::ShaderReadWrite;
+                             access = BarrierAccess::ShaderReadWrite;
+                             layout = TextureLayout::ShaderReadWrite;
                              break;
                          default:
                              VEX_LOG(Fatal, "Invalid usage for texture binding {}...", texBinding.texture.desc.name);
@@ -1303,7 +1302,7 @@ void CommandContext::InferResourceBarriers(RHIBarrierSync syncStage, Span<const 
     }
 
     SynchronizeBufferAccesses(syncStage,
-                              writesBuffers ? RHIBarrierAccess::ShaderReadWrite : RHIBarrierAccess::NoAccess,
+                              writesBuffers ? BarrierAccess::ShaderReadWrite : BarrierAccess::NoAccess,
                               readsAccelerationStructures);
 }
 
@@ -1333,7 +1332,7 @@ std::optional<RHIDrawResources> CommandContext::PrepareDrawCall(DrawDesc desc,
                                                                 std::optional<IndexFormat> indexFormat)
 {
     BindingUtil::ValidateDrawResourceBindings(drawBindings, desc.pixelShader.has_value());
-    InferResourceBarriers(RHIBarrierSync::AllGraphics, trackedResources);
+    InferResourceBarriers(BarrierSync::AllGraphics, trackedResources);
     BarrierDrawResources(drawBindings, &desc.depthStencilState);
 
     RHIDrawResources drawResources =
@@ -1377,7 +1376,7 @@ std::optional<RHIDrawResources> CommandContext::PrepareDispatchMeshCall(Dispatch
                                                                         Span<const ResourceBinding> trackedResources)
 {
     BindingUtil::ValidateDrawResourceBindings(drawBindings, desc.pixelShader.has_value());
-    InferResourceBarriers(RHIBarrierSync::AllGraphics, trackedResources);
+    InferResourceBarriers(BarrierSync::AllGraphics, trackedResources);
     BarrierDrawResources(drawBindings, &desc.depthStencilState);
 
     RHIDrawResources drawResources =
@@ -1417,32 +1416,32 @@ void CommandContext::BarrierDrawResources(const DrawResourceBinding& drawBinding
     {
         EnqueueTextureBarrier(rt.texture,
                               rt.GetSubresourceForBarrier(),
-                              RHIBarrierSync::RenderTarget,
-                              RHIBarrierAccess::RenderTarget,
-                              RHITextureLayout::RenderTarget);
+                              BarrierSync::RenderTarget,
+                              BarrierAccess::RenderTarget,
+                              TextureLayout::RenderTarget);
     }
     if (drawBindings.depthStencil)
     {
         // Use the draw desc (we use it to deduce the strictest access/layout the barrier needs).
         // If no draw desc was passed, we use the most conservative access/layout.
-        RHIBarrierAccess depthAccess;
+        BarrierAccess depthAccess;
         if (depthStencilState && !depthStencilState->depthWriteEnabled)
         {
-            depthAccess = RHIBarrierAccess::DepthStencilRead;
+            depthAccess = BarrierAccess::DepthStencilRead;
         }
         else
         {
             depthAccess = !depthStencilState || depthStencilState->depthTestEnabled
-                              ? RHIBarrierAccess::DepthStencilReadWrite
-                              : RHIBarrierAccess::DepthStencilWrite;
+                              ? BarrierAccess::DepthStencilReadWrite
+                              : BarrierAccess::DepthStencilWrite;
         }
-        const RHITextureLayout depthLayout = !depthStencilState || depthStencilState->depthWriteEnabled
-                                                 ? RHITextureLayout::DepthStencilWrite
-                                                 : RHITextureLayout::DepthStencilRead;
+        const TextureLayout depthLayout = !depthStencilState || depthStencilState->depthWriteEnabled
+                                              ? TextureLayout::DepthStencilWrite
+                                              : TextureLayout::DepthStencilRead;
 
         EnqueueTextureBarrier(drawBindings.depthStencil->texture,
                               drawBindings.depthStencil->GetSubresourceForBarrier(),
-                              RHIBarrierSync::DepthStencil,
+                              BarrierSync::DepthStencil,
                               depthAccess,
                               depthLayout);
     }

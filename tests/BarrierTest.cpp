@@ -193,7 +193,7 @@ TEST_F(BarrierTest, ExplicitBarrierAfterUntrackedWrite)
 
     // Untracked writes are invisible to Vex (it has no way of knowing), we must manually synchronize them.
     Produce(ctx, source, FirstSeed, SlowIterationCount, false);
-    ctx.Barrier(source, RHIBarrierAccess::ShaderRead);
+    ctx.Barrier(source, BarrierAccess::ShaderRead);
     Consume(ctx, source, destination, 0);
 
     BufferReadbackContext readbackContext = ctx.EnqueueDataReadback(destination);
