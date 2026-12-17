@@ -16,9 +16,9 @@
 #include <Vex/Core/TextureSampler.h>
 #include <Vex/Core/Utility/MaybeUninitialized.h>
 #include <Vex/Core/Utility/MoveOnlyFunction.h>
-#include <Vex/Graphics/PipelineStateCache.h>
-#include <Vex/Graphics/ResourceCleanup.h>
-#include <Vex/Graphics/TextureStateMap.h>
+#include <Vex/Framework/PipelineStateCache.h>
+#include <Vex/Framework/ResourceCleanup.h>
+#include <Vex/Framework/TextureStateMap.h>
 
 #include <Vex/RHI/MappedMemory.h>
 #include <Vex/RHI/RHIFwd.h>

@@ -1,7 +1,7 @@
 ﻿#include "ResourceBindingUtils.h"
 
 #include <Vex/Core/Utility/Visitor.h>
-#include <Vex/Graphics/Graphics.h>
+#include <Vex/Framework/Graphics.h>
 
 namespace vex
 {

@@ -1,4 +1,4 @@
-add_library(VexGraphics OBJECT
+add_library(VexFramework OBJECT
     CommandContext.cpp
     Graphics.cpp
     PipelineStateCache.cpp
@@ -7,6 +7,6 @@ add_library(VexGraphics OBJECT
     ResourceReadbackContext.cpp
     TextureStateMap.cpp
 )
-vex_setup_module(VexGraphics
+vex_setup_module(VexFramework
     MODULES VexCore VexRHI
 )
