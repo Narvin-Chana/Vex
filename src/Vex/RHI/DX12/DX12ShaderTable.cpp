@@ -1,8 +1,9 @@
 #include "DX12ShaderTable.h"
 
 #include <Vex/Core/Utility/ByteUtils.h>
-#include <Vex/RHI/DX12/DX12Buffer.h>
 #include <VexMacros.h>
+
+#include <Vex/RHI/DX12/DX12Buffer.h>
 
 namespace vex::dx12
 {

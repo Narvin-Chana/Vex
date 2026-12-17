@@ -5,6 +5,12 @@
 
 #include <Vex/Core/Utility/Algorithms.h>
 #include <Vex/Core/Utility/ByteUtils.h>
+
+#include <Vex/RHI/DrawHelpers.h>
+#include <Vex/RHI/RHIBindings.h>
+#include <Vex/RHI/RHIPhysicalDevice.h>
+#include <Vex/RHI/RayTracing.h>
+
 #include <Vex/RHI/Vulkan/VkAccelerationStructure.h>
 #include <Vex/RHI/Vulkan/VkBarrier.h>
 #include <Vex/RHI/Vulkan/VkBuffer.h>
@@ -17,11 +23,6 @@
 #include <Vex/RHI/Vulkan/VkScopedGPUEvent.h>
 #include <Vex/RHI/Vulkan/VkTexture.h>
 #include <Vex/RHI/Vulkan/VkTimestampQueryPool.h>
-
-#include <Vex/RHI/DrawHelpers.h>
-#include <Vex/RHI/RHIBindings.h>
-#include <Vex/RHI/RHIPhysicalDevice.h>
-#include <Vex/RHI/RayTracing.h>
 
 namespace vex::vk
 {

@@ -3,10 +3,11 @@
 #include <unordered_map>
 
 #include <Vex/Core/Utility/NonNullPtr.h>
-#include <Vex/RHI/Vulkan/VkDescriptorSet.h>
-#include <Vex/RHI/Vulkan/VkHeaders.h>
 
 #include <Vex/RHI/RHIDescriptorPool.h>
+
+#include <Vex/RHI/Vulkan/VkDescriptorSet.h>
+#include <Vex/RHI/Vulkan/VkHeaders.h>
 
 namespace vex::vk
 {

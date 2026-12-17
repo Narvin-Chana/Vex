@@ -1,10 +1,11 @@
 ﻿#pragma once
 
 #include <Vex/Core/Logger.h>
-#include <Vex/RHI/Vulkan/VkHeaders.h>
-#include <Vex/RHI/Vulkan/VkMacros.h>
 
 #include <Vex/RHI/TextureSampler.h>
+
+#include <Vex/RHI/Vulkan/VkHeaders.h>
+#include <Vex/RHI/Vulkan/VkMacros.h>
 
 namespace vex::vk
 {

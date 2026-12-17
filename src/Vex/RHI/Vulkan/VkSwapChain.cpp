@@ -5,17 +5,18 @@
 
 #include <Vex/Core/Platform/PlatformWindow.h>
 #include <Vex/Core/Utility/Formattable.h>
-#include <Vex/RHI/Vulkan/VkCommandQueue.h>
-#include <Vex/RHI/Vulkan/VkErrorHandler.h>
-#include <Vex/RHI/Vulkan/VkFormats.h>
-#include <Vex/RHI/Vulkan/VkGPUContext.h>
-#include <Vex/RHI/Vulkan/VkHeaders.h>
 
 #include <Vex/RHI/RHIImpl/RHI.h>
 #include <Vex/RHI/RHIImpl/RHICommandList.h>
 #include <Vex/RHI/RHIImpl/RHIFence.h>
 #include <Vex/RHI/RHIImpl/RHITexture.h>
 #include <Vex/RHI/Synchronization.h>
+
+#include <Vex/RHI/Vulkan/VkCommandQueue.h>
+#include <Vex/RHI/Vulkan/VkErrorHandler.h>
+#include <Vex/RHI/Vulkan/VkFormats.h>
+#include <Vex/RHI/Vulkan/VkGPUContext.h>
+#include <Vex/RHI/Vulkan/VkHeaders.h>
 
 namespace vex::vk
 {

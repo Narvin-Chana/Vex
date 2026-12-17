@@ -4,9 +4,10 @@
 
 #include <Vex/Core/Utility/Hash.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
-#include <Vex/RHI/Vulkan/VkHeaders.h>
 
 #include <Vex/RHI/RHITexture.h>
+
+#include <Vex/RHI/Vulkan/VkHeaders.h>
 
 namespace vex
 {

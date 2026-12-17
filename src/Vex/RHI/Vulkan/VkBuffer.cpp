@@ -1,14 +1,15 @@
 ﻿#include "VkBuffer.h"
 
 #include <Vex/Core/Utility/Formattable.h>
+
+#include <Vex/RHI/Buffer.h>
+#include <Vex/RHI/PhysicalDevice.h>
+
 #include <Vex/RHI/Vulkan/VkAllocator.h>
 #include <Vex/RHI/Vulkan/VkCommandQueue.h>
 #include <Vex/RHI/Vulkan/VkDebug.h>
 #include <Vex/RHI/Vulkan/VkErrorHandler.h>
 #include <Vex/RHI/Vulkan/VkGPUContext.h>
-
-#include <Vex/RHI/Buffer.h>
-#include <Vex/RHI/PhysicalDevice.h>
 
 namespace vex::vk
 {

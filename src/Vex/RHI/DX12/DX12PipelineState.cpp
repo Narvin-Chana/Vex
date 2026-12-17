@@ -2,9 +2,6 @@
 
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Platform/Windows/HRChecker.h>
-#include <Vex/RHI/DX12/DX12DeferredRelease.h>
-#include <Vex/RHI/DX12/DX12Formats.h>
-#include <Vex/RHI/DX12/DX12GraphicsPipeline.h>
 
 #include <Vex/RHI/GraphicsPipeline.h>
 #include <Vex/RHI/RHIImpl/RHIAccelerationStructure.h>
@@ -12,6 +9,10 @@
 #include <Vex/RHI/RHIImpl/RHIResourceLayout.h>
 #include <Vex/RHI/RHIImpl/RHITexture.h>
 #include <Vex/RHI/ShaderView.h>
+
+#include <Vex/RHI/DX12/DX12DeferredRelease.h>
+#include <Vex/RHI/DX12/DX12Formats.h>
+#include <Vex/RHI/DX12/DX12GraphicsPipeline.h>
 
 namespace vex::dx12
 {

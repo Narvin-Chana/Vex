@@ -4,6 +4,7 @@
 
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Platform/Windows/HRChecker.h>
+
 #include <Vex/RHI/DX12/DX12Headers.h>
 
 namespace vex::dx12

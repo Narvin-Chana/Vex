@@ -1,8 +1,9 @@
 ﻿#pragma once
 #include <Vex/Core/Containers/Span.h>
-#include <Vex/RHI/Vulkan/VkBuffer.h>
 
 #include <Vex/RHI/RHIFwd.h>
+
+#include <Vex/RHI/Vulkan/VkBuffer.h>
 
 namespace vex::vk
 {

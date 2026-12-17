@@ -1,6 +1,7 @@
 #include "DX12AccelerationStructure.h"
 
 #include <Vex/Core/Utility/ByteUtils.h>
+
 #include <Vex/RHI/DX12/DX12Buffer.h>
 
 namespace vex::dx12

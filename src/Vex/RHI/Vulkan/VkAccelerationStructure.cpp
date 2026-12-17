@@ -1,10 +1,10 @@
 #include "VkAccelerationStructure.h"
 
+#include <Vex/RHI/PhysicalDevice.h>
+
 #include <Vex/RHI/Vulkan/VkBuffer.h>
 #include <Vex/RHI/Vulkan/VkErrorHandler.h>
 #include <Vex/RHI/Vulkan/VkGPUContext.h>
-
-#include <Vex/RHI/PhysicalDevice.h>
 
 namespace vex::vk
 {

@@ -1,9 +1,10 @@
 ﻿#pragma once
 
 #include <Vex/Core/Types.h>
-#include <Vex/RHI/Vulkan/VkHeaders.h>
 
 #include <Vex/RHI/QueueType.h>
+
+#include <Vex/RHI/Vulkan/VkHeaders.h>
 
 namespace vex::vk
 {

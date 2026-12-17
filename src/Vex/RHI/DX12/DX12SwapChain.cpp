@@ -3,14 +3,15 @@
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Platform/Windows/HRChecker.h>
 #include <Vex/Core/Utility/Formattable.h>
-#include <Vex/RHI/DX12/DX12Formats.h>
-#include <Vex/RHI/DX12/DXGIFactory.h>
 
 #include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/RHI/RHIImpl/RHI.h>
 #include <Vex/RHI/RHIImpl/RHICommandList.h>
 #include <Vex/RHI/RHIImpl/RHITexture.h>
 #include <Vex/RHI/Synchronization.h>
+
+#include <Vex/RHI/DX12/DX12Formats.h>
+#include <Vex/RHI/DX12/DXGIFactory.h>
 
 namespace vex::dx12
 {
