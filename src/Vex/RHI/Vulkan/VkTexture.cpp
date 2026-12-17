@@ -421,6 +421,7 @@ void RHITexture::FreeAllocation()
     if (allocator)
     {
         allocator->FreeResource(allocation);
+        allocation = {};
     }
 #else
     Impl().memory.release();
