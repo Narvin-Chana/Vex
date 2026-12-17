@@ -12,6 +12,7 @@
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/Concepts.h>
 #include <Vex/Core/Utility/EnumFlags.h>
+#include <Vex/Framework/ResourceHandles.h>
 #include <VexMacros.h>
 
 #include <Vex/RHI/RHIFwd.h>

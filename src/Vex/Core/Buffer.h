@@ -5,7 +5,6 @@
 #include <Vex/Core/Resource.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/EnumFlags.h>
-#include <Vex/Core/Utility/Handle.h>
 
 namespace vex
 {
@@ -104,25 +103,6 @@ struct BufferDesc
                                                Flags<BufferUsage> usageFlags = BufferUsage::None);
     // Creates a GPUOnly buffer usable as a StructuredBuffer or ByteAddressBuffer.
     static BufferDesc CreateGenericBufferDesc(std::string name, u64 byteSize, bool readWrite = false);
-};
-
-// Strongly defined type represents a buffer.
-// We use a struct (instead of a typedef/using) to enforce compile-time correctness of handles.
-struct BufferHandle : Handle64<BufferHandle>
-{
-};
-
-inline constexpr BufferHandle GInvalidBufferHandle{};
-
-struct Buffer final
-{
-    BufferHandle handle;
-    BufferDesc desc;
-
-    constexpr bool operator==(const Buffer& other) const
-    {
-        return handle == other.handle;
-    }
 };
 
 inline constexpr u64 GBufferWholeSize = ~static_cast<u64>(0);
