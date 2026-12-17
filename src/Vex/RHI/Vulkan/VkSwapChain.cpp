@@ -6,7 +6,6 @@
 #include <Vex/Core/Platform/PlatformWindow.h>
 #include <Vex/Core/Utility/Formattable.h>
 
-#include <Vex/RHI/RHIImpl/RHI.h>
 #include <Vex/RHI/RHIImpl/RHICommandList.h>
 #include <Vex/RHI/RHIImpl/RHIFence.h>
 #include <Vex/RHI/Synchronization.h>
@@ -16,6 +15,7 @@
 #include <Vex/RHI/Vulkan/VkFormats.h>
 #include <Vex/RHI/Vulkan/VkGPUContext.h>
 #include <Vex/RHI/Vulkan/VkHeaders.h>
+#include <Vex/RHI/Vulkan/VkRHI.h>
 #include <Vex/RHI/Vulkan/VkTexture.h>
 
 namespace vex::vk
@@ -255,7 +255,7 @@ SyncToken VkSwapChain::Present(u8 frameIndex,
     // Also wait for work on other queues which wrote to the present texture.
     for (const SyncToken& dependency : dependencies)
     {
-        rhi.AddDependencyWait(waitSemaphores, dependency);
+        rhi.Impl().AddDependencyWait(waitSemaphores, dependency);
     }
 
     // Signal the present binary semaphore (we only want to present once rendering work is done).
@@ -264,8 +264,10 @@ SyncToken VkSwapChain::Present(u8 frameIndex,
         .stageMask = ::vk::PipelineStageFlagBits2::eAllCommands,
     };
 
-    SyncToken syncToken =
-        rhi.SubmitToQueue(commandList->GetQueue(), { &cmdBufferSubmitInfo, 1 }, waitSemaphores, { presentSignalInfo });
+    SyncToken syncToken = rhi.Impl().SubmitToQueue(commandList->GetQueue(),
+                                                   { &cmdBufferSubmitInfo, 1 },
+                                                   waitSemaphores,
+                                                   { presentSignalInfo });
 
     // Present now that we've submitted the present copy work.
     ::vk::PresentInfoKHR presentInfo = {
