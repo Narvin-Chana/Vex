@@ -43,8 +43,13 @@ VULKAN_HPP_DEFAULT_DISPATCH_LOADER_DYNAMIC_STORAGE
 namespace vex::vk
 {
 
-VkRHI::VkRHI(const PlatformWindowHandle& windowHandle, bool enableGPUDebugLayer, bool enableGPUBasedValidation)
+VkRHI::VkRHI(const CreateRHIDesc& desc)
+    : RHI(desc)
 {
+    const PlatformWindowHandle& windowHandle = desc.windowHandle;
+    const bool enableGPUDebugLayer = desc.creation.enableGPUDebugLayer;
+    const bool enableGPUBasedValidation = desc.creation.enableGPUBasedValidation;
+
     // Reset global dispatcher, avoids potentially using stale pointers if a VulkanRHI was created previously.
     VULKAN_HPP_DEFAULT_DISPATCHER.init();
 
@@ -163,9 +168,6 @@ VkRHI::VkRHI(const PlatformWindowHandle& windowHandle, bool enableGPUDebugLayer,
         debugUtilsMessenger = VEX_VK_CHECK <<= instance->createDebugUtilsMessengerEXTUnique(debugCreateInfo);
     }
 
-    // Only activate setting debug names if the debug layer is active. Otherwise Vulkan will error out.
-    GEnableDebugName = enableGPUDebugLayer;
-
     if (hasValidWindowHandle)
     {
         // TODO: a single surface created from one window handle does not allow for multi-window rendering, surfaces and
@@ -277,7 +279,7 @@ namespace vex
 
 std::unique_ptr<RHI> RHI::CreateBackend(const CreateRHIDesc& desc)
 {
-    return std::make_unique<vk::VkRHI>(desc.windowHandle, desc.enableGPUDebugLayer, desc.enableGPUBasedValidation);
+    return std::make_unique<vk::VkRHI>(desc);
 }
 
 std::vector<std::unique_ptr<RHIPhysicalDevice>> RHI::EnumeratePhysicalDevices()
@@ -492,6 +494,7 @@ void RHI::InitDevice(std::unique_ptr<RHIPhysicalDevice> selectedDevice)
     self.ctx = std::make_unique<vk::VkGPUContext>(
         VEX_VK_CHECK <<= physDevice.createDeviceUnique(deviceCreateInfoChain.get<::vk::DeviceCreateInfo>()),
         physicalDevice->Impl(),
+        settings,
         *surface,
         self.queues[QueueType::Graphics]);
     const ::vk::UniqueDevice& device = self.ctx->device;
@@ -510,7 +513,7 @@ void RHI::InitDevice(std::unique_ptr<RHIPhysicalDevice> selectedDevice)
             .family = static_cast<u32>(graphicsQueueFamily),
             .queue = device->getQueue(graphicsQueueFamily, 0),
         };
-        vk::SetDebugName(*device, device->getQueue(graphicsQueueFamily, 0), "Graphics Queue");
+        vk::SetDebugName(*self.ctx, device->getQueue(graphicsQueueFamily, 0), "Graphics Queue");
     }
     // When we have a surface we should have a graphics queue family
     else if (surface)
@@ -525,7 +528,7 @@ void RHI::InitDevice(std::unique_ptr<RHIPhysicalDevice> selectedDevice)
             .family = static_cast<u32>(computeQueueFamily),
             .queue = device->getQueue(computeQueueFamily, 0),
         };
-        vk::SetDebugName(*device, device->getQueue(computeQueueFamily, 0), "Compute Queue");
+        vk::SetDebugName(*self.ctx, device->getQueue(computeQueueFamily, 0), "Compute Queue");
     }
 
     if (copyQueueFamily != -1)
@@ -535,7 +538,7 @@ void RHI::InitDevice(std::unique_ptr<RHIPhysicalDevice> selectedDevice)
             .family = static_cast<u32>(copyQueueFamily),
             .queue = device->getQueue(copyQueueFamily, 0),
         };
-        vk::SetDebugName(*device, device->getQueue(copyQueueFamily, 0), "Copy Queue");
+        vk::SetDebugName(*self.ctx, device->getQueue(copyQueueFamily, 0), "Copy Queue");
     }
 
     self.fences = { vk::VkFence(*device), vk::VkFence(*device), vk::VkFence(*device) };
@@ -569,12 +572,12 @@ RHICommandPool RHI::CreateCommandPool()
 
 RHIGraphicsPipelineState RHI::CreateGraphicsPipelineState(std::string name, const GraphicsPSOKey& key)
 {
-    return { std::move(name), key, *Impl().ctx->device, *Impl().PSOCache };
+    return { std::move(name), key, Impl().ctx, *Impl().PSOCache };
 }
 
 RHIComputePipelineState RHI::CreateComputePipelineState(std::string name, const ComputePSOKey& key)
 {
-    return { std::move(name), key, *Impl().ctx->device, *Impl().PSOCache };
+    return { std::move(name), key, Impl().ctx, *Impl().PSOCache };
 }
 
 RHIRayTracingPipelineState RHI::CreateRayTracingPipelineState(std::string name, const RayTracingPSOKey& key)
@@ -767,10 +770,5 @@ std::vector<PhysicalDeviceInfo> GetSupportedDevices()
         }
     }
     return infos;
-}
-
-void RHI::SetGPUScopedEventsEnabled(bool enabled)
-{
-    Impl().ctx->emitGPUScopedEvents = enabled;
 }
 } // namespace vex

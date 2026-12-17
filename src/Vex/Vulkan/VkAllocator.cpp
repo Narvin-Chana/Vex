@@ -132,7 +132,7 @@ void VkAllocator::OnPageAllocated(PageHandle handle, u32 memoryTypeIndex)
     }
 
     SetDebugName(
-        *ctx->device,
+        *ctx,
         allocatedMemory,
         std::format("Allocated Memory Page (type: {}, handle: {})", memoryTypeIndex, handle.GetIndex()).c_str());
 

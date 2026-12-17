@@ -24,7 +24,7 @@ namespace vex::dx12
 class DX12RHI final : public RHI
 {
 public:
-    DX12RHI(const PlatformWindowHandle& windowHandle, bool enableGPUDebugLayer, bool enableGPUBasedValidation);
+    explicit DX12RHI(const CreateRHIDesc& desc);
     ~DX12RHI();
 
     ComPtr<DX12Device>& GetNativeDevice() const;
@@ -35,8 +35,6 @@ public:
         ~LiveObjectsReporter();
     };
     std::optional<LiveObjectsReporter> liveObjectsReporter;
-
-    bool enableGPUDebugLayer = false;
 
     std::unique_ptr<DX12GPUContext> ctx;
 

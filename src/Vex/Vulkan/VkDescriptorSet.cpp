@@ -80,7 +80,7 @@ VkDescriptorSet::VkDescriptorSet(NonNullPtr<VkGPUContext> ctx,
 
     descriptorSet = std::move(descSets[0]);
 
-    SetDebugName(*ctx->device, *descriptorSet, "Bindful Descriptor Set");
+    SetDebugName(*ctx, *descriptorSet, "Bindful Descriptor Set");
 }
 
 void VkDescriptorSet::UpdateDescriptor(u32 index, ::vk::DescriptorImageInfo createInfo)
@@ -238,7 +238,7 @@ VkBindlessDescriptorSet::VkBindlessDescriptorSet(NonNullPtr<VkGPUContext> ctx,
 
     descriptorSet = std::move(descSets[0]);
 
-    SetDebugName(*ctx->device, *descriptorSet, "Bindless Descriptor Set");
+    SetDebugName(*ctx, *descriptorSet, "Bindless Descriptor Set");
 }
 
 void VkBindlessDescriptorSet::UpdateDescriptor(BindlessHandle targetDescriptor,

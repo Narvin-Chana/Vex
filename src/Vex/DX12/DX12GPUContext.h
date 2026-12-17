@@ -1,8 +1,8 @@
 #pragma once
 
-#include <atomic>
-
 #include <Vex/Core/Utility/NonNullPtr.h>
+
+#include <Vex/RHI/DeviceSettings.h>
 
 #include <Vex/DX12/DX12Headers.h>
 
@@ -14,7 +14,7 @@ struct DX12GPUContext
 {
     ComPtr<DX12Device> device;
     NonNullPtr<DX12PhysicalDevice> physicalDevice;
-    std::atomic<bool> emitGPUScopedEvents = !VEX_SHIPPING;
+    NonNullPtr<DeviceSettings> settings;
 };
 
 } // namespace vex::dx12
