@@ -8,9 +8,9 @@
 #include <Vex/Core/Utility/WString.h>
 
 #include <Vex/RHI/RHIDescriptorPool.h>
-#include <Vex/RHI/RHIImpl/RHIAllocator.h>
 #include <Vex/RHI/RHIImpl/RHIDescriptorPool.h>
 
+#include <Vex/DX12/DX12Allocator.h>
 #include <Vex/DX12/DX12Formats.h>
 #include <Vex/DX12/DX12GPUContext.h>
 #include <Vex/DX12/DX12PhysicalDevice.h>
@@ -288,12 +288,12 @@ DX12Texture::DX12Texture(NonNullPtr<DX12GPUContext> ctx, RHIAllocator& allocator
     }
 
 #if VEX_USE_CUSTOM_RESOURCE_ALLOCATOR
-    allocation = allocator.AllocateResource(texture,
-                                            texDesc,
-                                            desc.memoryLocality,
-                                            0,
-                                            D3D12_BARRIER_LAYOUT_UNDEFINED,
-                                            useFastTextureClear ? std::optional(clearValue) : std::nullopt);
+    allocation = allocator.Impl().AllocateResource(texture,
+                                                   texDesc,
+                                                   desc.memoryLocality,
+                                                   0,
+                                                   D3D12_BARRIER_LAYOUT_UNDEFINED,
+                                                   useFastTextureClear ? std::optional(clearValue) : std::nullopt);
 #else
     chk << ctx->device->CreateCommittedResource3(&heapProps,
                                                  D3D12_HEAP_FLAG_NONE,

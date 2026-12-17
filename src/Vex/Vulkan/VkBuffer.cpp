@@ -53,7 +53,7 @@ static ::vk::BufferUsageFlags GetVkBufferUsageFromDesc(const BufferDesc& desc)
     return flags;
 }
 
-VkBuffer::VkBuffer(NonNullPtr<VkGPUContext> ctx, VkAllocator& allocator, const BufferDesc& desc)
+VkBuffer::VkBuffer(NonNullPtr<VkGPUContext> ctx, RHIAllocator& allocator, const BufferDesc& desc)
     : RHIBuffer{ allocator, desc }
     , ctx{ ctx }
 {
@@ -83,7 +83,7 @@ VkBuffer::VkBuffer(NonNullPtr<VkGPUContext> ctx, VkAllocator& allocator, const B
     }
 
 #if VEX_USE_CUSTOM_RESOURCE_ALLOCATOR
-    auto [memory, newAllocation] = allocator.AllocateResource(desc.memoryLocality, reqs);
+    auto [memory, newAllocation] = allocator.Impl().AllocateResource(desc.memoryLocality, reqs);
     allocation = newAllocation;
     VEX_VK_CHECK << ctx->device->bindBufferMemory(*buffer, memory, allocation.memoryRange.offset);
 #else
@@ -102,7 +102,7 @@ VkBuffer::VkBuffer(NonNullPtr<VkGPUContext> ctx, VkAllocator& allocator, const B
     if (IsMappable())
     {
 #if VEX_USE_CUSTOM_RESOURCE_ALLOCATOR
-        mappedData = allocator.GetMappedDataFromAllocation(allocation);
+        mappedData = allocator.Impl().GetMappedDataFromAllocation(allocation);
 #else
         void* ptr = VEX_VK_CHECK <<= ctx->device->mapMemory(*memory, 0, VK_WHOLE_SIZE);
         mappedData = { static_cast<byte*>(ptr), desc.byteSize };

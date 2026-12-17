@@ -19,7 +19,7 @@ struct VkGPUContext;
 class VkBuffer final : public RHIBuffer
 {
 public:
-    VkBuffer(NonNullPtr<VkGPUContext> ctx, VkAllocator& allocator, const BufferDesc& desc);
+    VkBuffer(NonNullPtr<VkGPUContext> ctx, RHIAllocator& allocator, const BufferDesc& desc);
 
     ::vk::Buffer GetNativeBuffer() const;
     ::vk::DeviceAddress GetDeviceAddress() const;

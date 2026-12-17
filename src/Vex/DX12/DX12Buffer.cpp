@@ -6,9 +6,9 @@
 #include <VexMacros.h>
 
 #include <Vex/RHI/Buffer.h>
-#include <Vex/RHI/RHIImpl/RHIAllocator.h>
 #include <Vex/RHI/RHIImpl/RHIDescriptorPool.h>
 
+#include <Vex/DX12/DX12Allocator.h>
 #include <Vex/DX12/DX12GPUContext.h>
 #include <Vex/DX12/DX12PhysicalDevice.h>
 
@@ -80,7 +80,7 @@ DX12Buffer::DX12Buffer(NonNullPtr<DX12GPUContext> ctx, RHIAllocator& allocator, 
     }
 
 #if VEX_USE_CUSTOM_RESOURCE_ALLOCATOR
-    allocation = allocator.AllocateResource(buffer, bufferDesc, desc.memoryLocality, forcedAlignment);
+    allocation = allocator.Impl().AllocateResource(buffer, bufferDesc, desc.memoryLocality, forcedAlignment);
 #else
     chk << ctx->device->CreateCommittedResource3(&heapProps,
                                                  D3D12_HEAP_FLAG_NONE,

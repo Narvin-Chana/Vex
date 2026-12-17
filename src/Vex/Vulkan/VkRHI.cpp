@@ -14,7 +14,6 @@
 #include <Vex/RHI/AccelerationStructure.h>
 #include <Vex/RHI/Buffer.h>
 #include <Vex/RHI/RHICommandList.h>
-#include <Vex/RHI/RHIImpl/RHIAllocator.h>
 #include <Vex/RHI/RHIImpl/RHICommandList.h>
 #include <Vex/RHI/RHIImpl/RHICommandPool.h>
 #include <Vex/RHI/RHIImpl/RHIDescriptorPool.h>
@@ -29,6 +28,7 @@
 #include <Vex/RHI/Texture.h>
 
 #include <Vex/Vulkan/VkAccelerationStructure.h>
+#include <Vex/Vulkan/VkAllocator.h>
 #include <Vex/Vulkan/VkBuffer.h>
 #include <Vex/Vulkan/VkCommandQueue.h>
 #include <Vex/Vulkan/VkDebug.h>
@@ -605,9 +605,9 @@ RHIDescriptorPool RHI::CreateDescriptorPool()
     return { Impl().ctx };
 }
 
-RHIAllocator RHI::CreateAllocator()
+std::unique_ptr<RHIAllocator> RHI::CreateAllocator()
 {
-    return { Impl().ctx };
+    return std::make_unique<vk::VkAllocator>(Impl().ctx);
 }
 
 RHITimestampQueryPool RHI::CreateTimestampQueryPool(RHIAllocator& allocator)

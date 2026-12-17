@@ -77,12 +77,12 @@ std::optional<MemoryRange> MemoryPageInfo::FindFreeSpace(u64 size, u64 alignment
     return std::nullopt;
 }
 
-RHIAllocatorBase::RHIAllocatorBase(u32 memoryTypeCount)
+RHIAllocator::RHIAllocator(u32 memoryTypeCount)
 {
     pageInfos.resize(memoryTypeCount);
 }
 
-Allocation RHIAllocatorBase::Allocate(u64 size, u64 alignment, u32 memoryTypeIndex)
+Allocation RHIAllocator::Allocate(u64 size, u64 alignment, u32 memoryTypeIndex)
 {
     u64 alignedSize = ByteUtil::AlignUp(size, alignment);
 
@@ -141,11 +141,11 @@ Allocation RHIAllocatorBase::Allocate(u64 size, u64 alignment, u32 memoryTypeInd
     std::unreachable();
 }
 
-void RHIAllocatorBase::Free(const Allocation& allocation)
+void RHIAllocator::Free(const Allocation& allocation)
 {
     if (allocation.pageHandle == GInvalidPageHandle)
     {
-        VEX_LOG(Fatal, "Invalid page handle was passed to RHIAllocatorBase::Free()");
+        VEX_LOG(Fatal, "Invalid page handle was passed to RHIAllocator::Free()");
     }
 
     auto& memoryPages = pageInfos[allocation.memoryTypeIndex];
