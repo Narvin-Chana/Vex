@@ -18,7 +18,7 @@
 #include <Vex/RHI/RHIAccelerationStructure.h>
 #include <Vex/RHI/RHIBarrier.h>
 #include <Vex/RHI/RHIBuffer.h>
-#include <Vex/RHI/RHIImpl/RHICommandList.h>
+#include <Vex/RHI/RHICommandList.h>
 #include <Vex/RHI/RHIImpl/RHIResourceLayout.h>
 #include <Vex/RHI/RHIPhysicalDevice.h>
 #include <Vex/RHI/RHIScopedGPUEvent.h>
@@ -68,7 +68,7 @@ Graphics::Graphics(const GraphicsCreateDesc& desc)
         VEX_LOG(Info, "Created headless graphics backend.");
     }
 
-    commandPool.emplace(rhi->CreateCommandPool());
+    commandPool = rhi->CreateCommandPool();
 
     descriptorPool = rhi->CreateDescriptorPool();
 

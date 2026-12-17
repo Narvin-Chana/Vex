@@ -14,8 +14,6 @@
 #include <Vex/RHI/AccelerationStructure.h>
 #include <Vex/RHI/Buffer.h>
 #include <Vex/RHI/RHICommandList.h>
-#include <Vex/RHI/RHIImpl/RHICommandList.h>
-#include <Vex/RHI/RHIImpl/RHICommandPool.h>
 #include <Vex/RHI/RHIImpl/RHIDescriptorPool.h>
 #include <Vex/RHI/RHIImpl/RHIFence.h>
 #include <Vex/RHI/RHIImpl/RHIPipelineState.h>
@@ -30,6 +28,8 @@
 #include <Vex/Vulkan/VkAccelerationStructure.h>
 #include <Vex/Vulkan/VkAllocator.h>
 #include <Vex/Vulkan/VkBuffer.h>
+#include <Vex/Vulkan/VkCommandList.h>
+#include <Vex/Vulkan/VkCommandPool.h>
 #include <Vex/Vulkan/VkCommandQueue.h>
 #include <Vex/Vulkan/VkDebug.h>
 #include <Vex/Vulkan/VkErrorHandler.h>
@@ -565,9 +565,9 @@ RHISwapChain RHI::CreateSwapChain(SwapChainDesc& desc, const PlatformWindow& pla
     return { Impl().ctx, desc, platformWindow };
 }
 
-RHICommandPool RHI::CreateCommandPool()
+std::unique_ptr<RHICommandPool> RHI::CreateCommandPool()
 {
-    return { *this, Impl().ctx, Impl().queues };
+    return std::make_unique<vk::VkCommandPool>(*this, Impl().ctx, Impl().queues);
 }
 
 RHIGraphicsPipelineState RHI::CreateGraphicsPipelineState(std::string name, const GraphicsPSOKey& key)
@@ -664,7 +664,7 @@ std::vector<SyncToken> RHI::Submit(Span<const NonNullPtr<RHICommandList>> comman
     for (NonNullPtr<RHICommandList> cmdList : commandLists)
     {
         commandListsPerQueue[cmdList->GetQueue()].push_back(
-            ::vk::CommandBufferSubmitInfo{ .commandBuffer = cmdList->GetNativeCommandList() });
+            ::vk::CommandBufferSubmitInfo{ .commandBuffer = cmdList->Impl().GetNativeCommandList() });
     }
 
     std::vector<SyncToken> syncTokens;

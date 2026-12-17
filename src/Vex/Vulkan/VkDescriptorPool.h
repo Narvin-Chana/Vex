@@ -36,7 +36,6 @@ private:
 
     std::unordered_map<BindlessHandle, ::vk::UniqueSampler> samplers;
 
-    friend class VkCommandList;
     friend class VkResourceLayout;
 };
 

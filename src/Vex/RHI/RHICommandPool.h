@@ -8,24 +8,32 @@
 #include <Vex/Core/Containers/Span.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 
+#include <Vex/RHI/RHICommandList.h>
 #include <Vex/RHI/RHIFwd.h>
+#include <Vex/RHI/RHIObject.h>
 #include <Vex/RHI/Synchronization.h>
 
 namespace vex
 {
 
-class RHICommandPoolBase
+class RHICommandPool : public RHIObject
 {
 public:
-    explicit RHICommandPoolBase(RHI& rhi);
+    RHICommandPool(const RHICommandPool&) = delete;
+    RHICommandPool& operator=(const RHICommandPool&) = delete;
+    RHICommandPool(RHICommandPool&&) = delete;
+    RHICommandPool& operator=(RHICommandPool&&) = delete;
+
     // Available -> Recording
-    virtual NonNullPtr<RHICommandList> GetOrCreateCommandList(QueueType queueType) = 0;
+    NonNullPtr<RHICommandList> GetOrCreateCommandList(QueueType queueType);
     // Recording -> Submitted
     void OnCommandListsSubmitted(Span<const NonNullPtr<RHICommandList>> submits, Span<const SyncToken> syncTokens);
     // Submitted -> Available
     void ReclaimCommandLists();
 
 protected:
+    explicit RHICommandPool(RHI& rhi);
+
     std::vector<std::unique_ptr<RHICommandList>>& GetCommandLists(QueueType queueType);
 
     NonNullPtr<RHI> rhi;

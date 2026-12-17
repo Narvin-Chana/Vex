@@ -7,7 +7,7 @@
 namespace vex
 {
 
-void RHICommandListBase::Open()
+void RHICommandList::Open()
 {
     if (isOpen)
     {
@@ -15,10 +15,11 @@ void RHICommandListBase::Open()
         return;
     }
 
+    BeginRecording();
     isOpen = true;
 }
 
-void RHICommandListBase::Close()
+void RHICommandList::Close()
 {
     if (!isOpen)
     {
@@ -28,42 +29,38 @@ void RHICommandListBase::Close()
 
     if (!queries.empty())
     {
-        queryPool->FetchQueriesTimestamps(reinterpret_cast<RHICommandList&>(*this), queries);
+        queryPool->FetchQueriesTimestamps(*this, queries);
     }
 
+    EndRecording();
     isOpen = false;
 }
 
-void RHICommandListBase::Copy(RHITexture& src, RHITexture& dst)
-{
-    Copy(src, dst, { TextureCopyDesc{} });
-}
-
-void RHICommandListBase::Copy(RHIBuffer& src, RHIBuffer& dst)
+void RHICommandList::Copy(RHIBuffer& src, RHIBuffer& dst)
 {
     Copy(src, dst, BufferCopyDesc{ 0, 0, src.GetDesc().byteSize });
 }
 
-void RHICommandListBase::Copy(RHIBuffer& src, RHITexture& dst)
+void RHICommandList::Copy(RHIBuffer& src, RHITexture& dst)
 {
     std::vector<BufferTextureCopyDesc> bufferToTextureCopies = BufferTextureCopyDesc::AllMips(dst.GetDesc());
 
     Copy(src, dst, bufferToTextureCopies);
 }
 
-void RHICommandListBase::Copy(RHITexture& src, RHIBuffer& dst)
+void RHICommandList::Copy(RHITexture& src, RHIBuffer& dst)
 {
     std::vector<BufferTextureCopyDesc> bufferToTextureCopies = BufferTextureCopyDesc::AllMips(src.GetDesc());
 
     Copy(src, dst, bufferToTextureCopies);
 }
 
-void RHICommandListBase::SetSyncTokens(Span<const SyncToken> tokens)
+void RHICommandList::SetSyncTokens(Span<const SyncToken> tokens)
 {
     syncTokens = { tokens.begin(), tokens.end() };
 }
 
-void RHICommandListBase::UpdateTimestampQueryTokens(SyncToken token)
+void RHICommandList::UpdateTimestampQueryTokens(SyncToken token)
 {
     if (queryPool)
     {
@@ -72,7 +69,7 @@ void RHICommandListBase::UpdateTimestampQueryTokens(SyncToken token)
     queries.clear();
 }
 
-bool RHICommandListBase::SupportsBindPoint(CommandListBindPoint bindPoint) const
+bool RHICommandList::SupportsBindPoint(CommandListBindPoint bindPoint) const
 {
     switch (type)
     {

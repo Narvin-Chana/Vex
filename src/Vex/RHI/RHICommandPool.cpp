@@ -1,18 +1,18 @@
 #include "RHICommandPool.h"
 
 #include <Vex/RHI/RHI.h>
-#include <Vex/RHI/RHIImpl/RHICommandList.h>
+#include <Vex/RHI/RHICommandList.h>
 
 namespace vex
 {
 
-RHICommandPoolBase::RHICommandPoolBase(RHI& rhi)
+RHICommandPool::RHICommandPool(RHI& rhi)
     : rhi(rhi)
 {
 }
 
-void RHICommandPoolBase::OnCommandListsSubmitted(Span<const NonNullPtr<RHICommandList>> submits,
-                                                 Span<const SyncToken> syncTokens)
+void RHICommandPool::OnCommandListsSubmitted(Span<const NonNullPtr<RHICommandList>> submits,
+                                             Span<const SyncToken> syncTokens)
 {
     const std::scoped_lock lock{ *mutex };
 
@@ -25,7 +25,7 @@ void RHICommandPoolBase::OnCommandListsSubmitted(Span<const NonNullPtr<RHIComman
     }
 }
 
-void RHICommandPoolBase::ReclaimCommandLists()
+void RHICommandPool::ReclaimCommandLists()
 {
     const std::scoped_lock lock{ *mutex };
 
@@ -56,7 +56,7 @@ void RHICommandPoolBase::ReclaimCommandLists()
     }
 }
 
-std::vector<std::unique_ptr<RHICommandList>>& RHICommandPoolBase::GetCommandLists(QueueType queueType)
+std::vector<std::unique_ptr<RHICommandList>>& RHICommandPool::GetCommandLists(QueueType queueType)
 {
     return commandListsPerQueue[queueType];
 }

@@ -6,10 +6,10 @@
 #include <Vex/Core/Platform/PlatformWindow.h>
 #include <Vex/Core/Utility/Formattable.h>
 
-#include <Vex/RHI/RHIImpl/RHICommandList.h>
 #include <Vex/RHI/RHIImpl/RHIFence.h>
 #include <Vex/RHI/Synchronization.h>
 
+#include <Vex/Vulkan/VkCommandList.h>
 #include <Vex/Vulkan/VkCommandQueue.h>
 #include <Vex/Vulkan/VkErrorHandler.h>
 #include <Vex/Vulkan/VkFormats.h>
@@ -245,7 +245,7 @@ SyncToken VkSwapChain::Present(u8 frameIndex,
                                NonNullPtr<RHICommandList> commandList,
                                Span<const SyncToken> dependencies)
 {
-    ::vk::CommandBufferSubmitInfo cmdBufferSubmitInfo{ .commandBuffer = commandList->GetNativeCommandList() };
+    ::vk::CommandBufferSubmitInfo cmdBufferSubmitInfo{ .commandBuffer = commandList->Impl().GetNativeCommandList() };
 
     // Before rendering the graphics queue, we must wait for acquireImage to be done.
     // This equates to waiting on the backbufferAcquisition binary semaphore of this backbuffer.

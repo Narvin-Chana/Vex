@@ -2,15 +2,17 @@
 
 #include <Vex.h>
 
-#include <Vex/RHI/RHIImpl/RHICommandList.h>
+#include <Vex/RHI/RHICommandList.h>
 #include <Vex/RHI/RHITexture.h>
 
 #if VEX_VULKAN
+#include <Vex/Vulkan/VkCommandList.h>
 #include <Vex/Vulkan/VkErrorHandler.h>
 #include <Vex/Vulkan/VkFormats.h>
 #include <Vex/Vulkan/VkRHI.h>
 #include <Vex/Vulkan/VkTexture.h>
 #elif VEX_DX12
+#include <Vex/DX12/DX12CommandList.h>
 #include <Vex/DX12/DX12Formats.h>
 #include <Vex/DX12/DX12RHI.h>
 #endif
@@ -136,9 +138,9 @@ inline void ImGui_ImplVex_Shutdown()
 inline void ImGui_ImplVex_RenderDrawData(ImDrawData* drawData, vex::CommandContext& ctx)
 {
 #if VEX_VULKAN
-    ImGui_ImplVulkan_RenderDrawData(drawData, ctx.GetRHICommandList().GetNativeCommandList());
+    ImGui_ImplVulkan_RenderDrawData(drawData, ctx.GetRHICommandList().Impl().GetNativeCommandList());
 #elif VEX_DX12
-    ImGui_ImplDX12_RenderDrawData(drawData, ctx.GetRHICommandList().GetNativeCommandList().Get());
+    ImGui_ImplDX12_RenderDrawData(drawData, ctx.GetRHICommandList().Impl().GetNativeCommandList().Get());
 #endif
 }
 

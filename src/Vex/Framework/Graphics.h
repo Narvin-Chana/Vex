@@ -22,8 +22,8 @@
 #include <Vex/RHI/QueueType.h>
 #include <Vex/RHI/RHI.h>
 #include <Vex/RHI/RHIAllocator.h>
+#include <Vex/RHI/RHICommandPool.h>
 #include <Vex/RHI/RHIFwd.h>
-#include <Vex/RHI/RHIImpl/RHICommandPool.h>
 #include <Vex/RHI/RHIImpl/RHIDescriptorPool.h>
 #include <Vex/RHI/RHIImpl/RHISwapChain.h>
 #include <Vex/RHI/RHIImpl/RHITimestampQueryPool.h>
@@ -231,7 +231,7 @@ private:
     //  RHI RESOURCES (should be destroyed before rhi and their order matters)
     // =========================================================================
 
-    MaybeUninitialized<RHICommandPool> commandPool;
+    std::unique_ptr<RHICommandPool> commandPool;
 
     // Used for allocating/freeing bindless descriptors for resources and samplers.
     MaybeUninitialized<RHIDescriptorPool> descriptorPool;
