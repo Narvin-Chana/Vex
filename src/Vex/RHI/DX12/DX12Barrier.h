@@ -1,8 +1,8 @@
 #pragma once
 
-#include <Vex/Core/QueueType.h>
 #include <Vex/RHI/DX12/DX12Headers.h>
 
+#include <Vex/RHI/QueueType.h>
 #include <Vex/RHI/RHIBarrier.h>
 
 namespace vex::dx12

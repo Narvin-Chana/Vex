@@ -6,9 +6,6 @@
 #include <iterator>
 #include <ranges>
 
-#include <Vex/Core/AccelerationStructure.h>
-#include <Vex/Core/DrawHelpers.h>
-#include <Vex/Core/GraphicsPipeline.h>
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Utility/ByteUtils.h>
 #include <Vex/Core/Utility/Visitor.h>
@@ -18,6 +15,9 @@
 #include <Vex/Framework/Validation.h>
 #include <VexMacros.h>
 
+#include <Vex/RHI/AccelerationStructure.h>
+#include <Vex/RHI/DrawHelpers.h>
+#include <Vex/RHI/GraphicsPipeline.h>
 #include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/RHI/RHIBarrier.h>
 #include <Vex/RHI/RHIBindings.h>

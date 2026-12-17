@@ -2,8 +2,9 @@
 
 #include <string>
 
-#include <Vex/Core/Formats.h>
 #include <Vex/Core/Types.h>
+
+#include <Vex/RHI/Formats.h>
 
 namespace vex
 {

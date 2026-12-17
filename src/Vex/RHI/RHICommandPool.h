@@ -6,10 +6,10 @@
 #include <vector>
 
 #include <Vex/Core/Containers/Span.h>
-#include <Vex/Core/Synchronization.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 
 #include <Vex/RHI/RHIFwd.h>
+#include <Vex/RHI/Synchronization.h>
 
 namespace vex
 {

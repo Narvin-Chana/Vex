@@ -2,10 +2,10 @@
 
 #include <optional>
 
-#include <Vex/Core/AccelerationStructure.h>
 #include <Vex/Core/Utility/MaybeUninitialized.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 
+#include <Vex/RHI/AccelerationStructure.h>
 #include <Vex/RHI/RHIBindings.h>
 #include <Vex/RHI/RHIBuffer.h>
 #include <Vex/RHI/RHIFwd.h>

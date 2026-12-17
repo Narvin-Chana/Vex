@@ -2,9 +2,10 @@
 
 #include <string>
 
-#include <Vex/Core/Resource.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/EnumFlags.h>
+
+#include <Vex/RHI/Resource.h>
 
 namespace vex
 {

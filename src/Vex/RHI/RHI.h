@@ -4,9 +4,9 @@
 #include <vector>
 
 #include <Vex/Core/Containers/Span.h>
-#include <Vex/Core/QueueType.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 
+#include <Vex/RHI/QueueType.h>
 #include <Vex/RHI/RHIFwd.h>
 
 namespace vex

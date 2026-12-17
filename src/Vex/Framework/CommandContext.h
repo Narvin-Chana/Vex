@@ -7,9 +7,6 @@
 #include <vector>
 
 #include <Vex/Core/Containers/Span.h>
-#include <Vex/Core/QueueType.h>
-#include <Vex/Core/ResourceCopy.h>
-#include <Vex/Core/ShaderView.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/MagicEnum.h>
 #include <Vex/Core/Utility/MovablePtr.h>
@@ -20,11 +17,14 @@
 #include <Vex/Framework/ScopedGPUEvent.h>
 #include <Vex/Framework/TextureStateMap.h>
 
+#include <Vex/RHI/QueueType.h>
 #include <Vex/RHI/RHIBarrier.h>
 #include <Vex/RHI/RHIBindings.h>
 #include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHIPipelineState.h>
 #include <Vex/RHI/RHITimestampQueryPool.h>
+#include <Vex/RHI/ResourceCopy.h>
+#include <Vex/RHI/ShaderView.h>
 
 namespace vex
 {

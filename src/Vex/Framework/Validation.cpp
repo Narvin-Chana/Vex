@@ -1,9 +1,10 @@
 #include "Validation.h"
 
-#include <Vex/Core/Formats.h>
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Utility/Formattable.h>
 #include <VexMacros.h>
+
+#include <Vex/RHI/Formats.h>
 
 namespace vex
 {

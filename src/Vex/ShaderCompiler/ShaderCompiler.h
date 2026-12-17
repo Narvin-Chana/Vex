@@ -3,7 +3,6 @@
 #include <utility>
 
 #include <Vex/Core/Containers/Span.h>
-#include <Vex/Core/ShaderView.h>
 #include <Vex/Core/Utility/MoveOnlyFunction.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 
@@ -11,6 +10,8 @@
 #include <Vex/ShaderCompiler/ShaderCompilerSettings.h>
 #include <Vex/ShaderCompiler/ShaderEnvironment.h>
 #include <Vex/ShaderCompiler/ShaderKey.h>
+
+#include <Vex/RHI/ShaderView.h>
 
 #if VEX_DXC
 #include <Vex/ShaderCompiler/Compiler/DXC/DXCCompiler.h>

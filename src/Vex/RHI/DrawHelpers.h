@@ -1,7 +1,7 @@
 #pragma once
 
-#include <Vex/Core/GraphicsPipeline.h>
-#include <Vex/Core/ShaderView.h>
+#include <Vex/RHI/GraphicsPipeline.h>
+#include <Vex/RHI/ShaderView.h>
 
 namespace vex
 {

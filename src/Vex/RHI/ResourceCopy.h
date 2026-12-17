@@ -1,7 +1,7 @@
 #pragma once
 
-#include <Vex/Core/Buffer.h>
-#include <Vex/Core/Texture.h>
+#include <Vex/RHI/Buffer.h>
+#include <Vex/RHI/Texture.h>
 
 namespace vex
 {

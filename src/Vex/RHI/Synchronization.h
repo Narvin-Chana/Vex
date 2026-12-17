@@ -1,8 +1,9 @@
 #pragma once
 
-#include <Vex/Core/QueueType.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/Hash.h>
+
+#include <Vex/RHI/QueueType.h>
 
 namespace vex
 {

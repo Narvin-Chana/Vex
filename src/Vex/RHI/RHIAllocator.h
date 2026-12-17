@@ -3,8 +3,9 @@
 #include <vector>
 
 #include <Vex/Core/Containers/FreeList.h>
-#include <Vex/Core/MemoryAllocation.h>
 #include <Vex/Core/Types.h>
+
+#include <Vex/RHI/MemoryAllocation.h>
 
 namespace vex
 {

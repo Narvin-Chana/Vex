@@ -1,11 +1,10 @@
 #pragma once
 
-#include <Vex/Core/MemoryAllocation.h>
-#include <Vex/Core/Texture.h>
-
+#include <Vex/RHI/MemoryAllocation.h>
 #include <Vex/RHI/RHIBarrier.h>
 #include <Vex/RHI/RHIBindings.h>
 #include <Vex/RHI/RHIFwd.h>
+#include <Vex/RHI/Texture.h>
 
 namespace vex
 {

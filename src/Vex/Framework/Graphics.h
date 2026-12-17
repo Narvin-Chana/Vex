@@ -7,20 +7,18 @@
 #include <optional>
 #include <vector>
 
-#include <Vex/Core/AccelerationStructure.h>
 #include <Vex/Core/Containers/FreeList.h>
 #include <Vex/Core/Containers/Span.h>
 #include <Vex/Core/Platform/PlatformWindow.h>
-#include <Vex/Core/QueueType.h>
-#include <Vex/Core/Synchronization.h>
-#include <Vex/Core/TextureSampler.h>
 #include <Vex/Core/Utility/MaybeUninitialized.h>
 #include <Vex/Core/Utility/MoveOnlyFunction.h>
 #include <Vex/Framework/PipelineStateCache.h>
 #include <Vex/Framework/ResourceCleanup.h>
 #include <Vex/Framework/TextureStateMap.h>
 
+#include <Vex/RHI/AccelerationStructure.h>
 #include <Vex/RHI/MappedMemory.h>
+#include <Vex/RHI/QueueType.h>
 #include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHIImpl/RHI.h>
 #include <Vex/RHI/RHIImpl/RHIAllocator.h>
@@ -29,6 +27,8 @@
 #include <Vex/RHI/RHIImpl/RHIPhysicalDevice.h>
 #include <Vex/RHI/RHIImpl/RHISwapChain.h>
 #include <Vex/RHI/RHIImpl/RHITimestampQueryPool.h>
+#include <Vex/RHI/Synchronization.h>
+#include <Vex/RHI/TextureSampler.h>
 
 namespace vex
 {
