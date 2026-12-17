@@ -14,12 +14,12 @@
 #include <Vex/Core/Utility/MagicEnum.h>
 #include <Vex/Core/Utility/MovablePtr.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
+#include <Vex/Framework/BuildAccelerationStructure.h>
 #include <Vex/Framework/ResourceCleanup.h>
 #include <Vex/Framework/ResourceReadbackContext.h>
 #include <Vex/Framework/ScopedGPUEvent.h>
 #include <Vex/Framework/TextureStateMap.h>
 
-#include <Vex/RHI/BuildAccelerationStructure.h>
 #include <Vex/RHI/RHIBarrier.h>
 #include <Vex/RHI/RHIBindings.h>
 #include <Vex/RHI/RHIFwd.h>

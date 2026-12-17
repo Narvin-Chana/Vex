@@ -8,7 +8,6 @@
 #include <Vex/RHI/Vulkan/VkErrorHandler.h>
 #include <Vex/RHI/Vulkan/VkGPUContext.h>
 
-#include <Vex/RHI/Bindings.h>
 #include <Vex/RHI/PhysicalDevice.h>
 
 namespace vex::vk

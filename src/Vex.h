@@ -7,12 +7,12 @@
 #include <Vex/Core/TextureSampler.h>
 #include <Vex/Core/Utility/ByteUtils.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
+#include <Vex/Framework/Bindings.h>
 #include <Vex/Framework/CommandContext.h>
 #include <Vex/Framework/Graphics.h>
 #include <Vex/Framework/Utility/UniqueResource.h>
 #include <VexMacros.h>
 
-#include <Vex/RHI/Bindings.h>
 #include <Vex/RHI/RHIBuffer.h>
 #include <Vex/RHI/RHIImpl/RHIAccelerationStructure.h>
 #include <Vex/RHI/RHIImpl/RHITexture.h>

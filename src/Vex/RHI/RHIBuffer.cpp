@@ -2,7 +2,8 @@
 
 #include <ranges>
 
-#include <Vex/RHI/Bindings.h>
+#include <Vex/Core/Logger.h>
+
 #include <Vex/RHI/RHIImpl/RHIAllocator.h>
 #include <Vex/RHI/RHIImpl/RHIDescriptorPool.h>
 

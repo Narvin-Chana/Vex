@@ -7,7 +7,6 @@
 namespace vex
 {
 struct BufferDesc;
-struct BufferBinding;
 } // namespace vex
 
 namespace vex::dx12

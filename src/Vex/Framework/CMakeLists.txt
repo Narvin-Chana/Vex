@@ -1,4 +1,5 @@
 add_library(VexFramework OBJECT
+    Bindings.cpp
     CommandContext.cpp
     Graphics.cpp
     PipelineStateCache.cpp
