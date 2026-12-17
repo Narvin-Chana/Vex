@@ -22,9 +22,9 @@
 #include <Vex/RHI/RHIImpl/RHIAccelerationStructure.h>
 #include <Vex/RHI/RHIImpl/RHICommandList.h>
 #include <Vex/RHI/RHIImpl/RHIResourceLayout.h>
-#include <Vex/RHI/RHIImpl/RHITexture.h>
 #include <Vex/RHI/RHIPhysicalDevice.h>
 #include <Vex/RHI/RHIScopedGPUEvent.h>
+#include <Vex/RHI/RHITexture.h>
 
 namespace vex
 {
@@ -153,7 +153,7 @@ void Graphics::Present(Span<const SyncToken> dependencies)
     // See: https://trello.com/c/E3ipWUc7
     rhi.WaitForTokenOnCPU(presentTokens[currentFrameIndex]);
 
-    if (std::optional<RHITexture> backBuffer = swapChain->AcquireBackBuffer(currentFrameIndex))
+    if (std::unique_ptr<RHITexture> backBuffer = swapChain->AcquireBackBuffer(currentFrameIndex))
     {
         // Open a new command list that will be used to copy the presentTexture to the backbuffer, and presenting.
         RHITexture& presentTexture = GetRHITexture(GetCurrentPresentTexture().handle);
@@ -279,7 +279,7 @@ Texture Graphics::CreateTexture(const TextureDesc& textureDesc)
     }
 
     Texture texture{
-        .handle = textureRegistry.AllocateElement(std::make_unique<RHITexture>(rhi.CreateTexture(*allocator, texDesc))),
+        .handle = textureRegistry.AllocateElement(rhi.CreateTexture(*allocator, texDesc)),
         .desc = std::move(texDesc),
     };
     pendingInitializations.push_back(texture);

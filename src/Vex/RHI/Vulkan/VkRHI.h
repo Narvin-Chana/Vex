@@ -44,7 +44,7 @@ public:
                                                                      const RayTracingPSOKey& key) override;
     virtual RHIResourceLayout CreateResourceLayout(RHIDescriptorPool& descriptorPool) override;
 
-    virtual RHITexture CreateTexture(RHIAllocator& allocator, const TextureDesc& desc) override;
+    virtual std::unique_ptr<RHITexture> CreateTexture(RHIAllocator& allocator, const TextureDesc& desc) override;
     virtual std::unique_ptr<RHIBuffer> CreateBuffer(RHIAllocator& allocator, const BufferDesc& desc) override;
 
     virtual RHIDescriptorPool CreateDescriptorPool() override;

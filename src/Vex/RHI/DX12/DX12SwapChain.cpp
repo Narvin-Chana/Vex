@@ -7,10 +7,10 @@
 #include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/RHI/RHIImpl/RHI.h>
 #include <Vex/RHI/RHIImpl/RHICommandList.h>
-#include <Vex/RHI/RHIImpl/RHITexture.h>
 #include <Vex/RHI/Synchronization.h>
 
 #include <Vex/RHI/DX12/DX12Formats.h>
+#include <Vex/RHI/DX12/DX12Texture.h>
 #include <Vex/RHI/DX12/DXGIFactory.h>
 
 namespace vex::dx12
@@ -160,12 +160,12 @@ ColorSpace DX12SwapChain::GetValidColorSpace(ColorSpace preferredColorSpace) con
     return ColorSpace::sRGB;
 }
 
-std::optional<RHITexture> DX12SwapChain::AcquireBackBuffer(u8 frameIndex)
+std::unique_ptr<RHITexture> DX12SwapChain::AcquireBackBuffer(u8 frameIndex)
 {
     u32 backBufferIndex = swapChain->GetCurrentBackBufferIndex();
     ComPtr<ID3D12Resource> backBuffer;
     chk << swapChain->GetBuffer(backBufferIndex, IID_PPV_ARGS(&backBuffer));
-    return DX12Texture(device, std::format("BackBuffer_{}", backBufferIndex), backBuffer);
+    return std::make_unique<DX12Texture>(device, std::format("BackBuffer_{}", backBufferIndex), backBuffer);
 }
 
 SyncToken DX12SwapChain::Present(u8 frameIndex,

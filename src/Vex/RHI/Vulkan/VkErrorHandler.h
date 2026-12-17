@@ -40,7 +40,7 @@ struct Sanitizer
 };
 
 #define VEX_VK_CHECK                                                                                                   \
-    Sanitizer<true>                                                                                                    \
+    ::vex::vk::Sanitizer<true>                                                                                         \
     {                                                                                                                  \
     }
 

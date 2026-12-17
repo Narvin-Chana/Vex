@@ -11,4 +11,5 @@
 namespace vex
 {
 class RHIBuffer;
+class RHITexture;
 } // namespace vex

@@ -1,10 +1,10 @@
 #pragma once
 
 #include <Vex/RHI/RHIBarrier.h>
-#include <Vex/RHI/RHIImpl/RHITexture.h>
 #include <Vex/RHI/Texture.h>
 
 #include <Vex/RHI/Vulkan/VkHeaders.h>
+#include <Vex/RHI/Vulkan/VkTexture.h>
 
 namespace vex::vk
 {

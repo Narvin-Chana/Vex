@@ -35,7 +35,7 @@ struct RHIBase
     virtual RHIRayTracingPipelineState CreateRayTracingPipelineState(std::string name, const RayTracingPSOKey& key) = 0;
     virtual RHIResourceLayout CreateResourceLayout(RHIDescriptorPool& descriptorPool) = 0;
 
-    virtual RHITexture CreateTexture(RHIAllocator& allocator, const TextureDesc& desc) = 0;
+    virtual std::unique_ptr<RHITexture> CreateTexture(RHIAllocator& allocator, const TextureDesc& desc) = 0;
     virtual std::unique_ptr<RHIBuffer> CreateBuffer(RHIAllocator& allocator, const BufferDesc& desc) = 0;
 
     virtual RHIDescriptorPool CreateDescriptorPool() = 0;

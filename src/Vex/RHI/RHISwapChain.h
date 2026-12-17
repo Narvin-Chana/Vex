@@ -86,7 +86,7 @@ public:
 
     virtual ColorSpace GetValidColorSpace(ColorSpace preferredColorSpace) const = 0;
 
-    virtual std::optional<RHITexture> AcquireBackBuffer(u8 frameIndex) = 0;
+    virtual std::unique_ptr<RHITexture> AcquireBackBuffer(u8 frameIndex) = 0;
     virtual SyncToken Present(u8 frameIndex,
                               RHI& rhi,
                               NonNullPtr<RHICommandList> commandList,
