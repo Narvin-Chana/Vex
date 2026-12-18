@@ -3,6 +3,7 @@ add_library(VexFramework OBJECT
     CommandContext.cpp
     Graphics.cpp
     PipelineStateCache.cpp
+    PipelineStateKey.cpp
     ResourceBindingUtils.cpp
     ResourceReadbackContext.cpp
     TextureStateMap.cpp

@@ -22,7 +22,6 @@ namespace vex
 
 struct BufferDesc;
 struct TextureDesc;
-struct RayTracingPSOKey;
 struct SwapChainDesc;
 struct SyncToken;
 struct AccelerationStructureDesc;
@@ -71,8 +70,7 @@ public:
 
     std::unique_ptr<RHIGraphicsPipelineState> CreateGraphicsPipelineState(const RHIGraphicsPipelineDesc& desc);
     std::unique_ptr<RHIComputePipelineState> CreateComputePipelineState(const RHIComputePipelineDesc& desc);
-    std::unique_ptr<RHIRayTracingPipelineState> CreateRayTracingPipelineState(std::string name,
-                                                                              const RayTracingPSOKey& key);
+    std::unique_ptr<RHIRayTracingPipelineState> CreateRayTracingPipelineState(const RHIRayTracingPipelineDesc& desc);
     std::unique_ptr<RHIResourceLayout> CreateResourceLayout(RHIDescriptorPool& descriptorPool,
                                                             Span<const StaticTextureSampler> staticSamplers);
 

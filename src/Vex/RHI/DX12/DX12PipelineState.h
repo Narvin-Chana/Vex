@@ -34,14 +34,14 @@ public:
 class DX12RayTracingPipelineState final : public RHIRayTracingPipelineState
 {
 public:
-    DX12RayTracingPipelineState(NonNullPtr<DX12GPUContext> ctx, std::string name, const Key& key);
+    DX12RayTracingPipelineState(NonNullPtr<DX12GPUContext> ctx, const RHIRayTracingPipelineDesc& desc);
 
     void PrepareDispatchRays(D3D12_DISPATCH_RAYS_DESC& dispatchRaysDesc, const TraceRaysDesc& rayTracingArgs) const;
 
     ComPtr<ID3D12StateObject> stateObject;
 
     void GenerateIdentifiers(const RayTracingShaderCollection& shaderCollection);
-    ShaderTableBuffers CreateShaderTables(RHIAllocator& allocator);
+    void CreateShaderTables(RHIAllocator& allocator);
 
     NonNullPtr<DX12GPUContext> ctx;
 

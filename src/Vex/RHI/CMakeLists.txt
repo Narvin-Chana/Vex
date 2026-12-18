@@ -1,5 +1,4 @@
 add_library(VexRHI OBJECT
-        PipelineState.cpp
         RHI.cpp
         RHIAccelerationStructure.cpp
         RHIAllocator.cpp

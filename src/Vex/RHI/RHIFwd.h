@@ -25,5 +25,6 @@ class RHITimestampQueryPool;
 
 struct RHIComputePipelineDesc;
 struct RHIGraphicsPipelineDesc;
+struct RHIRayTracingPipelineDesc;
 
 } // namespace vex
