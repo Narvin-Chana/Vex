@@ -141,6 +141,9 @@ public:
     // work completion.
     std::vector<SyncToken> Submit(Span<CommandContext> commandContexts, Span<const SyncToken> dependencies = {});
 
+    // Same as above, but each wait can be limited to the stages which need it.
+    std::vector<SyncToken> Submit(Span<CommandContext> commandContexts, Span<const QueueWait> waits);
+
     // Has the passed-in sync token been executed on the GPU yet?
     [[nodiscard]] bool IsTokenComplete(const SyncToken& token) const;
 

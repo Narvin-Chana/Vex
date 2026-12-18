@@ -25,6 +25,7 @@ namespace vex
 struct BufferDesc;
 struct TextureDesc;
 struct SwapChainDesc;
+struct QueueWait;
 struct SyncToken;
 struct AccelerationStructureDesc;
 
@@ -91,12 +92,14 @@ public:
 
     void WaitForTokenOnCPU(const SyncToken& syncToken);
     bool IsTokenComplete(const SyncToken& syncToken) const;
-    void WaitForTokenOnGPU(QueueType waitingQueue, const SyncToken& waitFor);
 
     std::array<SyncToken, QueueTypes::Count> GetMostRecentSyncTokenPerQueue() const;
 
-    std::vector<SyncToken> Submit(Span<const NonNullPtr<RHICommandList>> commandLists,
-                                  Span<const SyncToken> dependencies);
+    // Executes the command lists in order, none of their work starts before the waits are done.
+    // The returned token is complete once all of the command lists are done.
+    SyncToken Submit(QueueType queue,
+                     Span<const NonNullPtr<RHICommandList>> commandLists,
+                     Span<const QueueWait> waits = {});
 
     void FlushGPU();
 

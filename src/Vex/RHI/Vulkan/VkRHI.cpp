@@ -21,6 +21,7 @@
 
 #include <Vex/RHI/Vulkan/VkAccelerationStructure.h>
 #include <Vex/RHI/Vulkan/VkAllocator.h>
+#include <Vex/RHI/Vulkan/VkBarrier.h>
 #include <Vex/RHI/Vulkan/VkBuffer.h>
 #include <Vex/RHI/Vulkan/VkBufferView.h>
 #include <Vex/RHI/Vulkan/VkCommandList.h>
@@ -241,23 +242,21 @@ void VkRHI::InitWindow(const PlatformWindowHandle& platformWindowHandle)
     return physicalDevice->Impl().physicalDevice;
 }
 
-void VkRHI::AddDependencyWait(std::vector<::vk::SemaphoreSubmitInfo>& waitSemaphores, SyncToken syncToken)
+void VkRHI::AddWait(std::vector<::vk::SemaphoreSubmitInfo>& waitSemaphores, const QueueWait& wait)
 {
-    auto& signalingFence = *fences[syncToken.queueType];
+    const ::vk::Semaphore semaphore = *fences[wait.token.queueType]->Impl().timelineSemaphore;
+    const ::vk::PipelineStageFlags2 stages = BarrierSyncToVulkan(wait.stages);
 
-    // Avoid duplicate semaphore entries — keep highest value for this semaphore
-    for (auto& existing : waitSemaphores)
+    // A semaphore can only be waited on once per submit.
+    const auto existing = std::ranges::find(waitSemaphores, semaphore, &::vk::SemaphoreSubmitInfo::semaphore);
+    if (existing != waitSemaphores.end())
     {
-        if (existing.semaphore == *signalingFence.Impl().timelineSemaphore)
-        {
-            existing.value = std::max(existing.value, syncToken.value);
-            return;
-        }
+        existing->value = std::max(existing->value, wait.token.value);
+        existing->stageMask |= stages;
+        return;
     }
 
-    waitSemaphores.push_back({ .semaphore = *signalingFence.Impl().timelineSemaphore,
-                               .value = syncToken.value,
-                               .stageMask = ::vk::PipelineStageFlagBits2::eAllCommands });
+    waitSemaphores.push_back({ .semaphore = semaphore, .value = wait.token.value, .stageMask = stages });
 }
 
 SyncToken VkRHI::SubmitToQueue(QueueType queueType,
@@ -673,60 +672,26 @@ std::unique_ptr<RHIAccelerationStructure> RHI::CreateAS(const AccelerationStruct
     return std::make_unique<vk::VkAccelerationStructure>(Impl().ctx, desc);
 }
 
-void RHI::WaitForTokenOnGPU(QueueType waitingQueue, const SyncToken& waitFor)
-{
-    Impl().pendingWaits[waitingQueue].push_back(waitFor);
-}
-
-std::vector<SyncToken> RHI::Submit(Span<const NonNullPtr<RHICommandList>> commandLists,
-                                   Span<const SyncToken> dependencies)
+SyncToken RHI::Submit(QueueType queue, Span<const NonNullPtr<RHICommandList>> commandLists, Span<const QueueWait> waits)
 {
     auto& self = Impl();
 
-    // Group by queue type
-    std::array<std::vector<::vk::CommandBufferSubmitInfo>, QueueTypes::Count> commandListsPerQueue;
-    for (NonNullPtr<RHICommandList> cmdList : commandLists)
+    std::vector<::vk::CommandBufferSubmitInfo> commandBuffers;
+    commandBuffers.reserve(commandLists.size());
+    for (const NonNullPtr<RHICommandList> commandList : commandLists)
     {
-        commandListsPerQueue[cmdList->GetQueue()].push_back(
-            ::vk::CommandBufferSubmitInfo{ .commandBuffer = cmdList->Impl().GetNativeCommandList() });
+        VEX_ASSERT(commandList->GetQueue() == queue,
+                   "The command list was not created for the queue it is submitted to.");
+        commandBuffers.push_back({ .commandBuffer = commandList->Impl().GetNativeCommandList() });
     }
 
-    std::vector<SyncToken> syncTokens;
-    syncTokens.reserve(QueueTypes::Count);
-
-    // Submit each queue separately
-    for (u8 i = 0; i < QueueTypes::Count; ++i)
+    std::vector<::vk::SemaphoreSubmitInfo> waitSemaphores;
+    for (const QueueWait& wait : waits)
     {
-        auto& cmdLists = commandListsPerQueue[i];
-        if (cmdLists.empty())
-            continue;
-
-        QueueType queueType = static_cast<QueueType>(i);
-
-        // Collect all waits for this queue
-        std::vector<::vk::SemaphoreSubmitInfo> waitSemaphores;
-
-        // Add explicit dependencies
-        for (auto& dep : dependencies)
-        {
-            self.AddDependencyWait(waitSemaphores, dep);
-        }
-
-        // Add pending waits for this queue
-        auto& pending = self.pendingWaits[i];
-        for (auto& pendingWait : pending)
-        {
-            self.AddDependencyWait(waitSemaphores, pendingWait);
-        }
-        pending.clear();
-
-        // Submit this queue's work
-        SyncToken cmdListToken = self.SubmitToQueue(queueType, cmdLists, waitSemaphores);
-
-        syncTokens.push_back(cmdListToken);
+        self.AddWait(waitSemaphores, wait);
     }
 
-    return syncTokens;
+    return self.SubmitToQueue(queue, commandBuffers, waitSemaphores);
 }
 
 void RHI::FlushGPU()

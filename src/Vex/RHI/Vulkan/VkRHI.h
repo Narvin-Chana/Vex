@@ -38,7 +38,7 @@ public:
 
     void InitWindow(const PlatformWindowHandle& windowHandle);
 
-    void AddDependencyWait(std::vector<::vk::SemaphoreSubmitInfo>& waitSemaphores, SyncToken syncToken);
+    void AddWait(std::vector<::vk::SemaphoreSubmitInfo>& waitSemaphores, const QueueWait& wait);
     SyncToken SubmitToQueue(QueueType queueType,
                             Span<const ::vk::CommandBufferSubmitInfo> commandBuffers,
                             Span<const ::vk::SemaphoreSubmitInfo> waitSemaphores,
@@ -51,9 +51,6 @@ public:
     ::vk::UniquePipelineCache PSOCache;
 
     std::array<VkCommandQueue, QueueTypes::Count> queues;
-
-    // To be submitted when the next submission happens. Avoids submitting with an empty command buffer.
-    std::array<std::vector<SyncToken>, QueueTypes::Count> pendingWaits;
 };
 
 } // namespace vex::vk

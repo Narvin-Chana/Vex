@@ -280,75 +280,45 @@ std::unique_ptr<RHIAccelerationStructure> RHI::CreateAS(const AccelerationStruct
     return std::make_unique<dx12::DX12AccelerationStructure>(Impl().ctx, desc);
 }
 
-void RHI::WaitForTokenOnGPU(QueueType waitingQueue, const SyncToken& waitFor)
+SyncToken RHI::Submit(QueueType queue, Span<const NonNullPtr<RHICommandList>> commandLists, Span<const QueueWait> waits)
 {
-    auto& self = Impl();
-    const auto& signalingFence = *fences[waitFor.queueType];
-
-    // GPU-side wait: waitingQueue waits for waitFor.value on signalingQueue
-    chk << self.GetNativeQueue(waitingQueue)->Wait(signalingFence.Impl().fence.Get(), waitFor.value);
-}
-
-std::vector<SyncToken> RHI::Submit(Span<const NonNullPtr<RHICommandList>> commandLists,
-                                   Span<const SyncToken> dependencies)
-{
-    auto& self = Impl();
-
-    // Submit command lists
-    std::array<std::vector<ID3D12CommandList*>, QueueTypes::Count> rawCommandListsPerQueue;
-    for (NonNullPtr cmdList : commandLists)
-    {
-        rawCommandListsPerQueue[cmdList->GetQueue()].push_back(cmdList->Impl().GetNativeCommandList().Get());
-    }
+    ID3D12CommandQueue* nativeQueue = Impl().GetNativeQueue(queue).Get();
 
     // Only the highest value per queue matters.
-    std::array<u64, QueueTypes::Count> dependencyValues{};
-    for (const SyncToken& dep : dependencies)
+    std::array<u64, QueueTypes::Count> waitValues{};
+    for (const QueueWait& wait : waits)
     {
-        dependencyValues[dep.queueType] = std::max(dependencyValues[dep.queueType], dep.value);
+        // ExecuteCommandLists calls on the same queue are already ordered.
+        if (wait.token.queueType != queue)
+        {
+            waitValues[wait.token.queueType] = std::max(waitValues[wait.token.queueType], wait.token.value);
+        }
     }
-
-    std::vector<SyncToken> syncTokens;
-    syncTokens.reserve(QueueTypes::Count);
-
     for (u32 i = 0; i < QueueTypes::Count; ++i)
     {
-        const auto& rawCmdLists = rawCommandListsPerQueue[i];
-        if (rawCmdLists.empty())
+        if (waitValues[i] != 0)
         {
-            continue;
+            chk << nativeQueue->Wait(fences[i]->Impl().fence.Get(), waitValues[i]);
         }
-
-        // Insert the gpu waits so that the dependencies are done before this command list starts.
-        for (u32 signalingQueue = 0; signalingQueue < QueueTypes::Count; ++signalingQueue)
-        {
-            if (signalingQueue != i && dependencyValues[signalingQueue] != 0)
-            {
-                WaitForTokenOnGPU(static_cast<QueueType>(i),
-                                  SyncToken{ .queueType = static_cast<QueueType>(signalingQueue),
-                                             .value = dependencyValues[signalingQueue] });
-            }
-        }
-        // Execute one by one, each context considers its textures unused when it starts, which DX12 only
-        // allows if they were not used earlier in the same ExecuteCommandLists.
-        // This means that multiple-submitted command lists on the same queue will not be able to overlap, which was
-        // already the case previously since we insert barriers to return to the Common state after submission.
-        for (ID3D12CommandList* rawCmdList : rawCmdLists)
-        {
-            self.queues[i]->ExecuteCommandLists(1, &rawCmdList);
-        }
-
-        // Signal N, and increment the queue fence.
-        QueueType queueType = static_cast<QueueType>(i);
-        auto& fence = *fences[queueType];
-        u64 signalValue = fence.nextSignalValue++;
-        chk << self.GetNativeQueue(queueType)->Signal(fence.Impl().fence.Get(), signalValue);
-
-        SyncToken submitToken{ queueType, signalValue };
-        syncTokens.push_back(submitToken);
     }
 
-    return syncTokens;
+    // Execute one by one, each context considers its textures unused when it starts, which DX12 only
+    // allows if they were not used earlier in the same ExecuteCommandLists.
+    // This means that multiple-submitted command lists on the same queue will not be able to overlap, which was
+    // already the case previously since we insert barriers to return to the Common state after submission.
+    for (const NonNullPtr<RHICommandList> commandList : commandLists)
+    {
+        VEX_ASSERT(commandList->GetQueue() == queue,
+                   "The command list was not created for the queue it is submitted to.");
+        ID3D12CommandList* nativeCommandList = commandList->Impl().GetNativeCommandList().Get();
+        nativeQueue->ExecuteCommandLists(1, &nativeCommandList);
+    }
+
+    RHIFence& fence = *fences[queue];
+    const u64 signalValue = fence.nextSignalValue++;
+    chk << nativeQueue->Signal(fence.Impl().fence.Get(), signalValue);
+
+    return { queue, signalValue };
 }
 
 void RHI::FlushGPU()

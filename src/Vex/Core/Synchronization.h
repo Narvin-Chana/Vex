@@ -1,9 +1,9 @@
 #pragma once
 
+#include <Vex/Core/Barrier.h>
+#include <Vex/Core/QueueType.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/Hash.h>
-
-#include <Vex/Core/QueueType.h>
 
 namespace vex
 {
@@ -19,6 +19,15 @@ struct SyncToken
     }
 
     constexpr bool operator==(const SyncToken& other) const = default;
+};
+
+// Makes a submission wait on the GPU until the token is complete.
+struct QueueWait
+{
+    SyncToken token;
+    // Stages of the waiting submission which cannot start before the token is complete, they must be supported by its
+    // queue. DX12 has no equivalent, the whole submission waits.
+    BarrierSync stages = BarrierSync::AllCommands;
 };
 
 inline constexpr SyncToken GInvalidSyncToken{ .queueType = QueueType::Invalid };

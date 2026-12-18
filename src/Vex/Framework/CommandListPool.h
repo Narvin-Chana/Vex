@@ -29,7 +29,7 @@ public:
     // Available -> Recording
     NonNullPtr<RHICommandList> GetOrCreateCommandList(QueueType queueType);
     // Recording -> Submitted
-    void OnCommandListsSubmitted(Span<const NonNullPtr<RHICommandList>> submits, Span<const SyncToken> syncTokens);
+    void OnCommandListsSubmitted(Span<const NonNullPtr<RHICommandList>> submits, const SyncToken& syncToken);
     // Submitted -> Available
     void ReclaimCommandLists();
 
@@ -45,7 +45,7 @@ private:
     {
         std::unique_ptr<RHICommandList> commandList;
         State state = State::Available;
-        std::vector<SyncToken> syncTokens;
+        SyncToken syncToken;
     };
 
     NonNullPtr<RHI> rhi;
