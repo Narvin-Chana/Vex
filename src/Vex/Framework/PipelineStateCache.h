@@ -39,10 +39,7 @@ public:
 private:
     RHI* rhi;
 
-    std::unordered_map<RHIGraphicsPipelineState::Key,
-                       std::unique_ptr<RHIGraphicsPipelineState>,
-                       RHIGraphicsPipelineState::Hasher>
-        graphicsPSCache;
+    std::unordered_map<GraphicsPSOKey, std::unique_ptr<RHIGraphicsPipelineState>> graphicsPSCache;
     std::unordered_map<ComputePSOKey, std::unique_ptr<RHIComputePipelineState>> computePSCache;
     std::unordered_map<RayTracingPSOKey, std::unique_ptr<RHIRayTracingPipelineState>> rayTracingPSCache;
 };

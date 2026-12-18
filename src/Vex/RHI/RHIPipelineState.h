@@ -1,11 +1,13 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include <Vex/Core/Containers/InlineVector.h>
+#include <Vex/Core/GraphicsPipeline.h>
 #include <Vex/Core/ShaderView.h>
 #include <Vex/Core/Types.h>
 
@@ -24,37 +26,33 @@ struct RHIComputePipelineDesc
     RHIResourceLayout& layout;
 };
 
+struct RHIGraphicsPipelineDesc
+{
+    std::string name;
+    // Exactly one of vertexShader and meshShader must be set.
+    std::optional<ShaderView> vertexShader;
+    std::optional<ShaderView> meshShader;
+    std::optional<ShaderView> amplificationShader;
+    std::optional<ShaderView> pixelShader;
+    InputAssembly inputAssembly;
+    IndexFormat restartIndexFormat = IndexFormat::U32;
+    RasterizerState rasterizerState;
+    DepthStencilState depthStencilState;
+    ColorBlendState colorBlendState;
+    RenderTargetState renderTargetState;
+    RHIResourceLayout& layout;
+};
+
 class RHIGraphicsPipelineState : public RHIObject
 {
 public:
-    using Key = GraphicsPSOKey;
-
-    struct Hasher
-    {
-        std::size_t operator()(const Key& key) const;
-    };
-
     RHIGraphicsPipelineState(const RHIGraphicsPipelineState&) = delete;
     RHIGraphicsPipelineState& operator=(const RHIGraphicsPipelineState&) = delete;
     RHIGraphicsPipelineState(RHIGraphicsPipelineState&&) = delete;
     RHIGraphicsPipelineState& operator=(RHIGraphicsPipelineState&&) = delete;
 
-    void Compile(const ShaderView& vertexShader, const ShaderView* pixelShader, RHIResourceLayout& resourceLayout);
-
-    void Compile(const ShaderView& meshShader,
-                 const ShaderView* amplificationShader,
-                 const ShaderView* pixelShader,
-                 RHIResourceLayout& resourceLayout);
-
-    std::string name;
-    Key key;
-
 protected:
-    explicit RHIGraphicsPipelineState(std::string name, Key key)
-        : name{ std::move(name) }
-        , key{ std::move(key) }
-    {
-    }
+    RHIGraphicsPipelineState() = default;
 };
 
 class RHIComputePipelineState : public RHIObject

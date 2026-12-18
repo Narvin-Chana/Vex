@@ -99,6 +99,19 @@ struct RayTracingPSOKey
 
 // clang-format off
 
+VEX_MAKE_HASHABLE(vex::GraphicsPSOKey,
+    VEX_HASH_COMBINE(seed, obj.vertexShader);
+    VEX_HASH_COMBINE(seed, obj.meshShader);
+    VEX_HASH_COMBINE(seed, obj.amplificationShader);
+    VEX_HASH_COMBINE(seed, obj.pixelShader);
+    VEX_HASH_COMBINE(seed, obj.inputAssembly);
+    VEX_HASH_COMBINE(seed, obj.restartIndexFormat);
+    VEX_HASH_COMBINE(seed, obj.rasterizerState);
+    VEX_HASH_COMBINE(seed, obj.depthStencilState);
+    VEX_HASH_COMBINE(seed, obj.colorBlendState);
+    VEX_HASH_COMBINE(seed, obj.renderTargetState);
+);
+
 VEX_MAKE_HASHABLE(vex::ComputePSOKey,
     VEX_HASH_COMBINE(seed, obj.computeShader);
 );

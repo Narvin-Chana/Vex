@@ -144,56 +144,64 @@ static void PrintStateObjectDesc(const D3D12_STATE_OBJECT_DESC* desc)
 
 } // namespace DX12GraphicsPipeline_Internal
 
-DX12GraphicsPipelineState::DX12GraphicsPipelineState(NonNullPtr<DX12GPUContext> ctx, std::string name, const Key& key)
-    : RHIGraphicsPipelineState(std::move(name), key)
-    , ctx(ctx)
-{
-}
-
-CD3DX12_PIPELINE_STATE_STREAM6 DX12GraphicsPipelineState::CreatePipelineStateStream(
-    const RHIResourceLayout& resourceLayout) const
+DX12GraphicsPipelineState::DX12GraphicsPipelineState(NonNullPtr<DX12GPUContext> ctx,
+                                                     const RHIGraphicsPipelineDesc& desc)
 {
     using namespace GraphicsPipeline;
 
+    VEX_ASSERT(desc.vertexShader.has_value() != desc.meshShader.has_value(),
+               "A graphics pipeline needs exactly one of a vertex shader or a mesh shader.");
+
     D3D12_INDEX_BUFFER_STRIP_CUT_VALUE stripCutValue = D3D12_INDEX_BUFFER_STRIP_CUT_VALUE_DISABLED;
-    if (key.inputAssembly.primitiveRestartEnabled)
+    if (desc.inputAssembly.primitiveRestartEnabled)
     {
-        stripCutValue = key.restartIndexFormat == IndexFormat::U16 ? D3D12_INDEX_BUFFER_STRIP_CUT_VALUE_0xFFFF
-                                                                   : D3D12_INDEX_BUFFER_STRIP_CUT_VALUE_0xFFFFFFFF;
+        stripCutValue = desc.restartIndexFormat == IndexFormat::U16 ? D3D12_INDEX_BUFFER_STRIP_CUT_VALUE_0xFFFF
+                                                                    : D3D12_INDEX_BUFFER_STRIP_CUT_VALUE_0xFFFFFFFF;
     }
 
     const std::array<DXGI_FORMAT, GMaxSimultaneousRenderTargetCount> rtvFormats =
-        GetRTVFormatsFromRenderTargetState(key.renderTargetState);
+        GetRTVFormatsFromRenderTargetState(desc.renderTargetState);
     // SRGB formats for depth stencil makes no sense.
     static constexpr bool AllowSRGBFormat = false;
 
     CD3DX12_PIPELINE_STATE_STREAM6 stream;
-    stream.pRootSignature = resourceLayout.Impl().GetRootSignature().Get();
+    stream.pRootSignature = desc.layout.Impl().GetRootSignature().Get();
     stream.IBStripCutValue = stripCutValue;
-    stream.PrimitiveTopologyType = GetDX12PrimitiveTopologyTypeFromInputAssembly(key.inputAssembly);
-    stream.BlendState = GetDX12BlendStateFromColorBlendState(key.colorBlendState);
-    stream.DepthStencilState = GetDX12DepthStencilStateFromDepthStencilState(key.depthStencilState);
-    stream.DSVFormat = TextureFormatToDXGI(key.renderTargetState.depthStencilFormat, AllowSRGBFormat);
-    stream.RasterizerState = GetDX12RasterizerStateFromRasterizerState(key.rasterizerState);
+    stream.PrimitiveTopologyType = GetDX12PrimitiveTopologyTypeFromInputAssembly(desc.inputAssembly);
+    stream.BlendState = GetDX12BlendStateFromColorBlendState(desc.colorBlendState);
+    stream.DepthStencilState = GetDX12DepthStencilStateFromDepthStencilState(desc.depthStencilState);
+    stream.DSVFormat = TextureFormatToDXGI(desc.renderTargetState.depthStencilFormat, AllowSRGBFormat);
+    stream.RasterizerState = GetDX12RasterizerStateFromRasterizerState(desc.rasterizerState);
     stream.RTVFormats =
-        CD3DX12_RT_FORMAT_ARRAY(rtvFormats.data(), GetNumRenderTargetsFromRenderTargetState(key.renderTargetState));
-    return stream;
-}
+        CD3DX12_RT_FORMAT_ARRAY(rtvFormats.data(), GetNumRenderTargetsFromRenderTargetState(desc.renderTargetState));
 
-void DX12GraphicsPipelineState::CreatePipelineState(CD3DX12_PIPELINE_STATE_STREAM6& stream,
-                                                    const RHIResourceLayout& resourceLayout)
-{
+    if (desc.vertexShader)
+    {
+        stream.VS = CD3DX12_SHADER_BYTECODE(desc.vertexShader->bytecode.data(), desc.vertexShader->bytecode.size());
+    }
+    if (desc.meshShader)
+    {
+        stream.MS = CD3DX12_SHADER_BYTECODE(desc.meshShader->bytecode.data(), desc.meshShader->bytecode.size());
+    }
+    if (desc.amplificationShader)
+    {
+        stream.AS = CD3DX12_SHADER_BYTECODE(desc.amplificationShader->bytecode.data(),
+                                            desc.amplificationShader->bytecode.size());
+    }
+    if (desc.pixelShader)
+    {
+        stream.PS = CD3DX12_SHADER_BYTECODE(desc.pixelShader->bytecode.data(), desc.pixelShader->bytecode.size());
+    }
+
     const D3D12_PIPELINE_STATE_STREAM_DESC streamDesc{
         .SizeInBytes = sizeof(stream),
         .pPipelineStateSubobjectStream = &stream,
     };
     chk << ctx->device->CreatePipelineState(&streamDesc, IID_PPV_ARGS(&graphicsPSO));
 
-    // Update versions for staleness purposes.
-
     if (ctx->settings->creation.enableNamedGPUResources)
     {
-        chk << graphicsPSO->SetName(PlatformUtil::StringToWString(name).c_str());
+        chk << graphicsPSO->SetName(PlatformUtil::StringToWString(desc.name).c_str());
     }
 }
 
@@ -464,55 +472,6 @@ RHIRayTracingPipelineState::ShaderTableBuffers RHIRayTracingPipelineState::Compi
     }
 
     return oldShaderTables;
-}
-
-void RHIGraphicsPipelineState::Compile(const ShaderView& vertexShader,
-                                       const ShaderView* pixelShader,
-                                       RHIResourceLayout& resourceLayout)
-{
-    auto& self = Impl();
-    CD3DX12_PIPELINE_STATE_STREAM6 stream = self.CreatePipelineStateStream(resourceLayout);
-    stream.VS = CD3DX12_SHADER_BYTECODE(vertexShader.bytecode.data(), vertexShader.bytecode.size());
-    if (pixelShader)
-    {
-        stream.PS = CD3DX12_SHADER_BYTECODE(pixelShader->bytecode.data(), pixelShader->bytecode.size());
-    }
-    self.CreatePipelineState(stream, resourceLayout);
-}
-
-void RHIGraphicsPipelineState::Compile(const ShaderView& meshShader,
-                                       const ShaderView* amplificationShader,
-                                       const ShaderView* pixelShader,
-                                       RHIResourceLayout& resourceLayout)
-{
-    auto& self = Impl();
-    CD3DX12_PIPELINE_STATE_STREAM6 stream = self.CreatePipelineStateStream(resourceLayout);
-    stream.MS = CD3DX12_SHADER_BYTECODE(meshShader.bytecode.data(), meshShader.bytecode.size());
-    if (amplificationShader)
-    {
-        stream.AS = CD3DX12_SHADER_BYTECODE(amplificationShader->bytecode.data(), amplificationShader->bytecode.size());
-    }
-    if (pixelShader)
-    {
-        stream.PS = CD3DX12_SHADER_BYTECODE(pixelShader->bytecode.data(), pixelShader->bytecode.size());
-    }
-    self.CreatePipelineState(stream, resourceLayout);
-}
-
-std::size_t RHIGraphicsPipelineState::Hasher::operator()(const Key& key) const
-{
-    std::size_t seed = 0;
-    VEX_HASH_COMBINE(seed, key.vertexShader);
-    VEX_HASH_COMBINE(seed, key.pixelShader);
-    VEX_HASH_COMBINE(seed, key.meshShader);
-    VEX_HASH_COMBINE(seed, key.amplificationShader);
-    VEX_HASH_COMBINE(seed, key.inputAssembly);
-    VEX_HASH_COMBINE(seed, key.restartIndexFormat);
-    VEX_HASH_COMBINE(seed, key.rasterizerState);
-    VEX_HASH_COMBINE(seed, key.depthStencilState);
-    VEX_HASH_COMBINE(seed, key.colorBlendState);
-    VEX_HASH_COMBINE(seed, key.renderTargetState);
-    return seed;
 }
 
 } // namespace vex

@@ -18,14 +18,9 @@ struct DX12GPUContext;
 class DX12GraphicsPipelineState final : public RHIGraphicsPipelineState
 {
 public:
-    DX12GraphicsPipelineState(NonNullPtr<DX12GPUContext> ctx, std::string name, const Key& key);
+    DX12GraphicsPipelineState(NonNullPtr<DX12GPUContext> ctx, const RHIGraphicsPipelineDesc& desc);
 
     ComPtr<ID3D12PipelineState> graphicsPSO;
-
-    CD3DX12_PIPELINE_STATE_STREAM6 CreatePipelineStateStream(const RHIResourceLayout& resourceLayout) const;
-    void CreatePipelineState(CD3DX12_PIPELINE_STATE_STREAM6& stream, const RHIResourceLayout& resourceLayout);
-
-    NonNullPtr<DX12GPUContext> ctx;
 };
 
 class DX12ComputePipelineState final : public RHIComputePipelineState
