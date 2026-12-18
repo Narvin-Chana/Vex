@@ -68,7 +68,7 @@ protected:
 struct RHIRayTracingPipelineDesc
 {
     std::string name;
-    RayTracingShaderCollection shaderCollection;
+    const RayTracingShaderCollection& shaderCollection;
     RHIResourceLayout& layout;
     RHIAllocator& allocator;
 };

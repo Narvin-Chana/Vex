@@ -61,6 +61,7 @@ std::string PSOUtil::GetGraphicsPSOName(const DrawDesc& drawDesc,
     }
     return FinalizeName(std::move(name), keyHash);
 }
+
 std::string PSOUtil::GetGraphicsPSOName(const DispatchMeshDesc& drawDesc,
                                         const RenderTargetState& renderTargetState,
                                         std::size_t keyHash)

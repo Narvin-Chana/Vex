@@ -52,7 +52,7 @@ struct GraphicsPSOKey
 
 struct ComputePSOKey
 {
-    ComputePSOKey(const ShaderView& computeShader);
+    explicit ComputePSOKey(const ShaderView& computeShader);
 
     SHA1HashDigest computeShader;
     constexpr bool operator==(const ComputePSOKey& other) const = default;
@@ -60,7 +60,7 @@ struct ComputePSOKey
 
 struct RayTracingPSOKey
 {
-    RayTracingPSOKey(const RayTracingShaderCollection& shaderCollection);
+    explicit RayTracingPSOKey(const RayTracingShaderCollection& shaderCollection);
 
     // Max recursion of traced rays.
     // 31 is the API defined max.

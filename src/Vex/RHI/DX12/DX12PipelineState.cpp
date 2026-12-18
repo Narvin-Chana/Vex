@@ -255,7 +255,7 @@ DX12RayTracingPipelineState::DX12RayTracingPipelineState(NonNullPtr<DX12GPUConte
         CD3DX12_HIT_GROUP_SUBOBJECT* hitGroupSubObj = raytracingPipeline.CreateSubobject<CD3DX12_HIT_GROUP_SUBOBJECT>();
 
         // Set the hit group name
-        std::wstring hitGroupName = PlatformUtil::StringToWString(desc.name);
+        std::wstring hitGroupName = PlatformUtil::StringToWString(name);
         hitGroupSubObj->SetHitGroupExport(hitGroupName.c_str());
 
         // Set hit group type (triangles vs procedural)

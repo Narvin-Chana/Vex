@@ -164,6 +164,9 @@ bool RHIPhysicalDevice::HasCapability(Capability capability) const
     case Capability::PresentResetsBackBufferToUndefined:
         // DXGI and Enhanced Barriers guarantee that calling Present does not affect the backBuffer's state.
         return false;
+    case Capability::LogicOpWithIndependentColorWriteMasks:
+        // DX12 logic operations disable independent blending, so every render target uses the first one's mask.
+        return false;
     default:
         VEX_LOG(Fatal, "Unable to determine capbility support for {}", capability);
         return false;

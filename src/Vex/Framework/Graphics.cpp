@@ -724,11 +724,6 @@ void Graphics::Cleanup()
     commandPool->ReclaimCommandLists();
 }
 
-PipelineStateCache& Graphics::GetPipelineStateCache()
-{
-    return *psCache;
-}
-
 RHITexture& Graphics::GetRHITexture(TextureHandle textureHandle)
 {
     return *textureRegistry[textureHandle];

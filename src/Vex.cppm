@@ -127,7 +127,7 @@ using vex::u8;
 using vex::u16;
 using vex::u32;
 using vex::u64;
-using vex::i8 ;
+using vex::i8;
 using vex::i16;
 using vex::i32;
 using vex::i64;
