@@ -22,6 +22,7 @@
 #include <Vex/RHI/Vulkan/VkResourceLayout.h>
 #include <Vex/RHI/Vulkan/VkTexture.h>
 #include <Vex/RHI/Vulkan/VkTimestampQueryPool.h>
+#include <Vex/RHI/Vulkan/VkView.h>
 
 namespace vex::vk
 {
@@ -287,6 +288,7 @@ TextureState RHICommandList::GetClearTextureBarrierState(const TextureDesc& desc
 void RHICommandList::ClearTexture(RHITexture& texture,
                                   const TextureSubresource& subresource,
                                   TextureUsage usage,
+                                  Span<const NonNullPtr<RHIView>> mipViews,
                                   const TextureClearValue& clearValue,
                                   Span<const TextureClearRect> clearRects)
 {
@@ -374,6 +376,7 @@ void RHICommandList::ClearTexture(RHITexture& texture,
             resources.depthStencil = RHIDepthStencilView{
                 .texture = texture,
                 .view = TextureViewDesc::Create(desc, viewSubresource, TextureUsage::DepthStencil),
+                .rhiView = mipViews[0],
             };
             clearAttachment.clearValue.depthStencil = ::vk::ClearDepthStencilValue{
                 .depth = clearValue.depth,
@@ -385,6 +388,7 @@ void RHICommandList::ClearTexture(RHITexture& texture,
             resources.renderTargets.push_back(RHIRenderTargetView{
                 .texture = texture,
                 .view = TextureViewDesc::Create(desc, viewSubresource, TextureUsage::RenderTarget),
+                .rhiView = mipViews[0],
             });
             clearAttachment.clearValue.color = ::vk::ClearColorValue{ .float32 = clearValue.color };
         }
@@ -490,9 +494,10 @@ void RHICommandList::BeginRendering(const RHIDrawResources& resources)
                "Cannot call BeginRendering when already rendering, you must have forgotten to call EndRendering!");
 
     ::vk::Rect2D maxArea{ { 0, 0 }, { std::numeric_limits<u32>::max(), std::numeric_limits<u32>::max() } };
-    for (const auto& [texture, view] : resources.renderTargets)
+    for (const RHIRenderTargetView& renderTarget : resources.renderTargets)
     {
-        const auto [w, h, d] = TextureUtil::GetMipSize(texture->GetDesc(), view.subresource.startMip);
+        const auto [w, h, d] =
+            TextureUtil::GetMipSize(renderTarget.texture->GetDesc(), renderTarget.view.subresource.startMip);
         maxArea.extent.width = std::min(w, maxArea.extent.width);
         maxArea.extent.height = std::min(h, maxArea.extent.height);
     }
@@ -512,7 +517,7 @@ void RHICommandList::BeginRendering(const RHIDrawResources& resources)
                            [](const RHIRenderTargetView& rtViews)
                            {
                                return ::vk::RenderingAttachmentInfo{
-                                   .imageView = rtViews.texture->Impl().GetOrCreateImageView(rtViews.view),
+                                   .imageView = rtViews.rhiView->Impl().GetNativeImageView(),
                                    .imageLayout = ::vk::ImageLayout::eGeneral,
                                };
                            });
@@ -521,7 +526,7 @@ void RHICommandList::BeginRendering(const RHIDrawResources& resources)
     if (resources.depthStencil && resources.depthStencil->texture->GetDesc().usage.IsSet(TextureUsage::DepthStencil))
     {
         depthInfo = ::vk::RenderingAttachmentInfo{
-            .imageView = resources.depthStencil->texture->Impl().GetOrCreateImageView(resources.depthStencil->view),
+            .imageView = resources.depthStencil->rhiView->Impl().GetNativeImageView(),
             .imageLayout = ::vk::ImageLayout::eGeneral,
         };
     }

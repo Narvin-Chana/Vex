@@ -12,8 +12,8 @@ namespace vex
 {
 
 // clang-format off
-struct RHIRenderTargetView  { NonNullPtr<RHITexture> texture; TextureViewDesc view; };
-struct RHIDepthStencilView  { NonNullPtr<RHITexture> texture; TextureViewDesc view; };
+struct RHIRenderTargetView  { NonNullPtr<RHITexture> texture; TextureViewDesc view; NonNullPtr<RHIView> rhiView; };
+struct RHIDepthStencilView  { NonNullPtr<RHITexture> texture; TextureViewDesc view; NonNullPtr<RHIView> rhiView; };
 struct RHITextureView       { NonNullPtr<RHITexture> texture; TextureViewDesc view; };
 struct RHIBufferView        { NonNullPtr<RHIBuffer> buffer; BufferViewDesc view; };
 struct RHIIndexBufferView   { NonNullPtr<RHIBuffer> buffer; IndexBufferViewDesc view; };

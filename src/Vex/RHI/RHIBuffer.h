@@ -1,7 +1,6 @@
 #pragma once
 
 #include <span>
-#include <unordered_map>
 
 #include <Vex/Core/Buffer.h>
 #include <Vex/Core/MemoryAllocation.h>
@@ -27,8 +26,6 @@ public:
     [[nodiscard]] bool IsMappable() const;
     [[nodiscard]] Span<byte> GetMappedData() const;
 
-    BindlessHandle GetOrCreateBindlessView(const BufferViewDesc& view, RHIDescriptorPool& descriptorPool);
-
     [[nodiscard]] const BufferDesc& GetDesc() const
     {
         return desc;
@@ -48,12 +45,6 @@ protected:
     Allocation allocation;
 
     std::span<byte> mappedData;
-
-private:
-    void AllocateBindlessHandle(RHIDescriptorPool& descriptorPool, BindlessHandle handle, const BufferViewDesc& view);
-
-    std::unordered_map<BufferViewDesc, BindlessHandle> viewCache;
-    RHIDescriptorPool* bindlessPool{};
 };
 
 } // namespace vex

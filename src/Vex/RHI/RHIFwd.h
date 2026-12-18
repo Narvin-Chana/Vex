@@ -22,6 +22,7 @@ class RHIResourceLayout;
 class RHISwapChain;
 class RHITexture;
 class RHITimestampQueryPool;
+class RHIView;
 
 struct RHIComputePipelineDesc;
 struct RHIGraphicsPipelineDesc;

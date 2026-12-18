@@ -8,6 +8,7 @@
 #include <Vex/RHI/RHIDescriptorPool.h>
 #include <Vex/RHI/RHIPhysicalDevice.h>
 #include <Vex/RHI/RHITexture.h>
+#include <Vex/RHI/RHIView.h>
 
 #if VEX_DX12
 #include <Vex/RHI/DX12/DX12CommandList.h>
@@ -19,6 +20,7 @@
 #include <Vex/RHI/Vulkan/VkPhysicalDevice.h>
 #include <Vex/RHI/Vulkan/VkRHI.h>
 #include <Vex/RHI/Vulkan/VkTexture.h>
+#include <Vex/RHI/Vulkan/VkView.h>
 #endif
 
 namespace vex
@@ -110,13 +112,15 @@ u32 GetNativeQueueFamily(Graphics& graphics, QueueType queueType)
 
 ::vk::ImageView GetNativeImageView(Graphics& graphics, const TextureBinding& binding)
 {
-    return NativeAccess::GetTexture(graphics, binding.texture)
+    return NativeAccess::GetView(graphics,
+                                 binding.texture,
+                                 TextureViewDesc::Create(binding.texture.desc,
+                                                         binding.subresource,
+                                                         TextureUsage::ShaderRead,
+                                                         binding.isSRGB,
+                                                         binding.viewTypeOverride))
         .Impl()
-        .GetOrCreateImageView(TextureViewDesc::Create(binding.texture.desc,
-                                                      binding.subresource,
-                                                      TextureUsage::ShaderRead,
-                                                      binding.isSRGB,
-                                                      binding.viewTypeOverride));
+        .GetNativeImageView();
 }
 
 #endif

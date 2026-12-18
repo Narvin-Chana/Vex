@@ -89,34 +89,38 @@ RHIDrawResources ResourceBindingUtils::CollectRHIDrawResources(Graphics& graphic
     for (const auto& rt : renderTargets)
     {
         RHITexture& rhiTexture = graphics.GetRHITexture(rt.texture.handle);
+        const TextureViewDesc viewDesc = TextureViewDesc::Create(rhiTexture.GetDesc(),
+                                                                 TextureSubresource{
+                                                                     .startMip = rt.mip,
+                                                                     .mipCount = 1,
+                                                                     .startSlice = rt.startDepthSlice,
+                                                                     .sliceCount = rt.depthSliceCount,
+                                                                     .aspect = TextureAspect::Color,
+                                                                 },
+                                                                 TextureUsage::RenderTarget,
+                                                                 rt.isSRGB);
         drawResources.renderTargets.push_back(RHIRenderTargetView{
             .texture = rhiTexture,
-            .view = TextureViewDesc::Create(rhiTexture.GetDesc(),
-                                            TextureSubresource{
-                                                .startMip = rt.mip,
-                                                .mipCount = 1,
-                                                .startSlice = rt.startDepthSlice,
-                                                .sliceCount = rt.depthSliceCount,
-                                                .aspect = TextureAspect::Color,
-                                            },
-                                            TextureUsage::RenderTarget,
-                                            rt.isSRGB),
+            .view = viewDesc,
+            .rhiView = graphics.GetRHIView(rt.texture.handle, viewDesc),
         });
     }
     if (depthStencil)
     {
         RHITexture& texture = graphics.GetRHITexture(depthStencil->texture.handle);
+        const TextureViewDesc viewDesc = TextureViewDesc::Create(texture.GetDesc(),
+                                                                 TextureSubresource{
+                                                                     .startMip = depthStencil->mip,
+                                                                     .mipCount = 1,
+                                                                     .startSlice = depthStencil->startDepthSlice,
+                                                                     .sliceCount = depthStencil->depthSliceCount,
+                                                                     .aspect = depthStencil->aspect,
+                                                                 },
+                                                                 TextureUsage::DepthStencil);
         drawResources.depthStencil = RHIDepthStencilView{
             .texture = texture,
-            .view = TextureViewDesc::Create(texture.GetDesc(),
-                                            TextureSubresource{
-                                                .startMip = depthStencil->mip,
-                                                .mipCount = 1,
-                                                .startSlice = depthStencil->startDepthSlice,
-                                                .sliceCount = depthStencil->depthSliceCount,
-                                                .aspect = depthStencil->aspect,
-                                            },
-                                            TextureUsage::DepthStencil),
+            .view = viewDesc,
+            .rhiView = graphics.GetRHIView(depthStencil->texture.handle, viewDesc),
         };
     }
     return drawResources;

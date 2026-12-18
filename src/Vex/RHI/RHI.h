@@ -13,6 +13,7 @@
 #include <Vex/Core/QueueType.h>
 #include <Vex/Core/TextureSampler.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
+#include <Vex/Core/ViewDesc.h>
 
 #include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHIObject.h>
@@ -79,6 +80,9 @@ public:
 
     std::unique_ptr<RHITexture> CreateTexture(const TextureDesc& desc);
     std::unique_ptr<RHIBuffer> CreateBuffer(const BufferDesc& desc);
+
+    std::unique_ptr<RHIView> CreateView(RHITexture& texture, const TextureViewDesc& desc);
+    std::unique_ptr<RHIView> CreateView(RHIBuffer& buffer, const BufferViewDesc& desc);
 
     std::unique_ptr<RHITimestampQueryPool> CreateTimestampQueryPool();
 

@@ -20,6 +20,7 @@ add_library(VexVulkan OBJECT
     VkSwapChain.cpp
     VkTexture.cpp
     VkTimestampQueryPool.cpp
+    VkView.cpp
     VkGPUContext.h
 )
 vex_setup_module(VexVulkan

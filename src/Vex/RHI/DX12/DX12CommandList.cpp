@@ -24,6 +24,7 @@
 #include <Vex/RHI/DX12/DX12ResourceLayout.h>
 #include <Vex/RHI/DX12/DX12Texture.h>
 #include <Vex/RHI/DX12/DX12TimestampQueryPool.h>
+#include <Vex/RHI/DX12/DX12View.h>
 
 namespace vex::dx12
 {
@@ -322,6 +323,7 @@ TextureState RHICommandList::GetClearTextureBarrierState(const TextureDesc& desc
 void RHICommandList::ClearTexture(RHITexture& texture,
                                   const TextureSubresource& subresource,
                                   TextureUsage usage,
+                                  Span<const NonNullPtr<RHIView>> mipViews,
                                   const TextureClearValue& clearValue,
                                   Span<const TextureClearRect> clearRects)
 {
@@ -330,19 +332,6 @@ void RHICommandList::ClearTexture(RHITexture& texture,
     const TextureDesc& desc = texture.GetDesc();
     const u16 startMip = subresource.startMip;
     const u16 endMip = startMip + subresource.GetMipCount(desc);
-    auto MakeClearView = [&](u16 mip)
-    {
-        const bool is3D = desc.type == TextureType::Texture3D;
-        return TextureViewDesc::Create(
-            desc,
-            TextureSubresource{
-                .startMip = mip,
-                .mipCount = 1,
-                .startSlice = is3D ? 0u : subresource.startSlice,
-                .sliceCount = is3D ? std::get<2>(TextureUtil::GetMipSize(desc, mip)) : subresource.GetSliceCount(desc),
-            },
-            usage);
-    };
 
     std::vector<D3D12_RECT> dxClearRects;
     dxClearRects.reserve(clearRects.size());
@@ -370,7 +359,7 @@ void RHICommandList::ClearTexture(RHITexture& texture,
             VEX_ASSERT(clearAspect & TextureAspect::Color,
                        "Clearing the color requires the TextureClear::ClearColor flag for texture: {}.",
                        texture.GetDesc().name);
-            self.commandList->ClearRenderTargetView(texture.Impl().GetOrCreateRTVDSVView(MakeClearView(mip)),
+            self.commandList->ClearRenderTargetView(mipViews[mip - startMip]->Impl().GetCPUDescriptor(),
                                                     clearValue.color.data(),
                                                     dxClearRects.size(),
                                                     !dxClearRects.empty() ? dxClearRects.data() : nullptr);
@@ -394,7 +383,7 @@ void RHICommandList::ClearTexture(RHITexture& texture,
                        "for texture: {}!",
                        texture.GetDesc().name);
 
-            self.commandList->ClearDepthStencilView(texture.Impl().GetOrCreateRTVDSVView(MakeClearView(mip)),
+            self.commandList->ClearDepthStencilView(mipViews[mip - startMip]->Impl().GetCPUDescriptor(),
                                                     clearFlags,
                                                     clearValue.depth,
                                                     clearValue.stencil,
@@ -569,14 +558,14 @@ void RHICommandList::BeginRendering(const RHIDrawResources& resources)
 
     std::optional<CD3DX12_CPU_DESCRIPTOR_HANDLE> dsvHandle;
 
-    for (const auto& [texture, view] : resources.renderTargets)
+    for (const RHIRenderTargetView& renderTarget : resources.renderTargets)
     {
-        rtvHandles.emplace_back(texture->Impl().GetOrCreateRTVDSVView(view));
+        rtvHandles.emplace_back(renderTarget.rhiView->Impl().GetCPUDescriptor());
     }
 
     if (resources.depthStencil)
     {
-        dsvHandle = resources.depthStencil->texture->Impl().GetOrCreateRTVDSVView(resources.depthStencil->view);
+        dsvHandle = resources.depthStencil->rhiView->Impl().GetCPUDescriptor();
     }
 
     // Bind RTV and DSVs

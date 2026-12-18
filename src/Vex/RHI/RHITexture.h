@@ -19,8 +19,6 @@ public:
     RHITexture(RHITexture&&) = delete;
     RHITexture& operator=(RHITexture&&) = delete;
 
-    BindlessHandle GetOrCreateBindlessView(const TextureViewDesc& view, RHIDescriptorPool& descriptorPool);
-
     [[nodiscard]] const TextureDesc& GetDesc() const
     {
         return desc;
@@ -41,7 +39,6 @@ protected:
     TextureDesc desc{};
     RHIAllocator* allocator{};
     Allocation allocation;
-    RHIDescriptorPool* bindlessPool{};
 };
 
 } // namespace vex

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <functional>
+#include <ranges>
 #include <utility>
 
 #include <Vex/Core/Logger.h>
@@ -29,12 +30,45 @@
 #include <Vex/RHI/RHISwapChain.h>
 #include <Vex/RHI/RHITexture.h>
 #include <Vex/RHI/RHITimestampQueryPool.h>
+#include <Vex/RHI/RHIView.h>
 
 namespace vex
 {
 
 namespace Graphics_Internal
 {
+
+template <class EntryT>
+static void AppendForDestruction(EntryT entry, std::vector<std::unique_ptr<RHIObject>>& objects)
+{
+    for (std::unique_ptr<RHIView>& view : entry.views | std::views::values)
+    {
+        objects.push_back(std::move(view));
+    }
+    objects.push_back(std::move(entry.resource));
+}
+
+static void DestroyInOrder(std::vector<std::unique_ptr<RHIObject>>& objects)
+{
+    for (std::unique_ptr<RHIObject>& object : objects)
+    {
+        object.reset();
+    }
+}
+
+template <class ResourceT, class ViewDescT>
+static RHIView& GetOrCreateView(RHI& rhi,
+                                std::unordered_map<ViewDescT, std::unique_ptr<RHIView>>& views,
+                                ResourceT& resource,
+                                const ViewDescT& viewDesc)
+{
+    std::unique_ptr<RHIView>& view = views[viewDesc];
+    if (!view)
+    {
+        view = rhi.CreateView(resource, viewDesc);
+    }
+    return *view;
+}
 
 static CreateRHIDesc MakeRHIDesc(const GraphicsCreateDesc& desc)
 {
@@ -244,7 +278,7 @@ Texture Graphics::CreateTexture(const TextureDesc& textureDesc)
     }
 
     Texture texture{
-        .handle = textureRegistry.AllocateElement(rhi->CreateTexture(texDesc)),
+        .handle = textureRegistry.AllocateElement({ .resource = rhi->CreateTexture(texDesc) }),
         .desc = std::move(texDesc),
     };
     pendingInitializations.push_back(texture);
@@ -253,11 +287,15 @@ Texture Graphics::CreateTexture(const TextureDesc& textureDesc)
 
 void Graphics::DestroyTexture(const Texture& texture)
 {
+    using namespace Graphics_Internal;
+
     if (!texture.handle.IsValid())
     {
         return;
     }
-    EnqueueCPUWork([rhiTexture = *textureRegistry.ExtractElement(texture.handle)]() mutable { rhiTexture.reset(); },
+    std::vector<std::unique_ptr<RHIObject>> objects;
+    AppendForDestruction(*textureRegistry.ExtractElement(texture.handle), objects);
+    EnqueueCPUWork([objects = std::move(objects)]() mutable { DestroyInOrder(objects); },
                    rhi->GetMostRecentSyncTokenPerQueue());
 }
 
@@ -265,17 +303,21 @@ Buffer Graphics::CreateBuffer(const BufferDesc& bufferDesc)
 {
     ValidationUtil::ValidateBufferDesc(bufferDesc);
 
-    return Buffer{ .handle = bufferRegistry.AllocateElement(rhi->CreateBuffer(bufferDesc)),
+    return Buffer{ .handle = bufferRegistry.AllocateElement({ .resource = rhi->CreateBuffer(bufferDesc) }),
                    .desc = std::move(bufferDesc) };
 }
 
 void Graphics::DestroyBuffer(const Buffer& buffer)
 {
+    using namespace Graphics_Internal;
+
     if (!buffer.handle.IsValid())
     {
         return;
     }
-    EnqueueCPUWork([rhiBuffer = *bufferRegistry.ExtractElement(buffer.handle)]() mutable { rhiBuffer.reset(); },
+    std::vector<std::unique_ptr<RHIObject>> objects;
+    AppendForDestruction(*bufferRegistry.ExtractElement(buffer.handle), objects);
+    EnqueueCPUWork([objects = std::move(objects)]() mutable { DestroyInOrder(objects); },
                    rhi->GetMostRecentSyncTokenPerQueue());
 }
 
@@ -284,19 +326,22 @@ AccelerationStructure Graphics::CreateAccelerationStructure(const AccelerationSt
     VEX_CHECK(rhi->GetPhysicalDevice().IsFeatureSupported(Feature::RayTracing),
               "Your GPU does not support ray tracing, unable to create an acceleration structure!");
     return {
-        .handle = accelerationStructureRegistry.AllocateElement(rhi->CreateAS(asDesc)),
+        .handle = accelerationStructureRegistry.AllocateElement({ .resource = rhi->CreateAS(asDesc) }),
         .desc = asDesc,
     };
 }
 
 void Graphics::DestroyAccelerationStructure(const AccelerationStructure& accelerationStructure)
 {
+    using namespace Graphics_Internal;
+
     if (!accelerationStructure.handle.IsValid())
     {
         return;
     }
-    EnqueueCPUWork([rhiAS = *accelerationStructureRegistry.ExtractElement(accelerationStructure.handle)]() mutable
-                   { rhiAS.reset(); },
+    std::vector<std::unique_ptr<RHIObject>> objects;
+    AppendForDestruction(*accelerationStructureRegistry.ExtractElement(accelerationStructure.handle), objects);
+    EnqueueCPUWork([objects = std::move(objects)]() mutable { DestroyInOrder(objects); },
                    rhi->GetMostRecentSyncTokenPerQueue());
 }
 
@@ -317,8 +362,8 @@ BindlessHandle Graphics::GetBindlessHandle(const TextureBinding& bindlessResourc
 {
     BindingUtil::ValidateTextureBinding(bindlessResource, TextureUsage::ShaderRead | TextureUsage::ShaderReadWrite);
 
-    const auto [texture, view] = ResourceBindingUtils::GetRHITextureView(*this, bindlessResource);
-    return texture->GetOrCreateBindlessView(view, rhi->GetDescriptorPool());
+    const RHITextureView textureView = ResourceBindingUtils::GetRHITextureView(*this, bindlessResource);
+    return GetRHIView(bindlessResource.texture.handle, textureView.view).GetBindlessHandle();
 }
 
 BindlessHandle Graphics::GetBindlessHandle(const BufferBinding& bindlessResource)
@@ -327,16 +372,16 @@ BindlessHandle Graphics::GetBindlessHandle(const BufferBinding& bindlessResource
         bindlessResource,
         BufferUsage::ShaderRead | BufferUsage::ShaderReadUniform | BufferUsage::ShaderReadWrite);
 
-    const auto [buffer, view] = ResourceBindingUtils::GetRHIBufferView(*this, bindlessResource);
-    return buffer->GetOrCreateBindlessView(view, rhi->GetDescriptorPool());
+    const RHIBufferView bufferView = ResourceBindingUtils::GetRHIBufferView(*this, bindlessResource);
+    return GetRHIView(bindlessResource.buffer.handle, bufferView.view).GetBindlessHandle();
 }
 
 BindlessHandle Graphics::GetBindlessHandle(const AccelerationStructure& accelerationStructure)
 {
     // (No specific validation required for acceleration structures)
 
-    const auto [buffer, view] = ResourceBindingUtils::GetRHIBufferView(*this, accelerationStructure);
-    return buffer->GetOrCreateBindlessView(view, rhi->GetDescriptorPool());
+    const RHIBufferView bufferView = ResourceBindingUtils::GetRHIBufferView(*this, accelerationStructure);
+    return GetRHIView(accelerationStructure.handle, bufferView.view).GetBindlessHandle();
 }
 
 void Graphics::GetBindlessHandles(Span<const ResourceBinding> bindlessResources, Span<BindlessHandle> out)
@@ -381,6 +426,8 @@ SyncToken Graphics::Submit(CommandContext& ctx, Span<const SyncToken> dependenci
 
 std::vector<SyncToken> Graphics::Submit(Span<CommandContext> commandContexts, Span<const SyncToken> dependencies)
 {
+    using namespace Graphics_Internal;
+
     for (const SyncToken& dependency : dependencies)
     {
         VEX_CHECK(dependency.IsValid(), "Submit dependencies must be valid sync tokens.");
@@ -425,26 +472,27 @@ std::vector<SyncToken> Graphics::Submit(Span<CommandContext> commandContexts, Sp
         {
             if (!buffer.handle.IsValid())
                 continue;
-            phaseTemporaryResources.push_back(*bufferRegistry.ExtractElement(buffer.handle));
+            AppendForDestruction(*bufferRegistry.ExtractElement(buffer.handle), phaseTemporaryResources);
         }
         for (const Texture& texture : ctx.temporaryTextures)
         {
             if (!texture.handle.IsValid())
                 continue;
-            phaseTemporaryResources.push_back(*textureRegistry.ExtractElement(texture.handle));
+            AppendForDestruction(*textureRegistry.ExtractElement(texture.handle), phaseTemporaryResources);
         }
         for (const AccelerationStructure& as : ctx.temporaryAccelerationStructures)
         {
             if (!as.handle.IsValid())
                 continue;
-            phaseTemporaryResources.push_back(*accelerationStructureRegistry.ExtractElement(as.handle));
+            AppendForDestruction(*accelerationStructureRegistry.ExtractElement(as.handle), phaseTemporaryResources);
         }
     }
 
     // Send them to be cleaned-up once the GPU has done executing.
     if (!phaseTemporaryResources.empty())
     {
-        EnqueueCPUWork([resources = std::move(phaseTemporaryResources)]() mutable { resources.clear(); }, tokens);
+        EnqueueCPUWork([resources = std::move(phaseTemporaryResources)]() mutable { DestroyInOrder(resources); },
+                       tokens);
     }
 
     commandPool->OnCommandListsSubmitted(cmdLists, tokens);
@@ -732,17 +780,47 @@ void Graphics::Cleanup()
 
 RHITexture& Graphics::GetRHITexture(TextureHandle textureHandle)
 {
-    return *textureRegistry[textureHandle];
+    return *textureRegistry[textureHandle].resource;
 }
 
 RHIBuffer& Graphics::GetRHIBuffer(BufferHandle bufferHandle)
 {
-    return *bufferRegistry[bufferHandle];
+    return *bufferRegistry[bufferHandle].resource;
 }
 
 RHIAccelerationStructure& Graphics::GetRHIAccelerationStructure(AccelerationStructureHandle asHandle)
 {
-    return *accelerationStructureRegistry[asHandle];
+    return *accelerationStructureRegistry[asHandle].resource;
+}
+
+RHIView& Graphics::GetRHIView(TextureHandle textureHandle, const TextureViewDesc& viewDesc)
+{
+    auto& [texture, views] = textureRegistry[textureHandle];
+    return Graphics_Internal::GetOrCreateView(*rhi, views, *texture, viewDesc);
+}
+
+RHIView& Graphics::GetRHIView(BufferHandle bufferHandle, const BufferViewDesc& viewDesc)
+{
+    auto& [buffer, views] = bufferRegistry[bufferHandle];
+    return Graphics_Internal::GetOrCreateView(*rhi, views, *buffer, viewDesc);
+}
+
+RHIView& Graphics::GetRHIView(AccelerationStructureHandle asHandle, const BufferViewDesc& viewDesc)
+{
+    auto& [accelerationStructure, views] = accelerationStructureRegistry[asHandle];
+    return Graphics_Internal::GetOrCreateView(*rhi, views, accelerationStructure->GetRHIBuffer(), viewDesc);
+}
+
+void Graphics::ReleaseViews(AccelerationStructureHandle asHandle)
+{
+    auto& views = accelerationStructureRegistry[asHandle].views;
+    if (views.empty())
+    {
+        return;
+    }
+    EnqueueCPUWork([released = std::move(views)]() mutable { released.clear(); },
+                   rhi->GetMostRecentSyncTokenPerQueue());
+    views.clear();
 }
 
 void Graphics::RecreatePresentTextures()
