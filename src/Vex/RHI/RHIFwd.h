@@ -23,8 +23,12 @@ class RHITexture;
 class RHITimestampQueryPool;
 class RHIView;
 
+struct RHIBufferView;
 struct RHIComputePipelineDesc;
+struct RHIDrawResources;
 struct RHIGraphicsPipelineDesc;
+struct RHIIndexBufferView;
 struct RHIRayTracingPipelineDesc;
+struct RHITextureView;
 
 } // namespace vex
