@@ -22,6 +22,7 @@
 #include <Vex/RHI/Vulkan/VkAccelerationStructure.h>
 #include <Vex/RHI/Vulkan/VkAllocator.h>
 #include <Vex/RHI/Vulkan/VkBuffer.h>
+#include <Vex/RHI/Vulkan/VkBufferView.h>
 #include <Vex/RHI/Vulkan/VkCommandList.h>
 #include <Vex/RHI/Vulkan/VkCommandQueue.h>
 #include <Vex/RHI/Vulkan/VkDebug.h>
@@ -35,8 +36,8 @@
 #include <Vex/RHI/Vulkan/VkResourceLayout.h>
 #include <Vex/RHI/Vulkan/VkSwapChain.h>
 #include <Vex/RHI/Vulkan/VkTexture.h>
+#include <Vex/RHI/Vulkan/VkTextureView.h>
 #include <Vex/RHI/Vulkan/VkTimestampQueryPool.h>
-#include <Vex/RHI/Vulkan/VkView.h>
 
 VULKAN_HPP_DEFAULT_DISPATCH_LOADER_DYNAMIC_STORAGE
 
@@ -652,14 +653,14 @@ std::unique_ptr<RHIBuffer> RHI::CreateBuffer(const BufferDesc& desc)
     return std::make_unique<vk::VkBuffer>(self.ctx, *self.ctx->allocator, desc);
 }
 
-std::unique_ptr<RHIView> RHI::CreateView(RHITexture& texture, const TextureViewDesc& desc)
+std::unique_ptr<RHITextureView> RHI::CreateView(RHITexture& texture, const TextureViewDesc& desc)
 {
-    return std::make_unique<vk::VkView>(Impl().ctx, texture.Impl(), desc);
+    return std::make_unique<vk::VkTextureView>(Impl().ctx, texture.Impl(), desc);
 }
 
-std::unique_ptr<RHIView> RHI::CreateView(RHIBuffer& buffer, const BufferViewDesc& desc)
+std::unique_ptr<RHIBufferView> RHI::CreateView(RHIBuffer& buffer, const BufferViewDesc& desc)
 {
-    return std::make_unique<vk::VkView>(Impl().ctx, buffer.Impl(), desc);
+    return std::make_unique<vk::VkBufferView>(Impl().ctx, buffer.Impl(), desc);
 }
 
 std::unique_ptr<RHITimestampQueryPool> RHI::CreateTimestampQueryPool()

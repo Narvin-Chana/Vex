@@ -3,6 +3,7 @@
 #include <dxgiformat.h>
 
 #include <Vex/Core/Formats.h>
+#include <Vex/Core/GraphicsPipeline.h>
 #include <Vex/Core/Texture.h>
 
 namespace vex::dx12
@@ -133,6 +134,11 @@ constexpr DXGI_FORMAT TextureFormatToDXGI(TextureFormat format, bool isSRGB)
 }
 
 // Convert from DXGI_FORMAT to TextureFormat
+constexpr DXGI_FORMAT IndexFormatToDXGI(IndexFormat format)
+{
+    return format == IndexFormat::U16 ? DXGI_FORMAT_R16_UINT : DXGI_FORMAT_R32_UINT;
+}
+
 constexpr TextureFormat DXGIToTextureFormat(DXGI_FORMAT format)
 {
     switch (format)

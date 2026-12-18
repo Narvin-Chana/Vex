@@ -8,7 +8,7 @@
 #include <Vex/RHI/RHIDescriptorPool.h>
 #include <Vex/RHI/RHIPhysicalDevice.h>
 #include <Vex/RHI/RHITexture.h>
-#include <Vex/RHI/RHIView.h>
+#include <Vex/RHI/RHITextureView.h>
 
 #if VEX_DX12
 #include <Vex/RHI/DX12/DX12CommandList.h>
@@ -20,7 +20,7 @@
 #include <Vex/RHI/Vulkan/VkPhysicalDevice.h>
 #include <Vex/RHI/Vulkan/VkRHI.h>
 #include <Vex/RHI/Vulkan/VkTexture.h>
-#include <Vex/RHI/Vulkan/VkView.h>
+#include <Vex/RHI/Vulkan/VkTextureView.h>
 #endif
 
 namespace vex

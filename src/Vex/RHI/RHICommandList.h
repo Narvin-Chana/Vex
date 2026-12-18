@@ -5,6 +5,7 @@
 
 #include <Vex/Core/Barrier.h>
 #include <Vex/Core/Containers/Span.h>
+#include <Vex/Core/GraphicsPipeline.h>
 #include <Vex/Core/Query.h>
 #include <Vex/Core/QueueType.h>
 #include <Vex/Core/ResourceCopy.h>
@@ -21,9 +22,8 @@ namespace vex
 
 struct InputAssembly;
 struct RHIBufferBarrier;
-struct RHIBufferView;
+struct RHIBufferRange;
 struct RHIDrawResources;
-struct RHIIndexBufferView;
 struct RHITextureBarrier;
 struct RHITLASBuildDesc;
 struct TraceRaysDesc;
@@ -61,7 +61,7 @@ public:
     void ClearTexture(RHITexture& texture,
                       const TextureSubresource& subresource,
                       TextureUsage usage,
-                      Span<const NonNullPtr<RHIView>> mipViews,
+                      Span<const NonNullPtr<RHITextureView>> mipViews,
                       const TextureClearValue& clearValue,
                       Span<const TextureClearRect> clearRects);
 
@@ -77,8 +77,8 @@ public:
     void DrawIndexed(
         u32 indexCount, u32 instanceCount = 1, u32 indexOffset = 0, i32 vertexOffset = 0, u32 instanceOffset = 0);
 
-    void SetVertexBuffers(u32 startSlot, Span<const RHIBufferView> vertexBuffers);
-    void SetIndexBuffer(const RHIIndexBufferView& indexBuffer);
+    void SetVertexBuffers(u32 startSlot, Span<const RHIBufferRange> vertexBuffers);
+    void SetIndexBuffer(const RHIBufferRange& indexBuffer, IndexFormat format);
 
     void Dispatch(const std::array<u32, 3>& groupCount);
     void DispatchMesh(const std::array<u32, 3>& groupCount);
@@ -141,7 +141,6 @@ protected:
     }
 
     QueueType type;
-
 
     bool isOpen = false;
     bool emitGPUScopedEvents = false;

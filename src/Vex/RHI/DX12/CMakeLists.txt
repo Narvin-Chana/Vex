@@ -3,6 +3,7 @@ add_library(VexDX12 OBJECT
     DX12Allocator.cpp
     DX12Barrier.cpp
     DX12Buffer.cpp
+    DX12BufferView.cpp
     DX12CommandList.cpp
     DX12Debug.cpp
     DX12DescriptorPool.cpp
@@ -16,8 +17,8 @@ add_library(VexDX12 OBJECT
     DX12ShaderTable.cpp
     DX12SwapChain.cpp
     DX12Texture.cpp
+    DX12TextureView.cpp
     DX12TimestampQueryPool.cpp
-    DX12View.cpp
     DXGIFactory.cpp
     DX12GPUContext.h
 )

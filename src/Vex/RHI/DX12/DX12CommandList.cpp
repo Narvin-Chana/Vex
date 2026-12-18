@@ -23,8 +23,8 @@
 #include <Vex/RHI/DX12/DX12PipelineState.h>
 #include <Vex/RHI/DX12/DX12ResourceLayout.h>
 #include <Vex/RHI/DX12/DX12Texture.h>
+#include <Vex/RHI/DX12/DX12TextureView.h>
 #include <Vex/RHI/DX12/DX12TimestampQueryPool.h>
-#include <Vex/RHI/DX12/DX12View.h>
 
 namespace vex::dx12
 {
@@ -323,7 +323,7 @@ TextureState RHICommandList::GetClearTextureBarrierState(const TextureDesc& desc
 void RHICommandList::ClearTexture(RHITexture& texture,
                                   const TextureSubresource& subresource,
                                   TextureUsage usage,
-                                  Span<const NonNullPtr<RHIView>> mipViews,
+                                  Span<const NonNullPtr<RHITextureView>> mipViews,
                                   const TextureClearValue& clearValue,
                                   Span<const TextureClearRect> clearRects)
 {
@@ -558,14 +558,14 @@ void RHICommandList::BeginRendering(const RHIDrawResources& resources)
 
     std::optional<CD3DX12_CPU_DESCRIPTOR_HANDLE> dsvHandle;
 
-    for (const RHIRenderTargetView& renderTarget : resources.renderTargets)
+    for (const NonNullPtr<RHITextureView> renderTarget : resources.renderTargets)
     {
-        rtvHandles.emplace_back(renderTarget.rhiView->Impl().GetCPUDescriptor());
+        rtvHandles.emplace_back(renderTarget->Impl().GetCPUDescriptor());
     }
 
     if (resources.depthStencil)
     {
-        dsvHandle = resources.depthStencil->rhiView->Impl().GetCPUDescriptor();
+        dsvHandle = resources.depthStencil->Impl().GetCPUDescriptor();
     }
 
     // Bind RTV and DSVs
@@ -612,7 +612,7 @@ void RHICommandList::DrawIndexed(
     self.commandList->DrawIndexedInstanced(indexCount, instanceCount, indexOffset, vertexOffset, instanceOffset);
 }
 
-void RHICommandList::SetVertexBuffers(u32 startSlot, Span<const RHIBufferView> vertexBuffers)
+void RHICommandList::SetVertexBuffers(u32 startSlot, Span<const RHIBufferRange> vertexBuffers)
 {
     auto& self = Impl();
     if (type != QueueType::Graphics)
@@ -622,14 +622,18 @@ void RHICommandList::SetVertexBuffers(u32 startSlot, Span<const RHIBufferView> v
 
     std::vector<D3D12_VERTEX_BUFFER_VIEW> views;
     views.reserve(vertexBuffers.size());
-    for (auto& [buffer, view] : vertexBuffers)
+    for (const RHIBufferRange& vertexBuffer : vertexBuffers)
     {
-        views.push_back(buffer->Impl().GetVertexBufferView(view));
+        views.push_back({
+            .BufferLocation = vertexBuffer.buffer->Impl().GetGPUVirtualAddress() + vertexBuffer.byteOffset,
+            .SizeInBytes = static_cast<u32>(vertexBuffer.byteSize),
+            .StrideInBytes = vertexBuffer.strideByteSize,
+        });
     }
     self.commandList->IASetVertexBuffers(startSlot, views.size(), views.data());
 }
 
-void RHICommandList::SetIndexBuffer(const RHIIndexBufferView& indexBuffer)
+void RHICommandList::SetIndexBuffer(const RHIBufferRange& indexBuffer, IndexFormat format)
 {
     auto& self = Impl();
     if (type != QueueType::Graphics)
@@ -637,7 +641,11 @@ void RHICommandList::SetIndexBuffer(const RHIIndexBufferView& indexBuffer)
         VEX_LOG(Fatal, "Cannot use draw calls with a non-graphics command queue.");
     }
 
-    D3D12_INDEX_BUFFER_VIEW indexBufferView = indexBuffer.buffer->Impl().GetIndexBufferView(indexBuffer.view);
+    const D3D12_INDEX_BUFFER_VIEW indexBufferView{
+        .BufferLocation = indexBuffer.buffer->Impl().GetGPUVirtualAddress() + indexBuffer.byteOffset,
+        .SizeInBytes = static_cast<u32>(indexBuffer.byteSize),
+        .Format = dx12::IndexFormatToDXGI(format),
+    };
     self.commandList->IASetIndexBuffer(&indexBufferView);
 }
 

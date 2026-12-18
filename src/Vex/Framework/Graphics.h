@@ -206,9 +206,9 @@ private:
     RHIBuffer& GetRHIBuffer(BufferHandle bufferHandle);
     RHIAccelerationStructure& GetRHIAccelerationStructure(AccelerationStructureHandle asHandle);
 
-    RHIView& GetRHIView(TextureHandle textureHandle, const TextureViewDesc& viewDesc);
-    RHIView& GetRHIView(BufferHandle bufferHandle, const BufferViewDesc& viewDesc);
-    RHIView& GetRHIView(AccelerationStructureHandle asHandle, const BufferViewDesc& viewDesc);
+    RHITextureView& GetRHIView(TextureHandle textureHandle, const TextureViewDesc& viewDesc);
+    RHIBufferView& GetRHIView(BufferHandle bufferHandle, const BufferViewDesc& viewDesc);
+    RHIBufferView& GetRHIView(AccelerationStructureHandle asHandle, const BufferViewDesc& viewDesc);
     // Returns an acceleration structure that has not been set up. A previous build is destroyed with its views once
     // the GPU is done with it.
     RHIAccelerationStructure& PrepareAccelerationStructureBuild(AccelerationStructureHandle asHandle);
@@ -244,16 +244,16 @@ private:
 
     // Converts from the Handle to the actual underlying RHI resource.
     // Views are declared after their resource so they are destroyed first.
-    template <class Resource, class ViewDesc>
+    template <class Resource, class ViewDesc, class View>
     struct ResourceEntry
     {
         std::unique_ptr<Resource> resource;
-        std::unordered_map<ViewDesc, std::unique_ptr<RHIView>> views;
+        std::unordered_map<ViewDesc, std::unique_ptr<View>> views;
     };
 
-    FreeList<ResourceEntry<RHITexture, TextureViewDesc>, TextureHandle> textureRegistry;
-    FreeList<ResourceEntry<RHIBuffer, BufferViewDesc>, BufferHandle> bufferRegistry;
-    FreeList<ResourceEntry<RHIAccelerationStructure, BufferViewDesc>, AccelerationStructureHandle>
+    FreeList<ResourceEntry<RHITexture, TextureViewDesc, RHITextureView>, TextureHandle> textureRegistry;
+    FreeList<ResourceEntry<RHIBuffer, BufferViewDesc, RHIBufferView>, BufferHandle> bufferRegistry;
+    FreeList<ResourceEntry<RHIAccelerationStructure, BufferViewDesc, RHIBufferView>, AccelerationStructureHandle>
         accelerationStructureRegistry;
 
     std::vector<Texture> pendingInitializations;

@@ -1,83 +1,54 @@
-﻿#include "ResourceBindingUtils.h"
+#include "ResourceBindingUtils.h"
 
-#include <Vex/Core/Utility/Visitor.h>
+#include <utility>
+
 #include <Vex/Framework/Graphics.h>
 
-#include <Vex/RHI/RHIAccelerationStructure.h>
-#include <Vex/RHI/RHIBuffer.h>
-#include <Vex/RHI/RHITexture.h>
+#include <Vex/RHI/RHIBindings.h>
 
 namespace vex
 {
 
-RHITextureView ResourceBindingUtils::GetRHITextureView(Graphics& graphics, const TextureBinding& textureBinding)
+TextureViewDesc ResourceBindingUtils::GetViewDesc(const TextureBinding& textureBinding)
 {
-    RHITexture& texture = graphics.GetRHITexture(textureBinding.texture.handle);
-    return RHITextureView{
-        .texture = texture,
-        .view = TextureViewDesc::Create(texture.GetDesc(),
-                                        textureBinding.subresource,
-                                        static_cast<TextureUsage>(textureBinding.usage),
-                                        textureBinding.isSRGB,
-                                        textureBinding.viewTypeOverride),
+    return TextureViewDesc::Create(textureBinding.texture.desc,
+                                   textureBinding.subresource,
+                                   static_cast<TextureUsage>(textureBinding.usage),
+                                   textureBinding.isSRGB,
+                                   textureBinding.viewTypeOverride);
+}
+
+BufferViewDesc ResourceBindingUtils::GetViewDesc(const BufferBinding& bufferBinding)
+{
+    const BufferDesc& bufferDesc = bufferBinding.buffer.desc;
+    return {
+        .usage = bufferBinding.usage,
+        .region = {
+            .byteOffset = bufferBinding.region.byteOffset,
+            .byteSize = bufferBinding.region.GetByteSize(bufferDesc),
+        },
+        .strideByteSize = bufferBinding.strideByteSize,
+        .isAccelerationStructure = bufferDesc.usage.IsSet(BufferUsage::AccelerationStructure),
     };
 }
 
-RHIBufferView ResourceBindingUtils::GetRHIBufferView(Graphics& graphics, const BufferBinding& bufferBinding)
+RHIBufferRange ResourceBindingUtils::GetBufferRange(Graphics& graphics, const BufferBinding& bufferBinding)
 {
-    RHIBuffer& buffer = graphics.GetRHIBuffer(bufferBinding.buffer.handle);
-    return RHIBufferView{
-        .buffer = buffer,
-        .view =
-            BufferViewDesc{
-                .usage = bufferBinding.usage,
-                .region =
-                    BufferRegion{
-                        .byteOffset = bufferBinding.region.byteOffset,
-                        .byteSize = bufferBinding.region.GetByteSize(buffer.GetDesc()),
-                    },
-                .strideByteSize = bufferBinding.strideByteSize,
-                .isAccelerationStructure = buffer.GetDesc().usage.IsSet(BufferUsage::AccelerationStructure),
-            },
+    return {
+        .buffer = graphics.GetRHIBuffer(bufferBinding.buffer.handle),
+        .byteOffset = bufferBinding.region.byteOffset,
+        .byteSize = bufferBinding.region.GetByteSize(bufferBinding.buffer.desc),
+        .strideByteSize = bufferBinding.strideByteSize,
     };
 }
 
-RHIBufferView ResourceBindingUtils::GetRHIBufferView(Graphics& graphics,
-                                                     const AccelerationStructure& accelerationStructure)
+RHIBufferRange ResourceBindingUtils::GetBufferRange(Graphics& graphics, const IndexBufferBinding& indexBufferBinding)
 {
-    RHIAccelerationStructure& as = graphics.GetRHIAccelerationStructure(accelerationStructure.handle);
-    RHIBuffer& buffer = as.GetRHIBuffer();
-    return RHIBufferView{
-        .buffer = buffer,
-        .view =
-            BufferViewDesc{
-                .usage = BufferBindingUsage::Invalid,
-                .region =
-                    BufferRegion{
-                        .byteOffset = 0,
-                        .byteSize = buffer.GetDesc().byteSize,
-                    },
-                .strideByteSize = 0,
-                .isAccelerationStructure = true,
-            },
-    };
-}
-
-RHIIndexBufferView ResourceBindingUtils::GetRHIIndexBufferView(Graphics& graphics,
-                                                               const IndexBufferBinding& indexBufferBinding)
-{
-    RHIBuffer& buffer = graphics.GetRHIBuffer(indexBufferBinding.buffer.handle);
-    return RHIIndexBufferView{
-        .buffer = buffer,
-        .view =
-            IndexBufferViewDesc{
-                .region =
-                    BufferRegion{
-                        .byteOffset = indexBufferBinding.region.byteOffset,
-                        .byteSize = indexBufferBinding.region.GetByteSize(buffer.GetDesc()),
-                    },
-                .format = indexBufferBinding.format,
-            },
+    return {
+        .buffer = graphics.GetRHIBuffer(indexBufferBinding.buffer.handle),
+        .byteOffset = indexBufferBinding.region.byteOffset,
+        .byteSize = indexBufferBinding.region.GetByteSize(indexBufferBinding.buffer.desc),
+        .strideByteSize = std::to_underlying(indexBufferBinding.format) / 8u,
     };
 }
 
@@ -86,42 +57,31 @@ RHIDrawResources ResourceBindingUtils::CollectRHIDrawResources(Graphics& graphic
                                                                const DepthStencilBinding* depthStencil)
 {
     RHIDrawResources drawResources;
-    for (const auto& rt : renderTargets)
+    for (const RenderTargetBinding& rt : renderTargets)
     {
-        RHITexture& rhiTexture = graphics.GetRHITexture(rt.texture.handle);
-        const TextureViewDesc viewDesc = TextureViewDesc::Create(rhiTexture.GetDesc(),
-                                                                 TextureSubresource{
-                                                                     .startMip = rt.mip,
-                                                                     .mipCount = 1,
-                                                                     .startSlice = rt.startDepthSlice,
-                                                                     .sliceCount = rt.depthSliceCount,
-                                                                     .aspect = TextureAspect::Color,
-                                                                 },
-                                                                 TextureUsage::RenderTarget,
-                                                                 rt.isSRGB);
-        drawResources.renderTargets.push_back(RHIRenderTargetView{
-            .texture = rhiTexture,
-            .view = viewDesc,
-            .rhiView = graphics.GetRHIView(rt.texture.handle, viewDesc),
-        });
+        const TextureSubresource subresource{
+            .startMip = rt.mip,
+            .mipCount = 1,
+            .startSlice = rt.startDepthSlice,
+            .sliceCount = rt.depthSliceCount,
+            .aspect = TextureAspect::Color,
+        };
+        drawResources.renderTargets.push_back(graphics.GetRHIView(
+            rt.texture.handle,
+            TextureViewDesc::Create(rt.texture.desc, subresource, TextureUsage::RenderTarget, rt.isSRGB)));
     }
     if (depthStencil)
     {
-        RHITexture& texture = graphics.GetRHITexture(depthStencil->texture.handle);
-        const TextureViewDesc viewDesc = TextureViewDesc::Create(texture.GetDesc(),
-                                                                 TextureSubresource{
-                                                                     .startMip = depthStencil->mip,
-                                                                     .mipCount = 1,
-                                                                     .startSlice = depthStencil->startDepthSlice,
-                                                                     .sliceCount = depthStencil->depthSliceCount,
-                                                                     .aspect = depthStencil->aspect,
-                                                                 },
-                                                                 TextureUsage::DepthStencil);
-        drawResources.depthStencil = RHIDepthStencilView{
-            .texture = texture,
-            .view = viewDesc,
-            .rhiView = graphics.GetRHIView(depthStencil->texture.handle, viewDesc),
+        const TextureSubresource subresource{
+            .startMip = depthStencil->mip,
+            .mipCount = 1,
+            .startSlice = depthStencil->startDepthSlice,
+            .sliceCount = depthStencil->depthSliceCount,
+            .aspect = depthStencil->aspect,
         };
+        drawResources.depthStencil = &graphics.GetRHIView(
+            depthStencil->texture.handle,
+            TextureViewDesc::Create(depthStencil->texture.desc, subresource, TextureUsage::DepthStencil));
     }
     return drawResources;
 }

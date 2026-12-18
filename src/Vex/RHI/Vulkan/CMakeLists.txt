@@ -3,6 +3,7 @@ add_library(VexVulkan OBJECT
     VkAllocator.cpp
     VkBarrier.cpp
     VkBuffer.cpp
+    VkBufferView.cpp
     VkCommandList.cpp
     VkDebug.cpp
     VkDescriptorPool.cpp
@@ -18,8 +19,8 @@ add_library(VexVulkan OBJECT
     VkShaderTable.cpp
     VkSwapChain.cpp
     VkTexture.cpp
+    VkTextureView.cpp
     VkTimestampQueryPool.cpp
-    VkView.cpp
     VkGPUContext.h
 )
 vex_setup_module(VexVulkan

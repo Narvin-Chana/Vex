@@ -3,6 +3,7 @@
 #include <Vex/Core/Containers/FreeList.h>
 #include <Vex/Core/Resource.h>
 #include <Vex/Core/TextureSampler.h>
+#include <Vex/Core/Utility/NonNullPtr.h>
 
 #include <Vex/RHI/RHIObject.h>
 
@@ -45,6 +46,28 @@ protected:
     };
     BindlessAllocation allocator;
     BindlessAllocation samplerAllocator;
+};
+
+// Owns one resource slot of the descriptor pool.
+class RHIBindlessDescriptor
+{
+public:
+    explicit RHIBindlessDescriptor(RHIDescriptorPool& descriptorPool);
+    ~RHIBindlessDescriptor();
+
+    RHIBindlessDescriptor(const RHIBindlessDescriptor&) = delete;
+    RHIBindlessDescriptor& operator=(const RHIBindlessDescriptor&) = delete;
+    RHIBindlessDescriptor(RHIBindlessDescriptor&&) = delete;
+    RHIBindlessDescriptor& operator=(RHIBindlessDescriptor&&) = delete;
+
+    [[nodiscard]] BindlessHandle GetHandle() const
+    {
+        return handle;
+    }
+
+private:
+    NonNullPtr<RHIDescriptorPool> descriptorPool;
+    BindlessHandle handle;
 };
 
 } // namespace vex

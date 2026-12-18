@@ -3,7 +3,6 @@
 #include <optional>
 
 #include <Vex/Core/Buffer.h>
-#include <Vex/Core/GraphicsPipeline.h>
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Texture.h>
 #include <Vex/Core/Types.h>
@@ -91,12 +90,6 @@ struct BufferViewDesc
 
         return region.GetByteSize(desc) / GetElementStride();
     }
-};
-
-struct IndexBufferViewDesc
-{
-    BufferRegion region;
-    IndexFormat format = IndexFormat::U32;
 };
 
 } // namespace vex

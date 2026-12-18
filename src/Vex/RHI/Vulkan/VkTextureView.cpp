@@ -1,8 +1,7 @@
-#include "VkView.h"
+#include "VkTextureView.h"
 
 #include <Vex/RHI/RHIDescriptorPool.h>
 
-#include <Vex/RHI/Vulkan/VkBuffer.h>
 #include <Vex/RHI/Vulkan/VkDescriptorPool.h>
 #include <Vex/RHI/Vulkan/VkErrorHandler.h>
 #include <Vex/RHI/Vulkan/VkFormats.h>
@@ -68,7 +67,8 @@ static ::vk::ImageViewType GetVkImageViewType(const TextureViewDesc& view)
 
 } // namespace View_Internal
 
-VkView::VkView(NonNullPtr<VkGPUContext> ctx, VkTexture& texture, const TextureViewDesc& desc)
+VkTextureView::VkTextureView(NonNullPtr<VkGPUContext> ctx, VkTexture& texture, const TextureViewDesc& desc)
+    : RHITextureView(texture, desc)
 {
     using namespace View_Internal;
 
@@ -110,28 +110,14 @@ VkView::VkView(NonNullPtr<VkGPUContext> ctx, VkTexture& texture, const TextureVi
 
     if (isShaderView)
     {
-        AllocateBindlessHandle(*ctx->descriptorPool);
+        bindlessDescriptor.emplace(*ctx->descriptorPool);
         ctx->descriptorPool->Impl().GetBindlessSet().UpdateDescriptor(
-            bindlessHandle,
+            GetBindlessHandle(),
             ::vk::DescriptorImageInfo{ .sampler = nullptr,
                                        .imageView = *imageView,
                                        .imageLayout = ::vk::ImageLayout::eGeneral },
             desc.usage == TextureUsage::ShaderReadWrite);
     }
-}
-
-VkView::VkView(NonNullPtr<VkGPUContext> ctx, VkBuffer& buffer, const BufferViewDesc& desc)
-{
-    AllocateBindlessHandle(*ctx->descriptorPool);
-    ctx->descriptorPool->Impl().GetBindlessSet().UpdateDescriptor(
-        bindlessHandle,
-        desc.usage == BufferBindingUsage::UniformBuffer ? ::vk::DescriptorType::eUniformBuffer
-                                                        : ::vk::DescriptorType::eStorageBuffer,
-        ::vk::DescriptorBufferInfo{
-            .buffer = buffer.GetNativeBuffer(),
-            .offset = desc.region.byteOffset,
-            .range = desc.region.GetByteSize(buffer.GetDesc()),
-        });
 }
 
 } // namespace vex::vk

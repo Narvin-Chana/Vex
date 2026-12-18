@@ -1,7 +1,7 @@
-﻿#pragma once
+#pragma once
 
 #include <Vex/Core/Containers/Span.h>
-#include <Vex/Core/GraphicsPipeline.h>
+#include <Vex/Core/ViewDesc.h>
 #include <Vex/Framework/Bindings.h>
 
 #include <Vex/RHI/RHIFwd.h>
@@ -13,10 +13,11 @@ class Graphics;
 
 struct ResourceBindingUtils
 {
-    static RHITextureView GetRHITextureView(Graphics& graphics, const TextureBinding& textureBinding);
-    static RHIBufferView GetRHIBufferView(Graphics& graphics, const BufferBinding& bufferBinding);
-    static RHIBufferView GetRHIBufferView(Graphics& graphics, const AccelerationStructure& accelerationStructure);
-    static RHIIndexBufferView GetRHIIndexBufferView(Graphics& graphics, const IndexBufferBinding& indexBufferBinding);
+    static TextureViewDesc GetViewDesc(const TextureBinding& textureBinding);
+    static BufferViewDesc GetViewDesc(const BufferBinding& bufferBinding);
+
+    static RHIBufferRange GetBufferRange(Graphics& graphics, const BufferBinding& bufferBinding);
+    static RHIBufferRange GetBufferRange(Graphics& graphics, const IndexBufferBinding& indexBufferBinding);
 
     // Collects draw resources from a set of render targets and an optional depth stencil.
     static RHIDrawResources CollectRHIDrawResources(Graphics& graphics,

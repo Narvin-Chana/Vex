@@ -24,9 +24,6 @@ public:
         return buffer->GetGPUVirtualAddress();
     }
 
-    D3D12_VERTEX_BUFFER_VIEW GetVertexBufferView(const BufferViewDesc& view) const;
-    D3D12_INDEX_BUFFER_VIEW GetIndexBufferView(const IndexBufferViewDesc& view) const;
-
     NonNullPtr<DX12GPUContext> ctx;
     ComPtr<ID3D12Resource> buffer;
 };

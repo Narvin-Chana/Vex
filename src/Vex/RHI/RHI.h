@@ -82,8 +82,8 @@ public:
     std::unique_ptr<RHITexture> CreateTexture(const TextureDesc& desc);
     std::unique_ptr<RHIBuffer> CreateBuffer(const BufferDesc& desc);
 
-    std::unique_ptr<RHIView> CreateView(RHITexture& texture, const TextureViewDesc& desc);
-    std::unique_ptr<RHIView> CreateView(RHIBuffer& buffer, const BufferViewDesc& desc);
+    std::unique_ptr<RHITextureView> CreateView(RHITexture& texture, const TextureViewDesc& desc);
+    std::unique_ptr<RHIBufferView> CreateView(RHIBuffer& buffer, const BufferViewDesc& desc);
 
     std::unique_ptr<RHITimestampQueryPool> CreateTimestampQueryPool();
 

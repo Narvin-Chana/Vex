@@ -5,7 +5,7 @@
 #include <Vex/Core/Utility/NonNullPtr.h>
 #include <Vex/Core/ViewDesc.h>
 
-#include <Vex/RHI/RHIView.h>
+#include <Vex/RHI/RHITextureView.h>
 
 #include <Vex/RHI/DX12/DX12DescriptorHeap.h>
 #include <Vex/RHI/DX12/DX12Headers.h>
@@ -15,13 +15,11 @@ namespace vex::dx12
 
 struct DX12GPUContext;
 class DX12Texture;
-class DX12Buffer;
 
-class DX12View final : public RHIView
+class DX12TextureView final : public RHITextureView
 {
 public:
-    DX12View(NonNullPtr<DX12GPUContext> ctx, DX12Texture& texture, const TextureViewDesc& desc);
-    DX12View(NonNullPtr<DX12GPUContext> ctx, DX12Buffer& buffer, const BufferViewDesc& desc);
+    DX12TextureView(NonNullPtr<DX12GPUContext> ctx, DX12Texture& texture, const TextureViewDesc& desc);
 
     // Only valid for render target and depth stencil views.
     CD3DX12_CPU_DESCRIPTOR_HANDLE GetCPUDescriptor();
@@ -35,7 +33,7 @@ private:
 } // namespace vex::dx12
 
 template <>
-struct vex::RHIImplType<vex::RHIView>
+struct vex::RHIImplType<vex::RHITextureView>
 {
-    using Type = dx12::DX12View;
+    using Type = dx12::DX12TextureView;
 };
