@@ -6,7 +6,6 @@
 #include <Vex/RHI/Vulkan/VkAllocator.h>
 #include <Vex/RHI/Vulkan/VkCommandQueue.h>
 #include <Vex/RHI/Vulkan/VkDebug.h>
-#include <Vex/RHI/Vulkan/VkDescriptorPool.h>
 #include <Vex/RHI/Vulkan/VkErrorHandler.h>
 #include <Vex/RHI/Vulkan/VkGPUContext.h>
 #include <Vex/RHI/Vulkan/VkPhysicalDevice.h>
@@ -124,23 +123,3 @@ VkBuffer::VkBuffer(NonNullPtr<VkGPUContext> ctx, RHIAllocator& allocator, const 
 }
 
 } // namespace vex::vk
-
-namespace vex
-{
-
-void RHIBuffer::AllocateBindlessHandle(RHIDescriptorPool& descriptorPool,
-                                       BindlessHandle handle,
-                                       const BufferViewDesc& viewDesc)
-{
-    descriptorPool.Impl().GetBindlessSet().UpdateDescriptor(handle,
-                                                            viewDesc.usage == BufferBindingUsage::UniformBuffer
-                                                                ? ::vk::DescriptorType::eUniformBuffer
-                                                                : ::vk::DescriptorType::eStorageBuffer,
-                                                            ::vk::DescriptorBufferInfo{
-                                                                .buffer = *Impl().buffer,
-                                                                .offset = viewDesc.region.byteOffset,
-                                                                .range = viewDesc.region.GetByteSize(desc),
-                                                            });
-}
-
-} // namespace vex

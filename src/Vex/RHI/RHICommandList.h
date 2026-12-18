@@ -68,6 +68,7 @@ public:
     void ClearTexture(RHITexture& texture,
                       const TextureSubresource& subresource,
                       TextureUsage usage,
+                      Span<const NonNullPtr<RHIView>> mipViews,
                       const TextureClearValue& clearValue,
                       Span<const TextureClearRect> clearRects);
 

@@ -112,9 +112,9 @@ static RenderTargetState CreateRenderTargetState(const RHIDrawResources& rhiDraw
 {
     RenderTargetState rtState;
 
-    for (const auto& [rhiTexture, view] : rhiDrawRes.renderTargets)
+    for (const RHIRenderTargetView& renderTarget : rhiDrawRes.renderTargets)
     {
-        rtState.colorFormats.emplace_back(rhiTexture->GetDesc().format, view.isSRGB);
+        rtState.colorFormats.emplace_back(renderTarget.texture->GetDesc().format, renderTarget.view.isSRGB);
     }
 
     if (rhiDrawRes.depthStencil)
@@ -178,14 +178,31 @@ void CommandContext::ClearTexture(const Texture& texture,
     EnqueueTextureBarrier(texture, subresource, dstSync, dstAccess, dstLayout);
     FlushBarriers();
 
+    // This is a safe cast, textures can only contain one of the two usages (RT/DS).
+    const TextureUsage usage = static_cast<TextureUsage>(
+        (texture.desc.usage & (TextureUsage::RenderTarget | TextureUsage::DepthStencil)).data);
+
+    std::vector<NonNullPtr<RHIView>> mipViews;
+    if (usage != TextureUsage::None)
+    {
+        const bool is3D = texture.desc.type == TextureType::Texture3D;
+        const u16 endMip = subresource.startMip + subresource.GetMipCount(texture.desc);
+        for (u16 mip = subresource.startMip; mip < endMip; ++mip)
+        {
+            const TextureSubresource mipSubresource{
+                .startMip = mip,
+                .mipCount = 1,
+                .startSlice = is3D ? 0u : subresource.startSlice,
+                .sliceCount = is3D ? std::get<2>(TextureUtil::GetMipSize(texture.desc, mip))
+                                   : subresource.GetSliceCount(texture.desc),
+            };
+            mipViews.push_back(
+                graphics->GetRHIView(texture.handle, TextureViewDesc::Create(texture.desc, mipSubresource, usage)));
+        }
+    }
+
     TextureClearValue clearValue = textureClearValue.value_or(texture.desc.clearValue);
-    cmdList->ClearTexture(rhiTexture,
-                          subresource,
-                          // This is a safe cast, textures can only contain one of the two usages (RT/DS).
-                          static_cast<TextureUsage>(
-                              (texture.desc.usage & (TextureUsage::RenderTarget | TextureUsage::DepthStencil)).data),
-                          std::move(clearValue),
-                          clearRects);
+    cmdList->ClearTexture(rhiTexture, subresource, usage, mipViews, std::move(clearValue), clearRects);
 }
 
 void CommandContext::Draw(const DrawDesc& drawDesc,
@@ -974,6 +991,7 @@ void CommandContext::BuildBLAS(const AccelerationStructure& accelerationStructur
         graphics->GetRHIAccelerationStructure(accelerationStructure.handle)
             .SetupBLASBuild(graphics->rhi->GetAllocator(),
                             RHIBLASBuildDesc{ .type = desc.type, .geometries = rhiBLASGeometryDescs });
+    graphics->ReleaseViews(accelerationStructure.handle);
 
     BufferDesc scratchBufferDesc{
         .name =
@@ -1025,6 +1043,7 @@ void CommandContext::BuildTLAS(const AccelerationStructure& accelerationStructur
 
     const RHIAccelerationStructureBuildInfo& buildInfo =
         accelStruct.SetupTLASBuild(graphics->rhi->GetAllocator(), rhiTLASDesc);
+    graphics->ReleaseViews(accelerationStructure.handle);
     Buffer scratchBuffer = CreateTemporaryBuffer({
         .name = accelStruct.GetDesc().name + "_build_tlas_scratch",
         .byteSize = buildInfo.scratchByteSize,

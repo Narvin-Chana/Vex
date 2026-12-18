@@ -18,6 +18,7 @@ add_library(VexDX12 OBJECT
     DX12SwapChain.cpp
     DX12Texture.cpp
     DX12TimestampQueryPool.cpp
+    DX12View.cpp
     DXGIFactory.cpp
     DX12GPUContext.h
 )

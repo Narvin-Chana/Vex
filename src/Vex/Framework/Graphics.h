@@ -22,6 +22,7 @@
 #include <Vex/Core/TextureSampler.h>
 #include <Vex/Core/Utility/MoveOnlyFunction.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
+#include <Vex/Core/ViewDesc.h>
 #include <Vex/Framework/ResourceHandles.h>
 #include <Vex/Framework/TextureStateMap.h>
 
@@ -203,6 +204,12 @@ private:
     RHIBuffer& GetRHIBuffer(BufferHandle bufferHandle);
     RHIAccelerationStructure& GetRHIAccelerationStructure(AccelerationStructureHandle asHandle);
 
+    RHIView& GetRHIView(TextureHandle textureHandle, const TextureViewDesc& viewDesc);
+    RHIView& GetRHIView(BufferHandle bufferHandle, const BufferViewDesc& viewDesc);
+    RHIView& GetRHIView(AccelerationStructureHandle asHandle, const BufferViewDesc& viewDesc);
+    // Must be called when the acceleration structure recreates its buffer.
+    void ReleaseViews(AccelerationStructureHandle asHandle);
+
     void RecreatePresentTextures();
 
 #define VEX_TRACK_COMMAND_CONTEXT_COUNTS !VEX_SHIPPING
@@ -233,9 +240,18 @@ private:
     std::unique_ptr<RHITimestampQueryPool> queryPool;
 
     // Converts from the Handle to the actual underlying RHI resource.
-    FreeList<std::unique_ptr<RHITexture>, TextureHandle> textureRegistry;
-    FreeList<std::unique_ptr<RHIBuffer>, BufferHandle> bufferRegistry;
-    FreeList<std::unique_ptr<RHIAccelerationStructure>, AccelerationStructureHandle> accelerationStructureRegistry;
+    // Views are declared after their resource so they are destroyed first.
+    template <class ResourceT, class ViewDescT>
+    struct ResourceEntry
+    {
+        std::unique_ptr<ResourceT> resource;
+        std::unordered_map<ViewDescT, std::unique_ptr<RHIView>> views;
+    };
+
+    FreeList<ResourceEntry<RHITexture, TextureViewDesc>, TextureHandle> textureRegistry;
+    FreeList<ResourceEntry<RHIBuffer, BufferViewDesc>, BufferHandle> bufferRegistry;
+    FreeList<ResourceEntry<RHIAccelerationStructure, BufferViewDesc>, AccelerationStructureHandle>
+        accelerationStructureRegistry;
 
     std::vector<Texture> pendingInitializations;
 

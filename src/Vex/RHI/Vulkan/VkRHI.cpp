@@ -37,6 +37,7 @@
 #include <Vex/RHI/Vulkan/VkSwapChain.h>
 #include <Vex/RHI/Vulkan/VkTexture.h>
 #include <Vex/RHI/Vulkan/VkTimestampQueryPool.h>
+#include <Vex/RHI/Vulkan/VkView.h>
 
 VULKAN_HPP_DEFAULT_DISPATCH_LOADER_DYNAMIC_STORAGE
 
@@ -637,6 +638,16 @@ std::unique_ptr<RHIBuffer> RHI::CreateBuffer(const BufferDesc& desc)
 {
     auto& self = Impl();
     return std::make_unique<vk::VkBuffer>(self.ctx, *self.ctx->allocator, desc);
+}
+
+std::unique_ptr<RHIView> RHI::CreateView(RHITexture& texture, const TextureViewDesc& desc)
+{
+    return std::make_unique<vk::VkView>(Impl().ctx, texture.Impl(), desc);
+}
+
+std::unique_ptr<RHIView> RHI::CreateView(RHIBuffer& buffer, const BufferViewDesc& desc)
+{
+    return std::make_unique<vk::VkView>(Impl().ctx, buffer.Impl(), desc);
 }
 
 std::unique_ptr<RHITimestampQueryPool> RHI::CreateTimestampQueryPool()
