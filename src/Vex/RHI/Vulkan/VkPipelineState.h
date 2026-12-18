@@ -33,10 +33,9 @@ public:
 class VkRayTracingPipelineState final : public RHIRayTracingPipelineState
 {
 public:
-    VkRayTracingPipelineState(std::string name,
-                              const Key& key,
-                              NonNullPtr<VkGPUContext> ctx,
-                              ::vk::PipelineCache psoCache);
+    VkRayTracingPipelineState(NonNullPtr<VkGPUContext> ctx,
+                              ::vk::PipelineCache psoCache,
+                              const RHIRayTracingPipelineDesc& desc);
 
     ::vk::UniquePipeline rtPipeline;
 
@@ -45,8 +44,6 @@ public:
     MaybeUninitialized<VkShaderTable> groupHitTable;
     MaybeUninitialized<VkShaderTable> rayCallableTable;
 
-    NonNullPtr<VkGPUContext> ctx;
-    ::vk::PipelineCache psoCache;
 };
 
 } // namespace vex::vk

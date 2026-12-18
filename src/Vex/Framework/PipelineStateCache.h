@@ -4,8 +4,9 @@
 
 #include <Vex/Core/Containers/Span.h>
 #include <Vex/Core/TextureSampler.h>
+#include <Vex/Core/Utility/NonNullPtr.h>
+#include <Vex/Framework/PipelineStateKey.h>
 
-#include <Vex/RHI/PipelineState.h>
 #include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHIPipelineState.h>
 #include <Vex/RHI/RHIResourceLayout.h>

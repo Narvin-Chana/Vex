@@ -210,25 +210,11 @@ VkComputePipelineState::VkComputePipelineState(NonNullPtr<VkGPUContext> ctx,
     SetDebugName(*ctx, *computePipeline, desc.name.c_str());
 }
 
-VkRayTracingPipelineState::VkRayTracingPipelineState(std::string name,
-                                                     const Key& key,
-                                                     NonNullPtr<VkGPUContext> ctx,
-                                                     ::vk::PipelineCache psoCache)
-    : RHIRayTracingPipelineState(std::move(name), key)
-    , ctx{ ctx }
-    , psoCache{ psoCache }
+VkRayTracingPipelineState::VkRayTracingPipelineState(NonNullPtr<VkGPUContext> ctx,
+                                                     ::vk::PipelineCache psoCache,
+                                                     const RHIRayTracingPipelineDesc& desc)
 {
-}
-
-} // namespace vex::vk
-
-namespace vex
-{
-
-RHIRayTracingPipelineState::ShaderTableBuffers RHIRayTracingPipelineState::Compile(
-    const RayTracingShaderCollection& shaderCollection, RHIResourceLayout& resourceLayout, RHIAllocator& allocator)
-{
-    auto& self = Impl();
+    const RayTracingShaderCollection& shaderCollection = desc.shaderCollection;
     auto CreateShaderModule = [&](const ShaderView& s)
     {
         Span<const byte> shaderCode = s.bytecode;
@@ -237,7 +223,7 @@ RHIRayTracingPipelineState::ShaderTableBuffers RHIRayTracingPipelineState::Compi
             .pCode = reinterpret_cast<const u32*>(&shaderCode[0]),
         };
 
-        return VEX_VK_CHECK <<= self.ctx->device->createShaderModuleUnique(shaderModuleCreateInfo);
+        return VEX_VK_CHECK <<= ctx->device->createShaderModuleUnique(shaderModuleCreateInfo);
     };
 
     std::vector<::vk::UniqueShaderModule> modules;
@@ -321,13 +307,13 @@ RHIRayTracingPipelineState::ShaderTableBuffers RHIRayTracingPipelineState::Compi
         .pStages = stages.data(),
         .groupCount = static_cast<u32>(groups.size()),
         .pGroups = groups.data(),
-        .maxPipelineRayRecursionDepth = key.maxRecursionDepth,
-        .layout = resourceLayout.Impl().GetPipelineLayout(),
+        .maxPipelineRayRecursionDepth = shaderCollection.maxRecursionDepth,
+        .layout = desc.layout.Impl().GetPipelineLayout(),
     };
-    self.rtPipeline = VEX_VK_CHECK <<= self.ctx->device->createRayTracingPipelineKHRUnique({}, self.psoCache, rtPSOCI);
+    rtPipeline = VEX_VK_CHECK <<= ctx->device->createRayTracingPipelineKHRUnique({}, psoCache, rtPSOCI);
 
     auto asProperties =
-        self.ctx->physicalDevice->physicalDevice
+        ctx->physicalDevice->physicalDevice
             .getProperties2<::vk::PhysicalDeviceProperties2, ::vk::PhysicalDeviceRayTracingPipelinePropertiesKHR>()
             .get<::vk::PhysicalDeviceRayTracingPipelinePropertiesKHR>();
 
@@ -337,11 +323,11 @@ RHIRayTracingPipelineState::ShaderTableBuffers RHIRayTracingPipelineState::Compi
     u32 totalHandlesByteSize = handleSize * groups.size();
     groupHandles.resize(totalHandlesByteSize);
     // Buffer containing all handles for groups in pipeline
-    VEX_VK_CHECK << self.ctx->device->getRayTracingShaderGroupHandlesKHR(*self.rtPipeline,
-                                                                         0,
-                                                                         groups.size(),
-                                                                         totalHandlesByteSize,
-                                                                         groupHandles.data());
+    VEX_VK_CHECK << ctx->device->getRayTracingShaderGroupHandlesKHR(*rtPipeline,
+                                                                    0,
+                                                                    groups.size(),
+                                                                    totalHandlesByteSize,
+                                                                    groupHandles.data());
 
     // 0: raygen, 1: raymiss, 2: group (closest hit, any hit and intersect), 3: callable
     std::array<std::vector<void*>, 4> handlesPerShaderType;
@@ -369,46 +355,24 @@ RHIRayTracingPipelineState::ShaderTableBuffers RHIRayTracingPipelineState::Compi
         }
     }
 
-    ShaderTableBuffers oldBuffers;
-    if (self.rayGenTable)
-    {
-        oldBuffers.push_back(std::move(self.rayGenTable->shaderTableBuffer));
-    }
-    if (self.rayMissTable)
-    {
-        oldBuffers.push_back(std::move(self.rayMissTable->shaderTableBuffer));
-    }
-    if (self.groupHitTable)
-    {
-        oldBuffers.push_back(std::move(self.groupHitTable->shaderTableBuffer));
-    }
-    if (self.rayCallableTable)
-    {
-        oldBuffers.push_back(std::move(self.rayCallableTable->shaderTableBuffer));
-    }
-
-    self.rayGenTable = vk::VkShaderTable(self.ctx, allocator, "Ray Gen shader Table", handlesPerShaderType[0]);
+    rayGenTable = VkShaderTable(ctx, desc.allocator, "Ray Gen shader Table", handlesPerShaderType[0]);
 
     if (!handlesPerShaderType[1].empty())
     {
-        self.rayMissTable = vk::VkShaderTable(self.ctx, allocator, "Ray Miss shader Table", handlesPerShaderType[1]);
+        rayMissTable = VkShaderTable(ctx, desc.allocator, "Ray Miss shader Table", handlesPerShaderType[1]);
     }
 
     if (!handlesPerShaderType[2].empty())
     {
-        self.groupHitTable = vk::VkShaderTable(self.ctx, allocator, "Group Hit shader Table", handlesPerShaderType[2]);
+        groupHitTable = VkShaderTable(ctx, desc.allocator, "Group Hit shader Table", handlesPerShaderType[2]);
     }
 
     if (!handlesPerShaderType[3].empty())
     {
-        self.rayCallableTable =
-            vk::VkShaderTable(self.ctx, allocator, "Ray Callable shader Table", handlesPerShaderType[3]);
+        rayCallableTable = VkShaderTable(ctx, desc.allocator, "Ray Callable shader Table", handlesPerShaderType[3]);
     }
 
-
-    vk::SetDebugName(*self.ctx, *self.rtPipeline, name.c_str());
-
-    return oldBuffers;
+    SetDebugName(*ctx, *rtPipeline, desc.name.c_str());
 }
 
-} // namespace vex
+} // namespace vex::vk

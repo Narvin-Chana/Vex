@@ -601,11 +601,10 @@ std::unique_ptr<RHIComputePipelineState> RHI::CreateComputePipelineState(const R
     return std::make_unique<vk::VkComputePipelineState>(self.ctx, *self.PSOCache, desc);
 }
 
-std::unique_ptr<RHIRayTracingPipelineState> RHI::CreateRayTracingPipelineState(std::string name,
-                                                                               const RayTracingPSOKey& key)
+std::unique_ptr<RHIRayTracingPipelineState> RHI::CreateRayTracingPipelineState(const RHIRayTracingPipelineDesc& desc)
 {
     auto& self = Impl();
-    return std::make_unique<vk::VkRayTracingPipelineState>(std::move(name), key, self.ctx, *self.PSOCache);
+    return std::make_unique<vk::VkRayTracingPipelineState>(self.ctx, *self.PSOCache, desc);
 }
 
 std::unique_ptr<RHIResourceLayout> RHI::CreateResourceLayout(RHIDescriptorPool& descriptorPool,

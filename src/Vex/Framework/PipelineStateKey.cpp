@@ -1,4 +1,4 @@
-#include "PipelineState.h"
+#include "PipelineStateKey.h"
 
 #include <algorithm>
 
@@ -6,8 +6,6 @@
 #include <Vex/Core/RayTracing.h>
 #include <Vex/Core/ShaderView.h>
 #include <VexMacros.h>
-
-#include <Vex/RHI/RHIPhysicalDevice.h>
 
 namespace vex
 {

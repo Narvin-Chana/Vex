@@ -8,8 +8,6 @@
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/Hash.h>
 
-#include <Vex/RHI/RHIFwd.h>
-
 namespace vex
 {
 

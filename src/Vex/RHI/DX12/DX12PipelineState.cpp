@@ -223,11 +223,137 @@ DX12ComputePipelineState::DX12ComputePipelineState(NonNullPtr<DX12GPUContext> ct
 }
 
 DX12RayTracingPipelineState::DX12RayTracingPipelineState(NonNullPtr<DX12GPUContext> ctx,
-                                                         std::string name,
-                                                         const Key& key)
-    : RHIRayTracingPipelineState(std::move(name), key)
-    , ctx(ctx)
+                                                         const RHIRayTracingPipelineDesc& desc)
+    : ctx(ctx)
 {
+    const RayTracingShaderCollection& shaderCollection = desc.shaderCollection;
+    CD3DX12_STATE_OBJECT_DESC raytracingPipeline{ D3D12_STATE_OBJECT_TYPE_RAYTRACING_PIPELINE };
+
+    // Ray generation shaders
+    for (const ShaderView& rayGenShaders : shaderCollection.rayGenerationShaders)
+    {
+        CD3DX12_DXIL_LIBRARY_SUBOBJECT* rayGenerationLib =
+            raytracingPipeline.CreateSubobject<CD3DX12_DXIL_LIBRARY_SUBOBJECT>();
+        D3D12_SHADER_BYTECODE rayGenBC =
+            CD3DX12_SHADER_BYTECODE{ rayGenShaders.bytecode.data(), rayGenShaders.bytecode.size() };
+        rayGenerationLib->SetDXILLibrary(&rayGenBC);
+        rayGenerationLib->DefineExport(PlatformUtil::StringToWString(std::string(rayGenShaders.entryPoint)).c_str());
+    }
+
+    // Ray miss shaders
+    for (const ShaderView& missShader : shaderCollection.rayMissShaders)
+    {
+        CD3DX12_DXIL_LIBRARY_SUBOBJECT* missLib = raytracingPipeline.CreateSubobject<CD3DX12_DXIL_LIBRARY_SUBOBJECT>();
+        D3D12_SHADER_BYTECODE missBC = { missShader.bytecode.data(), missShader.bytecode.size() };
+        missLib->SetDXILLibrary(&missBC);
+        missLib->DefineExport(PlatformUtil::StringToWString(std::string(missShader.entryPoint)).c_str());
+    }
+
+    // Hit group shaders
+    for (const auto& [name, rayClosestHitShader, rayAnyHitShader, rayIntersectionShader] : shaderCollection.hitGroups)
+    {
+        CD3DX12_HIT_GROUP_SUBOBJECT* hitGroupSubObj = raytracingPipeline.CreateSubobject<CD3DX12_HIT_GROUP_SUBOBJECT>();
+
+        // Set the hit group name
+        std::wstring hitGroupName = PlatformUtil::StringToWString(desc.name);
+        hitGroupSubObj->SetHitGroupExport(hitGroupName.c_str());
+
+        // Set hit group type (triangles vs procedural)
+        D3D12_HIT_GROUP_TYPE hitGroupType = rayIntersectionShader.has_value()
+                                                ? D3D12_HIT_GROUP_TYPE_PROCEDURAL_PRIMITIVE
+                                                : D3D12_HIT_GROUP_TYPE_TRIANGLES;
+        hitGroupSubObj->SetHitGroupType(hitGroupType);
+
+        // Closest hit shader
+        {
+            CD3DX12_DXIL_LIBRARY_SUBOBJECT* closestHitLib =
+                raytracingPipeline.CreateSubobject<CD3DX12_DXIL_LIBRARY_SUBOBJECT>();
+            D3D12_SHADER_BYTECODE closestHitBC = { rayClosestHitShader.bytecode.data(),
+                                                   rayClosestHitShader.bytecode.size() };
+            closestHitLib->SetDXILLibrary(&closestHitBC);
+            closestHitLib->DefineExport(
+                PlatformUtil::StringToWString(std::string(rayClosestHitShader.entryPoint)).c_str());
+            hitGroupSubObj->SetClosestHitShaderImport(
+                PlatformUtil::StringToWString(std::string(rayClosestHitShader.entryPoint)).c_str());
+        }
+
+        // Any hit shader
+        if (rayAnyHitShader)
+        {
+            CD3DX12_DXIL_LIBRARY_SUBOBJECT* anyHitLib =
+                raytracingPipeline.CreateSubobject<CD3DX12_DXIL_LIBRARY_SUBOBJECT>();
+            D3D12_SHADER_BYTECODE anyHitBC = { rayAnyHitShader.value().bytecode.data(),
+                                               rayAnyHitShader.value().bytecode.size() };
+            anyHitLib->SetDXILLibrary(&anyHitBC);
+            anyHitLib->DefineExport(
+                PlatformUtil::StringToWString(std::string(rayAnyHitShader.value().entryPoint)).c_str());
+            hitGroupSubObj->SetAnyHitShaderImport(
+                PlatformUtil::StringToWString(std::string(rayAnyHitShader.value().entryPoint)).c_str());
+        }
+
+        // Ray intersection shader
+        if (rayIntersectionShader)
+        {
+            CD3DX12_DXIL_LIBRARY_SUBOBJECT* intersectionLib =
+                raytracingPipeline.CreateSubobject<CD3DX12_DXIL_LIBRARY_SUBOBJECT>();
+            D3D12_SHADER_BYTECODE intersectionBC = { rayIntersectionShader.value().bytecode.data(),
+                                                     rayIntersectionShader.value().bytecode.size() };
+            intersectionLib->SetDXILLibrary(&intersectionBC);
+            intersectionLib->DefineExport(
+                PlatformUtil::StringToWString(std::string(rayIntersectionShader.value().entryPoint)).c_str());
+            hitGroupSubObj->SetIntersectionShaderImport(
+                PlatformUtil::StringToWString(std::string(rayIntersectionShader.value().entryPoint)).c_str());
+        }
+    }
+
+    // Ray callable shaders
+    for (const ShaderView& callableShader : shaderCollection.rayCallableShaders)
+    {
+        CD3DX12_DXIL_LIBRARY_SUBOBJECT* callableLib =
+            raytracingPipeline.CreateSubobject<CD3DX12_DXIL_LIBRARY_SUBOBJECT>();
+        D3D12_SHADER_BYTECODE intersectionBC = { callableShader.bytecode.data(), callableShader.bytecode.size() };
+        callableLib->SetDXILLibrary(&intersectionBC);
+        callableLib->DefineExport(PlatformUtil::StringToWString(std::string(callableShader.entryPoint)).c_str());
+    }
+
+    // Shader Config - defines payload and attribute sizes
+    CD3DX12_RAYTRACING_SHADER_CONFIG_SUBOBJECT* shaderConfig =
+        raytracingPipeline.CreateSubobject<CD3DX12_RAYTRACING_SHADER_CONFIG_SUBOBJECT>();
+    u32 payloadSize = shaderCollection.maxPayloadByteSize; // e.g., sizeof(RayPayload)
+    u32 attributeSize =
+        shaderCollection.maxAttributeByteSize; // e.g., sizeof(BuiltInTriangleIntersectionAttributes) = 8 bytes
+    shaderConfig->Config(payloadSize, attributeSize);
+
+    // Use global root signature in resourceLayout.
+    CD3DX12_GLOBAL_ROOT_SIGNATURE_SUBOBJECT* globalRootSignature =
+        raytracingPipeline.CreateSubobject<CD3DX12_GLOBAL_ROOT_SIGNATURE_SUBOBJECT>();
+    globalRootSignature->SetRootSignature(desc.layout.Impl().GetRootSignature().Get());
+
+    // Pipeline Config - defines max trace recursion depth (using 0 when calling TraceRay in the shader will cause an
+    // instant GPU hang).
+    CD3DX12_RAYTRACING_PIPELINE_CONFIG_SUBOBJECT* pipelineConfig =
+        raytracingPipeline.CreateSubobject<CD3DX12_RAYTRACING_PIPELINE_CONFIG_SUBOBJECT>();
+    u32 maxTraceRecursionDepth = shaderCollection.maxRecursionDepth;
+    pipelineConfig->Config(maxTraceRecursionDepth);
+
+#define VEX_DX12_OUTPUT_RT_PSO_DESC 0
+#if VEX_DX12_OUTPUT_RT_PSO_DESC
+    // Debugs the state of the SBT DXIL library.
+    // Sourced from MSFT's D3D12RaytracingHelloWorld sample.
+    dx12::DX12GraphicsPipeline_Internal::PrintStateObjectDesc(
+        raytracingPipeline.operator const D3D12_STATE_OBJECT_DESC*());
+#endif
+
+    chk << ctx->device->CreateStateObject(raytracingPipeline, IID_PPV_ARGS(&stateObject));
+
+    GenerateIdentifiers(shaderCollection);
+
+    CreateShaderTables(desc.allocator);
+
+    if (ctx->settings->creation.enableNamedGPUResources)
+    {
+        chk << stateObject->SetName(PlatformUtil::StringToWString(desc.name).c_str());
+    }
 }
 
 void DX12RayTracingPipelineState::PrepareDispatchRays(D3D12_DISPATCH_RAYS_DESC& dispatchRaysDesc,
@@ -293,26 +419,8 @@ void DX12RayTracingPipelineState::GenerateIdentifiers(const RayTracingShaderColl
     }
 }
 
-DX12RayTracingPipelineState::ShaderTableBuffers DX12RayTracingPipelineState::CreateShaderTables(RHIAllocator& allocator)
+void DX12RayTracingPipelineState::CreateShaderTables(RHIAllocator& allocator)
 {
-    ShaderTableBuffers oldBuffers;
-    if (rayGenerationShaderTable.has_value())
-    {
-        oldBuffers.push_back(std::move(rayGenerationShaderTable->buffer));
-    }
-    if (rayMissShaderTable.has_value())
-    {
-        oldBuffers.push_back(std::move(rayMissShaderTable->buffer));
-    }
-    if (hitGroupShaderTable.has_value())
-    {
-        oldBuffers.push_back(std::move(hitGroupShaderTable->buffer));
-    }
-    if (rayCallableShaderTable.has_value())
-    {
-        oldBuffers.push_back(std::move(rayCallableShaderTable->buffer));
-    }
-
     // Ray-gen is the only mandatory stage.
     rayGenerationShaderTable = DX12ShaderTable(ctx, "RayGenerationShaderTable", allocator, rayGenerationIdentifiers);
 
@@ -330,148 +438,6 @@ DX12RayTracingPipelineState::ShaderTableBuffers DX12RayTracingPipelineState::Cre
     {
         rayCallableShaderTable = DX12ShaderTable(ctx, "RayCallableShadersTable", allocator, rayCallableIdentifiers);
     }
-
-    return oldBuffers;
 }
 
 } // namespace vex::dx12
-
-namespace vex
-{
-
-RHIRayTracingPipelineState::ShaderTableBuffers RHIRayTracingPipelineState::Compile(
-    const RayTracingShaderCollection& shaderCollection, RHIResourceLayout& resourceLayout, RHIAllocator& allocator)
-{
-    auto& self = Impl();
-    CD3DX12_STATE_OBJECT_DESC raytracingPipeline{ D3D12_STATE_OBJECT_TYPE_RAYTRACING_PIPELINE };
-
-    // Ray generation shaders
-    for (const ShaderView& rayGenShaders : shaderCollection.rayGenerationShaders)
-    {
-        CD3DX12_DXIL_LIBRARY_SUBOBJECT* rayGenerationLib =
-            raytracingPipeline.CreateSubobject<CD3DX12_DXIL_LIBRARY_SUBOBJECT>();
-        D3D12_SHADER_BYTECODE rayGenBC =
-            CD3DX12_SHADER_BYTECODE{ rayGenShaders.bytecode.data(), rayGenShaders.bytecode.size() };
-        rayGenerationLib->SetDXILLibrary(&rayGenBC);
-        rayGenerationLib->DefineExport(PlatformUtil::StringToWString(std::string(rayGenShaders.entryPoint)).c_str());
-    }
-
-    // Ray miss shaders
-    for (const ShaderView& missShader : shaderCollection.rayMissShaders)
-    {
-        CD3DX12_DXIL_LIBRARY_SUBOBJECT* missLib = raytracingPipeline.CreateSubobject<CD3DX12_DXIL_LIBRARY_SUBOBJECT>();
-        D3D12_SHADER_BYTECODE missBC = { missShader.bytecode.data(), missShader.bytecode.size() };
-        missLib->SetDXILLibrary(&missBC);
-        missLib->DefineExport(PlatformUtil::StringToWString(std::string(missShader.entryPoint)).c_str());
-    }
-
-    // Hit group shaders
-    for (const auto& [name, rayClosestHitShader, rayAnyHitShader, rayIntersectionShader] : shaderCollection.hitGroups)
-    {
-        CD3DX12_HIT_GROUP_SUBOBJECT* hitGroupSubObj = raytracingPipeline.CreateSubobject<CD3DX12_HIT_GROUP_SUBOBJECT>();
-
-        // Set the hit group name
-        std::wstring hitGroupName = PlatformUtil::StringToWString(name);
-        hitGroupSubObj->SetHitGroupExport(hitGroupName.c_str());
-
-        // Set hit group type (triangles vs procedural)
-        D3D12_HIT_GROUP_TYPE hitGroupType = rayIntersectionShader.has_value()
-                                                ? D3D12_HIT_GROUP_TYPE_PROCEDURAL_PRIMITIVE
-                                                : D3D12_HIT_GROUP_TYPE_TRIANGLES;
-        hitGroupSubObj->SetHitGroupType(hitGroupType);
-
-        // Closest hit shader
-        {
-            CD3DX12_DXIL_LIBRARY_SUBOBJECT* closestHitLib =
-                raytracingPipeline.CreateSubobject<CD3DX12_DXIL_LIBRARY_SUBOBJECT>();
-            D3D12_SHADER_BYTECODE closestHitBC = { rayClosestHitShader.bytecode.data(),
-                                                   rayClosestHitShader.bytecode.size() };
-            closestHitLib->SetDXILLibrary(&closestHitBC);
-            closestHitLib->DefineExport(
-                PlatformUtil::StringToWString(std::string(rayClosestHitShader.entryPoint)).c_str());
-            hitGroupSubObj->SetClosestHitShaderImport(
-                PlatformUtil::StringToWString(std::string(rayClosestHitShader.entryPoint)).c_str());
-        }
-
-        // Any hit shader
-        if (rayAnyHitShader)
-        {
-            CD3DX12_DXIL_LIBRARY_SUBOBJECT* anyHitLib =
-                raytracingPipeline.CreateSubobject<CD3DX12_DXIL_LIBRARY_SUBOBJECT>();
-            D3D12_SHADER_BYTECODE anyHitBC = { rayAnyHitShader.value().bytecode.data(),
-                                               rayAnyHitShader.value().bytecode.size() };
-            anyHitLib->SetDXILLibrary(&anyHitBC);
-            anyHitLib->DefineExport(
-                PlatformUtil::StringToWString(std::string(rayAnyHitShader.value().entryPoint)).c_str());
-            hitGroupSubObj->SetAnyHitShaderImport(
-                PlatformUtil::StringToWString(std::string(rayAnyHitShader.value().entryPoint)).c_str());
-        }
-
-        // Ray intersection shader
-        if (rayIntersectionShader)
-        {
-            CD3DX12_DXIL_LIBRARY_SUBOBJECT* intersectionLib =
-                raytracingPipeline.CreateSubobject<CD3DX12_DXIL_LIBRARY_SUBOBJECT>();
-            D3D12_SHADER_BYTECODE intersectionBC = { rayIntersectionShader.value().bytecode.data(),
-                                                     rayIntersectionShader.value().bytecode.size() };
-            intersectionLib->SetDXILLibrary(&intersectionBC);
-            intersectionLib->DefineExport(
-                PlatformUtil::StringToWString(std::string(rayIntersectionShader.value().entryPoint)).c_str());
-            hitGroupSubObj->SetIntersectionShaderImport(
-                PlatformUtil::StringToWString(std::string(rayIntersectionShader.value().entryPoint)).c_str());
-        }
-    }
-
-    // Ray callable shaders
-    for (const ShaderView& callableShader : shaderCollection.rayCallableShaders)
-    {
-        CD3DX12_DXIL_LIBRARY_SUBOBJECT* callableLib =
-            raytracingPipeline.CreateSubobject<CD3DX12_DXIL_LIBRARY_SUBOBJECT>();
-        D3D12_SHADER_BYTECODE intersectionBC = { callableShader.bytecode.data(), callableShader.bytecode.size() };
-        callableLib->SetDXILLibrary(&intersectionBC);
-        callableLib->DefineExport(PlatformUtil::StringToWString(std::string(callableShader.entryPoint)).c_str());
-    }
-
-    // Shader Config - defines payload and attribute sizes
-    CD3DX12_RAYTRACING_SHADER_CONFIG_SUBOBJECT* shaderConfig =
-        raytracingPipeline.CreateSubobject<CD3DX12_RAYTRACING_SHADER_CONFIG_SUBOBJECT>();
-    u32 payloadSize = key.maxPayloadByteSize;     // e.g., sizeof(RayPayload)
-    u32 attributeSize = key.maxAttributeByteSize; // e.g., sizeof(BuiltInTriangleIntersectionAttributes) = 8 bytes
-    shaderConfig->Config(payloadSize, attributeSize);
-
-    // Use global root signature in resourceLayout.
-    CD3DX12_GLOBAL_ROOT_SIGNATURE_SUBOBJECT* globalRootSignature =
-        raytracingPipeline.CreateSubobject<CD3DX12_GLOBAL_ROOT_SIGNATURE_SUBOBJECT>();
-    globalRootSignature->SetRootSignature(resourceLayout.Impl().GetRootSignature().Get());
-
-    // Pipeline Config - defines max trace recursion depth (using 0 when calling TraceRay in the shader will cause an
-    // instant GPU hang).
-    CD3DX12_RAYTRACING_PIPELINE_CONFIG_SUBOBJECT* pipelineConfig =
-        raytracingPipeline.CreateSubobject<CD3DX12_RAYTRACING_PIPELINE_CONFIG_SUBOBJECT>();
-    u32 maxTraceRecursionDepth = key.maxRecursionDepth;
-    pipelineConfig->Config(maxTraceRecursionDepth);
-
-#define VEX_DX12_OUTPUT_RT_PSO_DESC 0
-#if VEX_DX12_OUTPUT_RT_PSO_DESC
-    // Debugs the state of the SBT DXIL library.
-    // Sourced from MSFT's D3D12RaytracingHelloWorld sample.
-    dx12::DX12GraphicsPipeline_Internal::PrintStateObjectDesc(
-        raytracingPipeline.operator const D3D12_STATE_OBJECT_DESC*());
-#endif
-
-    chk << self.ctx->device->CreateStateObject(raytracingPipeline, IID_PPV_ARGS(&self.stateObject));
-
-    self.GenerateIdentifiers(shaderCollection);
-
-    ShaderTableBuffers oldShaderTables = self.CreateShaderTables(allocator);
-
-
-    if (self.ctx->settings->creation.enableNamedGPUResources)
-    {
-        chk << self.stateObject->SetName(PlatformUtil::StringToWString(name).c_str());
-    }
-
-    return oldShaderTables;
-}
-
-} // namespace vex

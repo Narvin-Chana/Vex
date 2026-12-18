@@ -137,9 +137,13 @@ RHIRayTracingPipelineState* PipelineStateCache::GetRayTracingPipelineState(
     if (it == rayTracingPSCache.end())
     {
         std::string psName = PSOUtil::GetRayTracingPSOName(shaderCollection, rayTracingPSCache.hash_function()(key));
-        std::unique_ptr<RHIRayTracingPipelineState> ps = rhi->CreateRayTracingPipelineState(std::move(psName), key);
-        ps->Compile(shaderCollection, *resourceLayout, allocator);
-        it = rayTracingPSCache.emplace(key, std::move(ps)).first;
+        it = rayTracingPSCache
+                 .emplace(key,
+                          rhi->CreateRayTracingPipelineState({ .name = std::move(psName),
+                                                               .shaderCollection = shaderCollection,
+                                                               .layout = *resourceLayout,
+                                                               .allocator = allocator }))
+                 .first;
     }
 
     return it->second.get();
