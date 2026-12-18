@@ -560,11 +560,17 @@ void RHICommandList::BeginRendering(const RHIDrawResources& resources)
 
     for (const NonNullPtr<RHITextureView> renderTarget : resources.renderTargets)
     {
+        VEX_ASSERT(renderTarget->GetDesc().usage == TextureUsage::RenderTarget,
+                   "The view of texture \"{}\" bound as a render target was not created with the RenderTarget usage.",
+                   renderTarget->GetTexture().GetDesc().name);
         rtvHandles.emplace_back(renderTarget->Impl().GetCPUDescriptor());
     }
 
     if (resources.depthStencil)
     {
+        VEX_ASSERT(resources.depthStencil->GetDesc().usage == TextureUsage::DepthStencil,
+                   "The view of texture \"{}\" bound as a depth stencil was not created with the DepthStencil usage.",
+                   resources.depthStencil->GetTexture().GetDesc().name);
         dsvHandle = resources.depthStencil->Impl().GetCPUDescriptor();
     }
 
