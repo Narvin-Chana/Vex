@@ -7,20 +7,21 @@
 namespace vex::vk
 {
 
-VkDescriptorPool::VkDescriptorPool(NonNullPtr<VkGPUContext> ctx)
-    : ctx{ ctx }
+VkDescriptorPool::VkDescriptorPool(NonNullPtr<VkGPUContext> ctx, u32 size)
+    : RHIDescriptorPool(size)
+    , ctx{ ctx }
 {
     std::array poolSize{ ::vk::DescriptorPoolSize{
                              .type = ::vk::DescriptorType::eMutableEXT,
-                             .descriptorCount = GDefaultDescriptorPoolSize,
+                             .descriptorCount = size,
                          },
                          ::vk::DescriptorPoolSize{
                              .type = ::vk::DescriptorType::eSampler,
-                             .descriptorCount = GDefaultDescriptorPoolSize,
+                             .descriptorCount = size,
                          },
                          ::vk::DescriptorPoolSize{
                              .type = ::vk::DescriptorType::eCombinedImageSampler,
-                             .descriptorCount = GDefaultDescriptorPoolSize,
+                             .descriptorCount = size,
                          } };
 
     ::vk::DescriptorPoolCreateInfo descriptorPoolInfo{
@@ -34,7 +35,7 @@ VkDescriptorPool::VkDescriptorPool(NonNullPtr<VkGPUContext> ctx)
 
     descriptorPool = VEX_VK_CHECK <<= ctx->device->createDescriptorPoolUnique(descriptorPoolInfo);
 
-    bindlessSet.emplace(ctx, *descriptorPool);
+    bindlessSet.emplace(ctx, *descriptorPool, size);
 }
 
 VkBindlessDescriptorSet& VkDescriptorPool::GetBindlessSet()

@@ -190,6 +190,10 @@ void RHI::InitDevice(std::unique_ptr<RHIPhysicalDevice> selectedDevice)
     {
         fence = std::make_unique<dx12::DX12Fence>(device);
     }
+
+    self.ctx->allocator = std::make_unique<dx12::DX12Allocator>(self.ctx);
+    self.ctx->descriptorPool = std::make_unique<dx12::DX12DescriptorPool>(self.ctx, descriptorPoolSize);
+    self.ctx->resourceLayout = std::make_unique<dx12::DX12ResourceLayout>(self.ctx, staticSamplers);
 }
 
 std::unique_ptr<RHISwapChain> RHI::CreateSwapChain(SwapChainDesc& desc, const PlatformWindow& platformWindow)
@@ -221,35 +225,36 @@ std::unique_ptr<RHIRayTracingPipelineState> RHI::CreateRayTracingPipelineState(c
     return std::make_unique<dx12::DX12RayTracingPipelineState>(Impl().ctx, desc);
 }
 
-std::unique_ptr<RHIResourceLayout> RHI::CreateResourceLayout([[maybe_unused]] RHIDescriptorPool& descriptorPool,
-                                                             Span<const StaticTextureSampler> staticSamplers)
+RHIAllocator& RHI::GetAllocator()
 {
-    return std::make_unique<dx12::DX12ResourceLayout>(Impl().ctx, staticSamplers);
+    return *Impl().ctx->allocator;
 }
 
-std::unique_ptr<RHITexture> RHI::CreateTexture(RHIAllocator& allocator, const TextureDesc& desc)
+RHIDescriptorPool& RHI::GetDescriptorPool()
 {
-    return std::make_unique<dx12::DX12Texture>(Impl().ctx, allocator, desc);
+    return *Impl().ctx->descriptorPool;
 }
 
-std::unique_ptr<RHIBuffer> RHI::CreateBuffer(RHIAllocator& allocator, const BufferDesc& desc)
+RHIResourceLayout& RHI::GetResourceLayout()
 {
-    return std::make_unique<dx12::DX12Buffer>(Impl().ctx, allocator, desc);
+    return *Impl().ctx->resourceLayout;
 }
 
-std::unique_ptr<RHIDescriptorPool> RHI::CreateDescriptorPool()
+std::unique_ptr<RHITexture> RHI::CreateTexture(const TextureDesc& desc)
 {
-    return std::make_unique<dx12::DX12DescriptorPool>(Impl().ctx);
+    auto& self = Impl();
+    return std::make_unique<dx12::DX12Texture>(self.ctx, *self.ctx->allocator, desc);
 }
 
-std::unique_ptr<RHIAllocator> RHI::CreateAllocator()
+std::unique_ptr<RHIBuffer> RHI::CreateBuffer(const BufferDesc& desc)
 {
-    return std::make_unique<dx12::DX12Allocator>(Impl().ctx);
+    auto& self = Impl();
+    return std::make_unique<dx12::DX12Buffer>(self.ctx, *self.ctx->allocator, desc);
 }
 
-std::unique_ptr<RHITimestampQueryPool> RHI::CreateTimestampQueryPool(RHIAllocator& allocator)
+std::unique_ptr<RHITimestampQueryPool> RHI::CreateTimestampQueryPool()
 {
-    return std::make_unique<dx12::DX12TimestampQueryPool>(*this, allocator);
+    return std::make_unique<dx12::DX12TimestampQueryPool>(*this, *Impl().ctx->allocator);
 }
 
 std::unique_ptr<RHIAccelerationStructure> RHI::CreateAS(const AccelerationStructureDesc& desc)
