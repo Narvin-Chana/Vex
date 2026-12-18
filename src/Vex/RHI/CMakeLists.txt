@@ -8,6 +8,7 @@ add_library(VexRHI OBJECT
         RHICommandPool.cpp
         RHIDescriptorPool.cpp
         RHIPhysicalDevice.cpp
+        RHITexture.cpp
         RHITimestampQueryPool.cpp
         RHIObject.h
 )

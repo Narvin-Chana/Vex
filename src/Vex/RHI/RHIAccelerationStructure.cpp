@@ -12,20 +12,4 @@ RHIAccelerationStructure::RHIAccelerationStructure(const AccelerationStructureDe
 
 RHIAccelerationStructure::~RHIAccelerationStructure() = default;
 
-void RHIAccelerationStructure::FreeBindlessHandles(RHIDescriptorPool& descriptorPool)
-{
-    if (accelerationStructure)
-    {
-        accelerationStructure->FreeBindlessHandles(descriptorPool);
-    }
-}
-
-void RHIAccelerationStructure::FreeAllocation()
-{
-    if (accelerationStructure)
-    {
-        accelerationStructure->FreeAllocation();
-    }
-}
-
 } // namespace vex

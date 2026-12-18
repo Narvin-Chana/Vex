@@ -18,7 +18,6 @@
 #include <Vex/Core/Utility/MovablePtr.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 #include <Vex/Framework/BuildAccelerationStructure.h>
-#include <Vex/Framework/ResourceCleanup.h>
 #include <Vex/Framework/ResourceReadbackContext.h>
 #include <Vex/Framework/ScopedGPUEvent.h>
 #include <Vex/Framework/TextureStateMap.h>
@@ -298,7 +297,6 @@ private:
     std::vector<Buffer> temporaryBuffers;
     std::vector<Texture> temporaryTextures;
     std::vector<AccelerationStructure> temporaryAccelerationStructures;
-    std::vector<CleanupVariant> temporaryResources;
 
     // Tokens of the readbacks enqueued by this command context. We update them once the command list is submitted.
     std::vector<ReadbackSubmissionToken> readbackSubmissionTokens;

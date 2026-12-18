@@ -22,7 +22,6 @@
 #include <Vex/Core/TextureSampler.h>
 #include <Vex/Core/Utility/MoveOnlyFunction.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
-#include <Vex/Framework/ResourceCleanup.h>
 #include <Vex/Framework/ResourceHandles.h>
 #include <Vex/Framework/TextureStateMap.h>
 
@@ -232,9 +231,9 @@ private:
     // Used for allocating/freeing bindless descriptors for resources and samplers.
     std::unique_ptr<RHIDescriptorPool> descriptorPool;
 
-    std::unique_ptr<PipelineStateCache> psCache;
-
     std::unique_ptr<RHIAllocator> allocator;
+
+    std::unique_ptr<PipelineStateCache> psCache;
 
     std::unique_ptr<RHISwapChain> swapChain;
 
