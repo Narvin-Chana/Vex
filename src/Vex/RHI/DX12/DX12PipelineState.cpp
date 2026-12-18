@@ -171,8 +171,8 @@ CD3DX12_PIPELINE_STATE_STREAM6 DX12GraphicsPipelineState::CreatePipelineStateStr
     stream.pRootSignature = resourceLayout.Impl().GetRootSignature().Get();
     stream.IBStripCutValue = stripCutValue;
     stream.PrimitiveTopologyType = GetDX12PrimitiveTopologyTypeFromInputAssembly(key.inputAssembly);
-    stream.BlendState = GetDX12BlendStateFromColorBlendState(ctx, key.colorBlendState);
-    stream.DepthStencilState = GetDX12DepthStencilStateFromDepthStencilState(ctx, key.depthStencilState);
+    stream.BlendState = GetDX12BlendStateFromColorBlendState(key.colorBlendState);
+    stream.DepthStencilState = GetDX12DepthStencilStateFromDepthStencilState(key.depthStencilState);
     stream.DSVFormat = TextureFormatToDXGI(key.renderTargetState.depthStencilFormat, AllowSRGBFormat);
     stream.RasterizerState = GetDX12RasterizerStateFromRasterizerState(key.rasterizerState);
     stream.RTVFormats =

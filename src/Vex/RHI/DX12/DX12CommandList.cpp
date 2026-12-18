@@ -299,9 +299,6 @@ void RHICommandList::SetStencilReference(u8 frontStencilReference, u8 backStenci
         return;
     }
 
-    VEX_CHECK(self.ctx->physicalDevice->SupportsIndependentFrontAndBackStencilRef(),
-              "Your GPU does not support independent front and back stencil references, both references must be "
-              "equal.");
     self.commandList->OMSetFrontAndBackStencilRef(frontStencilReference, backStencilReference);
 }
 

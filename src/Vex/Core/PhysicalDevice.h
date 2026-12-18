@@ -14,6 +14,8 @@ enum class Feature : u8
     RayTracing,
     DepthBounds,
     LogicOp,
+    AlphaBlendFactor,
+    IndependentFrontAndBackStencilRef,
 };
 
 // Graphics API implementation differences, depends on what the API allows for.

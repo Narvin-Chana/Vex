@@ -144,6 +144,10 @@ bool RHIPhysicalDevice::IsFeatureSupported(Feature feature) const
         return self.featureSupport.DepthBoundsTestSupported();
     case Feature::LogicOp:
         return self.featureSupport.OutputMergerLogicOp();
+    case Feature::AlphaBlendFactor:
+        return self.SupportsAlphaBlendFactor();
+    case Feature::IndependentFrontAndBackStencilRef:
+        return self.SupportsIndependentFrontAndBackStencilRef();
     default:
         VEX_LOG(Fatal, "Unable to determine feature support for {}", feature);
         return false;

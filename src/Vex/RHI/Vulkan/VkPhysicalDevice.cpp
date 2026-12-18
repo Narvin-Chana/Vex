@@ -133,6 +133,9 @@ bool RHIPhysicalDevice::IsFeatureSupported(Feature feature) const
         return self.deviceFeatures.depthBounds;
     case Feature::LogicOp:
         return self.deviceFeatures.logicOp;
+    case Feature::AlphaBlendFactor:
+    case Feature::IndependentFrontAndBackStencilRef:
+        return true;
     default:
         VEX_LOG(Fatal, "Unable to determine feature support for {}", feature);
         return false;
