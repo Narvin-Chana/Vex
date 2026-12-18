@@ -88,9 +88,9 @@ public:
     // TODO: remove from the RHI, Vex will use its compute mip generation on both backends.
     void GenerateMips(RHITexture& texture, const TextureSubresource& subresource);
 
-    QueryHandle BeginTimestampQuery();
-    void EndTimestampQuery(QueryHandle handle);
-    void ResolveTimestampQueries(u32 firstQuery, u32 queryCount);
+    void BeginTimestampQuery(RHITimestampQueryPool& queryPool, u32 queryIndex);
+    void EndTimestampQuery(RHITimestampQueryPool& queryPool, u32 queryIndex);
+    void ResolveTimestampQueries(RHITimestampQueryPool& queryPool, u32 firstQuery, u32 queryCount);
 
     void BuildBLAS(RHIAccelerationStructure& as, RHIBuffer& scratchBuffer);
     void BuildTLAS(RHIAccelerationStructure& as,
@@ -132,13 +132,6 @@ public:
         return isOpen;
     }
 
-    void UpdateTimestampQueryTokens(SyncToken token);
-
-    void SetTimestampQueryPool(NonNullPtr<RHITimestampQueryPool> inQueryPool)
-    {
-        queryPool = inQueryPool;
-    }
-
     [[nodiscard]] bool SupportsBindPoint(CommandListBindPoint bindPoint) const;
 
 protected:
@@ -149,9 +142,6 @@ protected:
 
     QueueType type;
 
-
-    RHITimestampQueryPool* queryPool = nullptr;
-    std::vector<QueryHandle> queries;
 
     bool isOpen = false;
     bool emitGPUScopedEvents = false;

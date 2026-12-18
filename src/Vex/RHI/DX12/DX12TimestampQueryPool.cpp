@@ -8,11 +8,11 @@
 namespace vex::dx12
 {
 
-DX12TimestampQueryPool::DX12TimestampQueryPool(RHI& rhi, RHIAllocator& allocator)
-    : RHITimestampQueryPool(rhi, allocator)
+DX12TimestampQueryPool::DX12TimestampQueryPool(RHI& rhi)
+    : RHITimestampQueryPool(rhi)
 {
     D3D12_QUERY_HEAP_DESC heapDesc{};
-    heapDesc.Count = MaxInFlightQueriesCount * 2;
+    heapDesc.Count = MaxQueryCount * 2;
     heapDesc.Type = D3D12_QUERY_HEAP_TYPE_TIMESTAMP;
     chk << rhi.Impl().GetNativeDevice()->CreateQueryHeap(&heapDesc, IID_PPV_ARGS(heap.GetAddressOf()));
 }

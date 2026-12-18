@@ -16,6 +16,7 @@
 #include <Vex/Framework/Graphics.h>
 #include <Vex/Framework/PipelineStateCache.h>
 #include <Vex/Framework/ResourceBindingUtils.h>
+#include <Vex/Framework/TimestampQueryPool.h>
 #include <Vex/Framework/Validation.h>
 #include <VexMacros.h>
 
@@ -30,7 +31,6 @@
 #include <Vex/RHI/RHIPipelineState.h>
 #include <Vex/RHI/RHIResourceLayout.h>
 #include <Vex/RHI/RHITexture.h>
-#include <Vex/RHI/RHITimestampQueryPool.h>
 
 namespace vex
 {
@@ -127,14 +127,11 @@ static RenderTargetState CreateRenderTargetState(const RHIDrawResources& rhiDraw
 
 } // namespace CommandContext_Internal
 
-CommandContext::CommandContext(NonNullPtr<Graphics> graphics,
-                               NonNullPtr<RHICommandList> cmdList,
-                               NonNullPtr<RHITimestampQueryPool> queryPool)
+CommandContext::CommandContext(NonNullPtr<Graphics> graphics, NonNullPtr<RHICommandList> cmdList)
     : graphics(graphics)
     , cmdList(cmdList)
 {
     cmdList->Open();
-    cmdList->SetTimestampQueryPool(queryPool);
     SetDescriptorPool();
 }
 
@@ -1082,12 +1079,14 @@ void CommandContext::ExecuteInDrawContext(const DrawResourceBinding& drawBinding
 
 QueryHandle CommandContext::BeginTimestampQuery()
 {
-    return cmdList->BeginTimestampQuery();
+    const QueryHandle handle = graphics->queryPool->BeginQuery(*cmdList);
+    timestampQueries.push_back(handle);
+    return handle;
 }
 
 void CommandContext::EndTimestampQuery(QueryHandle handle)
 {
-    cmdList->EndTimestampQuery(handle);
+    graphics->queryPool->EndQuery(*cmdList, handle);
 }
 
 ScopedGPUEvent CommandContext::CreateScopedGPUEvent(const char* markerLabel, std::array<float, 3> color)

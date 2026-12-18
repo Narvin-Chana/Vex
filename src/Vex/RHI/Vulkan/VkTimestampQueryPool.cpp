@@ -8,13 +8,13 @@
 namespace vex::vk
 {
 
-VkTimestampQueryPool::VkTimestampQueryPool(NonNullPtr<VkGPUContext> ctx, RHI& rhi, RHIAllocator& allocator)
-    : RHITimestampQueryPool(rhi, allocator)
+VkTimestampQueryPool::VkTimestampQueryPool(NonNullPtr<VkGPUContext> ctx, RHI& rhi)
+    : RHITimestampQueryPool(rhi)
     , ctx{ ctx }
 {
     queryPool = VEX_VK_CHECK <<= ctx->device->createQueryPoolUnique({
         .queryType = ::vk::QueryType::eTimestamp,
-        .queryCount = MaxInFlightQueriesCount * 2,
+        .queryCount = MaxQueryCount * 2,
     });
 }
 

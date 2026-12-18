@@ -792,34 +792,27 @@ void RHICommandList::Copy(RHITexture& src, RHIBuffer& dst, Span<const BufferText
     }
 }
 
-QueryHandle RHICommandList::BeginTimestampQuery()
+void RHICommandList::BeginTimestampQuery(RHITimestampQueryPool& queryPool, u32 queryIndex)
 {
     auto& self = Impl();
-    QueryHandle handle = queryPool->AllocateQuery(GetQueue());
-    self.commandList->EndQuery(queryPool->Impl().GetNativeQueryHeap(),
-                               D3D12_QUERY_TYPE_TIMESTAMP,
-                               handle.GetIndex() * 2);
-    queries.push_back(handle);
-    return handle;
+    self.commandList->EndQuery(queryPool.Impl().GetNativeQueryHeap(), D3D12_QUERY_TYPE_TIMESTAMP, queryIndex * 2);
 }
 
-void RHICommandList::EndTimestampQuery(QueryHandle handle)
+void RHICommandList::EndTimestampQuery(RHITimestampQueryPool& queryPool, u32 queryIndex)
 {
     auto& self = Impl();
-    self.commandList->EndQuery(queryPool->Impl().GetNativeQueryHeap(),
-                               D3D12_QUERY_TYPE_TIMESTAMP,
-                               handle.GetIndex() * 2 + 1);
+    self.commandList->EndQuery(queryPool.Impl().GetNativeQueryHeap(), D3D12_QUERY_TYPE_TIMESTAMP, queryIndex * 2 + 1);
 }
 
-void RHICommandList::ResolveTimestampQueries(u32 firstQuery, u32 queryCount)
+void RHICommandList::ResolveTimestampQueries(RHITimestampQueryPool& queryPool, u32 firstQuery, u32 queryCount)
 {
     auto& self = Impl();
-    self.commandList->ResolveQueryData(queryPool->Impl().GetNativeQueryHeap(),
+    self.commandList->ResolveQueryData(queryPool.Impl().GetNativeQueryHeap(),
                                        D3D12_QUERY_TYPE_TIMESTAMP,
-                                       firstQuery,
-                                       queryCount,
-                                       queryPool->GetTimestampBuffer().Impl().GetNativeBuffer(),
-                                       firstQuery * sizeof(u64));
+                                       firstQuery * 2,
+                                       queryCount * 2,
+                                       queryPool.GetTimestampBuffer().Impl().GetNativeBuffer(),
+                                       firstQuery * 2 * sizeof(u64));
 }
 
 void RHICommandList::BuildBLAS(RHIAccelerationStructure& as, RHIBuffer& scratchBuffer)
