@@ -762,39 +762,31 @@ void RHICommandList::GenerateMips(RHITexture& texture, const TextureSubresource&
                  } });
 }
 
-QueryHandle RHICommandList::BeginTimestampQuery()
+void RHICommandList::BeginTimestampQuery(RHITimestampQueryPool& queryPool, u32 queryIndex)
 {
     auto& self = Impl();
-    VEX_ASSERT(queryPool);
-
-    QueryHandle handle = queryPool->AllocateQuery(GetQueue());
-
-    self.commandBuffer->resetQueryPool(queryPool->Impl().GetNativeQueryPool(), handle.GetIndex() * 2, 2);
+    self.commandBuffer->resetQueryPool(queryPool.Impl().GetNativeQueryPool(), queryIndex * 2, 2);
     self.commandBuffer->writeTimestamp(::vk::PipelineStageFlagBits::eTopOfPipe,
-                                       queryPool->Impl().GetNativeQueryPool(),
-                                       handle.GetIndex() * 2);
-    queries.push_back(handle);
-    return handle;
+                                       queryPool.Impl().GetNativeQueryPool(),
+                                       queryIndex * 2);
 }
 
-void RHICommandList::EndTimestampQuery(QueryHandle handle)
+void RHICommandList::EndTimestampQuery(RHITimestampQueryPool& queryPool, u32 queryIndex)
 {
     auto& self = Impl();
-    VEX_ASSERT(queryPool);
     self.commandBuffer->writeTimestamp(::vk::PipelineStageFlagBits::eBottomOfPipe,
-                                       queryPool->Impl().GetNativeQueryPool(),
-                                       (handle.GetIndex() * 2) + 1);
+                                       queryPool.Impl().GetNativeQueryPool(),
+                                       queryIndex * 2 + 1);
 }
 
-void RHICommandList::ResolveTimestampQueries(u32 firstQuery, u32 queryCount)
+void RHICommandList::ResolveTimestampQueries(RHITimestampQueryPool& queryPool, u32 firstQuery, u32 queryCount)
 {
     auto& self = Impl();
-    VEX_ASSERT(queryPool);
-    self.commandBuffer->copyQueryPoolResults(queryPool->Impl().GetNativeQueryPool(),
-                                             firstQuery,
-                                             queryCount,
-                                             queryPool->GetTimestampBuffer().Impl().GetNativeBuffer(),
-                                             firstQuery * sizeof(u64),
+    self.commandBuffer->copyQueryPoolResults(queryPool.Impl().GetNativeQueryPool(),
+                                             firstQuery * 2,
+                                             queryCount * 2,
+                                             queryPool.GetTimestampBuffer().Impl().GetNativeBuffer(),
+                                             firstQuery * 2 * sizeof(u64),
                                              sizeof(u64),
                                              ::vk::QueryResultFlagBits::e64 | ::vk::QueryResultFlagBits::eWait);
 }

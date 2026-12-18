@@ -16,7 +16,7 @@ public:
     NonNullPtr<VkGPUContext> ctx;
 
 public:
-    VkTimestampQueryPool(NonNullPtr<VkGPUContext> ctx, RHI& rhi, RHIAllocator& allocator);
+    VkTimestampQueryPool(NonNullPtr<VkGPUContext> ctx, RHI& rhi);
 
     ::vk::QueryPool GetNativeQueryPool() const
     {

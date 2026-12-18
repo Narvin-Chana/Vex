@@ -8,9 +8,10 @@ add_library(VexFramework OBJECT
     ResourceBindingUtils.cpp
     ResourceReadbackContext.cpp
     TextureStateMap.cpp
+    TimestampQueryPool.cpp
     Validation.cpp
 )
 vex_setup_module(VexFramework
     MODULES VexCore VexRHI
-    INSTALL_EXCLUDE CommandListPool.h PipelineStateCache.h ResourceBindingUtils.h
+    INSTALL_EXCLUDE CommandListPool.h PipelineStateCache.h ResourceBindingUtils.h TimestampQueryPool.h
 )

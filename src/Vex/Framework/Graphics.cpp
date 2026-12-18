@@ -13,6 +13,7 @@
 #include <Vex/Framework/CommandListPool.h>
 #include <Vex/Framework/PipelineStateCache.h>
 #include <Vex/Framework/ResourceBindingUtils.h>
+#include <Vex/Framework/TimestampQueryPool.h>
 #include <Vex/Framework/Validation.h>
 #include <VexMacros.h>
 
@@ -29,7 +30,6 @@
 #include <Vex/RHI/RHIResourceLayout.h>
 #include <Vex/RHI/RHISwapChain.h>
 #include <Vex/RHI/RHITexture.h>
-#include <Vex/RHI/RHITimestampQueryPool.h>
 #include <Vex/RHI/RHIView.h>
 
 namespace vex
@@ -124,7 +124,7 @@ Graphics::Graphics(const GraphicsCreateDesc& desc)
 
     psCache = std::make_unique<PipelineStateCache>(*rhi);
 
-    queryPool = rhi->CreateTimestampQueryPool();
+    queryPool = std::make_unique<TimestampQueryPool>(*rhi);
 
     if (desc.useSwapChain)
     {
@@ -263,7 +263,7 @@ CommandContext Graphics::CreateCommandContext(QueueType queueType)
 #if VEX_TRACK_COMMAND_CONTEXT_COUNTS
     ++openCommandContextCount;
 #endif
-    return CommandContext{ *this, commandPool->GetOrCreateCommandList(queueType), *queryPool };
+    return CommandContext{ *this, commandPool->GetOrCreateCommandList(queueType) };
 }
 
 Texture Graphics::CreateTexture(const TextureDesc& textureDesc)
@@ -467,6 +467,8 @@ std::vector<SyncToken> Graphics::Submit(Span<CommandContext> commandContexts, Sp
         {
             *readbackToken = *ctxToken;
         }
+        queryPool->UpdateSyncTokens(*ctxToken, ctx.timestampQueries);
+        ctx.timestampQueries.clear();
 
         for (const Buffer& buffer : ctx.temporaryBuffers)
         {
@@ -762,6 +764,11 @@ void Graphics::PrepareCommandContextForSubmission(CommandContext& ctx)
 
     // Flush barriers before submitting.
     ctx.FlushBarriers();
+
+    if (!ctx.timestampQueries.empty())
+    {
+        queryPool->FetchQueriesTimestamps(*ctx.cmdList, ctx.timestampQueries);
+    }
 
     // We want to close a command list asap, to allow for driver optimizations.
     ctx.cmdList->Close();

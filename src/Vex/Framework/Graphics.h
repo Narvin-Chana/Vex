@@ -34,6 +34,7 @@ class TextureReadbackContext;
 class CommandContext;
 class CommandListPool;
 class PipelineStateCache;
+class TimestampQueryPool;
 struct Texture;
 struct TextureBinding;
 struct BufferBinding;
@@ -238,7 +239,7 @@ private:
 
     std::unique_ptr<RHISwapChain> swapChain;
 
-    std::unique_ptr<RHITimestampQueryPool> queryPool;
+    std::unique_ptr<TimestampQueryPool> queryPool;
 
     // Converts from the Handle to the actual underlying RHI resource.
     // Views are declared after their resource so they are destroyed first.

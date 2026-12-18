@@ -664,8 +664,7 @@ std::unique_ptr<RHIView> RHI::CreateView(RHIBuffer& buffer, const BufferViewDesc
 
 std::unique_ptr<RHITimestampQueryPool> RHI::CreateTimestampQueryPool()
 {
-    auto& self = Impl();
-    return std::make_unique<vk::VkTimestampQueryPool>(self.ctx, *this, *self.ctx->allocator);
+    return std::make_unique<vk::VkTimestampQueryPool>(Impl().ctx, *this);
 }
 
 std::unique_ptr<RHIAccelerationStructure> RHI::CreateAS(const AccelerationStructureDesc& desc)
@@ -722,14 +721,6 @@ std::vector<SyncToken> RHI::Submit(Span<const NonNullPtr<RHICommandList>> comman
 
         // Submit this queue's work
         SyncToken cmdListToken = self.SubmitToQueue(queueType, cmdLists, waitSemaphores);
-
-        for (auto& cmdList : commandLists)
-        {
-            if (cmdList->GetQueue() == i)
-            {
-                cmdList->UpdateTimestampQueryTokens(cmdListToken);
-            }
-        }
 
         syncTokens.push_back(cmdListToken);
     }
