@@ -7,6 +7,7 @@
 
 #include <Vex/RHI/RHI.h>
 #include <Vex/RHI/RHIBuffer.h>
+#include <Vex/RHI/RHIPipelineState.h>
 
 namespace vex
 {

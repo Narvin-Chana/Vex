@@ -4,7 +4,7 @@
 #include <Vex/Core/GraphicsPipeline.h>
 #include <Vex/Framework/Bindings.h>
 
-#include <Vex/RHI/RHIBindings.h>
+#include <Vex/RHI/RHIFwd.h>
 
 namespace vex
 {

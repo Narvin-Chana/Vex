@@ -13,5 +13,4 @@ add_library(VexFramework OBJECT
 )
 vex_setup_module(VexFramework
     MODULES VexCore VexRHI
-    INSTALL_EXCLUDE CommandListPool.h PipelineStateCache.h ResourceBindingUtils.h TimestampQueryPool.h
 )

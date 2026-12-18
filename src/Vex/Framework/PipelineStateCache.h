@@ -6,7 +6,6 @@
 #include <Vex/Framework/PipelineStateKey.h>
 
 #include <Vex/RHI/RHIFwd.h>
-#include <Vex/RHI/RHIPipelineState.h>
 
 namespace vex
 {

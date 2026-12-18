@@ -1,15 +1,11 @@
 #pragma once
 
-#include <memory>
 #include <optional>
 #include <string>
-#include <utility>
-#include <vector>
 
 #include <Vex/Core/GraphicsPipeline.h>
 #include <Vex/Core/RayTracing.h>
 #include <Vex/Core/ShaderView.h>
-#include <Vex/Core/Types.h>
 
 #include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHIObject.h>
