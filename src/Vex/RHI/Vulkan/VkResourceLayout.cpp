@@ -79,39 +79,36 @@ namespace vex
 
 void RHIResourceLayout::Cleanup(std::vector<std::unique_ptr<RHIObject>>& deferredReleases)
 {
-    auto& pipelineLayout = Impl().pipelineLayout;
-    auto& samplerSet = Impl().samplerSet;
-    auto& vkSamplers = Impl().vkSamplers;
-    if (pipelineLayout)
+    auto& self = Impl();
+    if (self.pipelineLayout)
     {
-        deferredReleases.emplace_back(std::make_unique<vk::VkDeferredRelease>(std::move(pipelineLayout)));
+        deferredReleases.emplace_back(std::make_unique<vk::VkDeferredRelease>(std::move(self.pipelineLayout)));
     }
 
-    for (::vk::UniqueSampler& vkSampler : vkSamplers)
+    for (::vk::UniqueSampler& vkSampler : self.vkSamplers)
     {
         deferredReleases.emplace_back(std::make_unique<vk::VkDeferredRelease>(std::move(vkSampler)));
     }
-    vkSamplers.clear();
+    self.vkSamplers.clear();
 
-    if (samplerSet)
+    if (self.samplerSet)
     {
-        deferredReleases.emplace_back(std::make_unique<vk::VkDeferredRelease>(std::move(samplerSet->descriptorSet)));
-        deferredReleases.emplace_back(std::make_unique<vk::VkDeferredRelease>(std::move(samplerSet->descriptorLayout)));
-        samplerSet.reset();
+        deferredReleases.emplace_back(
+            std::make_unique<vk::VkDeferredRelease>(std::move(self.samplerSet->descriptorSet)));
+        deferredReleases.emplace_back(
+            std::make_unique<vk::VkDeferredRelease>(std::move(self.samplerSet->descriptorLayout)));
+        self.samplerSet.reset();
     }
 }
 
 void RHIResourceLayout::Compile()
 {
-    auto& ctx = Impl().ctx;
-    auto& descriptorPool = Impl().descriptorPool;
-    auto& pipelineLayout = Impl().pipelineLayout;
-    auto& samplerSet = Impl().samplerSet;
+    auto& self = Impl();
     std::array<::vk::DescriptorType, GMaxStaticSamplerCount> descriptorTypes{};
     std::fill_n(descriptorTypes.begin(), staticSamplers.size(), ::vk::DescriptorType::eSampler);
-    samplerSet = vk::VkDescriptorSet(ctx, *descriptorPool->descriptorPool, descriptorTypes);
+    self.samplerSet = vk::VkDescriptorSet(self.ctx, *self.descriptorPool->descriptorPool, descriptorTypes);
 
-    pipelineLayout = Impl().CreateLayout();
+    self.pipelineLayout = self.CreateLayout();
 }
 
 } // namespace vex

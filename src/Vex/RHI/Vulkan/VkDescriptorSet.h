@@ -8,7 +8,6 @@
 
 namespace vex::vk
 {
-class VkDescriptorPool;
 struct VkGPUContext;
 
 class VkDescriptorSet final

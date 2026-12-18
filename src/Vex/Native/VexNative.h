@@ -1,8 +1,5 @@
 #pragma once
 
-// Access to the native objects which Vex creates and records into, for interop with other libraries. The functions
-// available depend on the backend Vex was built with.
-
 #include <Vex/Core/QueueType.h>
 #include <Vex/Core/Resource.h>
 #include <Vex/Core/Types.h>

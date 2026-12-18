@@ -9,7 +9,6 @@
 namespace vex
 {
 
-class Graphics;
 
 class PipelineStateCache
 {

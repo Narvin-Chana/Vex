@@ -1,5 +1,6 @@
 #include "VkShaderTable.h"
 
+#include <Vex/RHI/Vulkan/VkBuffer.h>
 #include <Vex/RHI/Vulkan/VkGPUContext.h>
 #include <Vex/RHI/Vulkan/VkPhysicalDevice.h>
 

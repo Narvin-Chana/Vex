@@ -27,25 +27,24 @@ namespace vex
 
 u64 RHIFence::GetValue() const
 {
-    auto& fence = Impl().fence;
-    return fence->GetCompletedValue();
+    auto& self = Impl();
+    return self.fence->GetCompletedValue();
 }
 
 void RHIFence::WaitOnCPU(u64 value) const
 {
-    auto& fence = Impl().fence;
-    auto& eventHandle = Impl().eventHandle;
+    auto& self = Impl();
     if (GetValue() < value)
     {
-        chk << fence->SetEventOnCompletion(value, eventHandle);
-        WaitForSingleObjectEx(eventHandle, INFINITE, false);
+        chk << self.fence->SetEventOnCompletion(value, self.eventHandle);
+        WaitForSingleObjectEx(self.eventHandle, INFINITE, false);
     }
 }
 
 void RHIFence::SignalOnCPU(u64 value)
 {
-    auto& fence = Impl().fence;
-    fence->Signal(value);
+    auto& self = Impl();
+    self.fence->Signal(value);
 }
 
 } // namespace vex

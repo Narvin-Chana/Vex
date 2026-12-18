@@ -40,7 +40,7 @@ Graphics::Graphics(const GraphicsCreateDesc& desc)
           .windowHandle = desc.platformWindow.windowHandle,
           .creation = { .enableGPUDebugLayer = desc.enableGPUDebugLayer,
                         .enableGPUBasedValidation = desc.enableGPUBasedValidation,
-                        .enableNamedGPUResources = desc.nameResources },
+                        .enableNamedGPUResources = desc.enableNamedGPUResources },
           .specifiedDevice = desc.specifiedDevice,
       }))
     , textureRegistry(DefaultRegistrySize)
@@ -229,7 +229,7 @@ CommandContext Graphics::CreateCommandContext(QueueType queueType)
 
 Texture Graphics::CreateTexture(const TextureDesc& textureDesc)
 {
-    ValidateTextureDescription(textureDesc);
+    ValidationUtil::ValidateTextureDesc(textureDesc);
     TextureDesc texDesc = textureDesc;
 
     if (textureDesc.mips == 0)
@@ -259,7 +259,7 @@ void Graphics::DestroyTexture(const Texture& texture)
 
 Buffer Graphics::CreateBuffer(const BufferDesc& bufferDesc)
 {
-    ValidateBufferDesc(bufferDesc);
+    ValidationUtil::ValidateBufferDesc(bufferDesc);
 
     return Buffer{ .handle = bufferRegistry.AllocateElement(rhi->CreateBuffer(*allocator, bufferDesc)),
                    .desc = std::move(bufferDesc) };
@@ -589,6 +589,11 @@ bool Graphics::IsRayTracingSupported() const
 DeviceRuntimeSettings& Graphics::GetRuntimeSettings()
 {
     return rhi->GetRuntimeSettings();
+}
+
+std::vector<PhysicalDeviceInfo> Graphics::GetSupportedDevices()
+{
+    return RHI::GetSupportedDevices();
 }
 
 std::expected<Query, QueryStatus> Graphics::GetTimestampValue(const QueryHandle handle)

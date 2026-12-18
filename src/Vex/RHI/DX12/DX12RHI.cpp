@@ -8,6 +8,7 @@
 #include <Vex/RHI/DX12/DX12AccelerationStructure.h>
 #include <Vex/RHI/DX12/DX12Allocator.h>
 #include <Vex/RHI/DX12/DX12Buffer.h>
+#include <Vex/RHI/DX12/DX12CommandList.h>
 #include <Vex/RHI/DX12/DX12CommandPool.h>
 #include <Vex/RHI/DX12/DX12Debug.h>
 #include <Vex/RHI/DX12/DX12DescriptorPool.h>
@@ -89,10 +90,13 @@ DX12RHI::~DX12RHI()
         fence.reset();
     }
 
-    CleanupDebugMessageCallback(ctx->device);
+    if (ctx)
+    {
+        CleanupDebugMessageCallback(ctx->device);
+    }
 }
 
-ComPtr<DX12Device>& DX12RHI::GetNativeDevice() const
+const ComPtr<DX12Device>& DX12RHI::GetNativeDevice() const
 {
     return ctx->device;
 }
@@ -266,15 +270,12 @@ std::vector<SyncToken> RHI::Submit(Span<const NonNullPtr<RHICommandList>> comman
                                    Span<const SyncToken> dependencies)
 {
     auto& self = Impl();
-    auto& queues = self.queues;
 
     // Submit command lists
     std::array<std::vector<ID3D12CommandList*>, QueueTypes::Count> rawCommandListsPerQueue;
-    std::array<std::vector<NonNullPtr<RHICommandList>>, QueueTypes::Count> commandListsPerQueue;
     for (NonNullPtr cmdList : commandLists)
     {
         rawCommandListsPerQueue[cmdList->GetQueue()].push_back(cmdList->Impl().GetNativeCommandList().Get());
-        commandListsPerQueue[cmdList->GetQueue()].push_back(cmdList);
     }
 
     // Only the highest value per queue matters.
@@ -311,7 +312,7 @@ std::vector<SyncToken> RHI::Submit(Span<const NonNullPtr<RHICommandList>> comman
         // already the case previously since we insert barriers to return to the Common state after submission.
         for (ID3D12CommandList* rawCmdList : rawCmdLists)
         {
-            queues[i]->ExecuteCommandLists(1, &rawCmdList);
+            self.queues[i]->ExecuteCommandLists(1, &rawCmdList);
         }
 
         // Signal N, and increment the queue fence.
@@ -337,7 +338,6 @@ std::vector<SyncToken> RHI::Submit(Span<const NonNullPtr<RHICommandList>> comman
 
 void RHI::FlushGPU()
 {
-
     // Wait for all queues to complete their latest work (the most recently signaled values)
     for (u32 i = 0; i < QueueTypes::Count; ++i)
     {
@@ -346,7 +346,7 @@ void RHI::FlushGPU()
     }
 }
 
-std::vector<PhysicalDeviceInfo> GetSupportedDevices()
+std::vector<PhysicalDeviceInfo> RHI::GetSupportedDevices()
 {
     std::vector<std::unique_ptr<RHIPhysicalDevice>> devices = dx12::DX12RHI_Internal::EnumeratePhysicalDevices();
 
@@ -356,4 +356,5 @@ std::vector<PhysicalDeviceInfo> GetSupportedDevices()
                            [](const std::unique_ptr<RHIPhysicalDevice>& device) { return device->info; });
     return infos;
 }
+
 } // namespace vex

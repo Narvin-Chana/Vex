@@ -25,9 +25,9 @@ namespace vex
 
 double RHITimestampQueryPool::GetTimestampPeriod(QueueType type)
 {
-    auto& ctx = Impl().ctx;
+    auto& self = Impl();
     // timestampPeriod is in ns/tick
-    return ctx->physicalDevice->physicalDevice.getProperties().limits.timestampPeriod * 1000000000;
+    return self.ctx->physicalDevice->physicalDevice.getProperties().limits.timestampPeriod * 1000000000;
 }
 
 } // namespace vex

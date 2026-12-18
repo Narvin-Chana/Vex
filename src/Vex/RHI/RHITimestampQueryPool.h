@@ -17,45 +17,6 @@ namespace vex
 
 class RHITimestampQueryPool : public RHIObject
 {
-protected:
-    // Increase this value if we reach the max Handle too fast.
-    // Theoretical limit on Handle is 16,777,215 values
-    static constexpr u32 MaxInFlightQueriesCount = 100'000;
-    // Each query has two timestamps: begin and end
-    static constexpr u32 MaxInFlightTimestampCount = 2 * MaxInFlightQueriesCount;
-
-    struct InFlightQuery
-    {
-        SyncToken token;
-        bool isRegistered = false;
-    };
-    FreeList<InFlightQuery, QueryHandle> inFlightQueries;
-
-    struct RegisteredQuery
-    {
-        Query query;
-        u32 generation;
-    };
-    std::unordered_map<QueryHandle, RegisteredQuery> resolvedQueries;
-
-    std::unique_ptr<RHIBuffer> timestampBuffer;
-    u32 generation;
-
-    NonNullPtr<RHI> rhi;
-
-    // Returns the tick rate in ticks/seconds
-    double GetTimestampPeriod(QueueType queueType);
-
-    // Cleans up the resolved queries map of the generation - 2 queries. (They are very old)
-    // This is mostly to save memory. We could store them forever if we decided to until we have handle limitations
-    // This also flushes registered in flight queries to make them reusable later
-    void CleanupQueries();
-    // Copies the queries that are completed from the mapped buffer memory to the cache
-    void ResolveQueries();
-
-protected:
-    RHITimestampQueryPool(RHI& rhi, RHIAllocator& allocator);
-
 public:
     ~RHITimestampQueryPool() override;
     RHITimestampQueryPool(const RHITimestampQueryPool&) = delete;
@@ -74,6 +35,44 @@ public:
     std::expected<Query, QueryStatus> GetQueryData(QueryHandle handle);
 
     RHIBuffer& GetTimestampBuffer();
+
+protected:
+    // Increase this value if we reach the max Handle too fast.
+    // Theoretical limit on Handle is 16,777,215 values
+    static constexpr u32 MaxInFlightQueriesCount = 100'000;
+    // Each query has two timestamps: begin and end
+    static constexpr u32 MaxInFlightTimestampCount = 2 * MaxInFlightQueriesCount;
+
+    RHITimestampQueryPool(RHI& rhi, RHIAllocator& allocator);
+
+    // Returns the tick rate in ticks/seconds
+    double GetTimestampPeriod(QueueType queueType);
+
+    // Cleans up the resolved queries map of the generation - 2 queries. (They are very old)
+    // This is mostly to save memory. We could store them forever if we decided to until we have handle limitations
+    // This also flushes registered in flight queries to make them reusable later
+    void CleanupQueries();
+    // Copies the queries that are completed from the mapped buffer memory to the cache
+    void ResolveQueries();
+
+    struct InFlightQuery
+    {
+        SyncToken token;
+        bool isRegistered = false;
+    };
+    FreeList<InFlightQuery, QueryHandle> inFlightQueries;
+
+    struct RegisteredQuery
+    {
+        Query query;
+        u32 generation;
+    };
+    std::unordered_map<QueryHandle, RegisteredQuery> resolvedQueries;
+
+    std::unique_ptr<RHIBuffer> timestampBuffer;
+    u32 generation = 0;
+
+    NonNullPtr<RHI> rhi;
 };
 
 } // namespace vex

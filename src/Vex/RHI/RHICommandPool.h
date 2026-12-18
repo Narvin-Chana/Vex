@@ -3,6 +3,7 @@
 #include <array>
 #include <memory>
 #include <mutex>
+#include <string_view>
 #include <vector>
 
 #include <Vex/Core/Containers/Span.h>
@@ -37,8 +38,11 @@ protected:
     std::vector<std::unique_ptr<RHICommandList>>& GetCommandLists(QueueType queueType);
 
     NonNullPtr<RHI> rhi;
-    std::unique_ptr<std::mutex> mutex = std::make_unique<std::mutex>();
+    std::mutex mutex;
     std::array<std::vector<std::unique_ptr<RHICommandList>>, QueueTypes::Count> commandListsPerQueue;
+
+private:
+    std::unique_ptr<RHICommandList> CreateCommandList(QueueType queueType, std::string_view name);
 };
 
 } // namespace vex

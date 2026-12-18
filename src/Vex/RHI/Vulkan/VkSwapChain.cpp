@@ -176,22 +176,20 @@ namespace vex
 
 void RHISwapChain::RecreateSwapChain(u32 width, u32 height)
 {
-    auto& ctx = Impl().ctx;
-    auto& desc = Impl().desc;
-    auto& supportDetails = Impl().supportDetails;
-    auto& presentMode = Impl().presentMode;
-    auto& surfaceFormat = Impl().surfaceFormat;
-    auto& swapchain = Impl().swapchain;
+    auto& self = Impl();
     VEX_ASSERT(width != 0 && height != 0);
-    supportDetails = vk::GetSwapChainSupportDetails(ctx->physicalDevice->physicalDevice, ctx->surface);
-    currentColorSpace = GetValidColorSpace(desc->preferredColorSpace);
-    surfaceFormat = Impl().GetBestSurfaceFormat(supportDetails);
+    self.supportDetails = vk::GetSwapChainSupportDetails(self.ctx->physicalDevice->physicalDevice, self.ctx->surface);
+    currentColorSpace = GetValidColorSpace(self.desc->preferredColorSpace);
+    self.surfaceFormat = self.GetBestSurfaceFormat(self.supportDetails);
 
-    presentMode = GetBestPresentMode(supportDetails, desc->useVSync);
+    self.presentMode = GetBestPresentMode(self.supportDetails, self.desc->useVSync);
 
-    if (!desc->useHDRIfSupported || currentColorSpace == desc->preferredColorSpace)
+    if (!self.desc->useHDRIfSupported || currentColorSpace == self.desc->preferredColorSpace)
     {
-        VEX_LOG(Info, "SwapChain uses the format ({}) with color space {}.", surfaceFormat.format, currentColorSpace);
+        VEX_LOG(Info,
+                "SwapChain uses the format ({}) with color space {}.",
+                self.surfaceFormat.format,
+                currentColorSpace);
     }
     else
     {
@@ -199,54 +197,49 @@ void RHISwapChain::RecreateSwapChain(u32 width, u32 height)
                 "The user-preferred swapchain color space ({}) is not supported by your current display. Falling back "
                 "to format {} "
                 "with color space {} instead.",
-                desc->preferredColorSpace,
-                surfaceFormat.format,
+                self.desc->preferredColorSpace,
+                self.surfaceFormat.format,
                 currentColorSpace);
     }
 
-    if (supportDetails.capabilities.currentExtent.width == 0 || supportDetails.capabilities.currentExtent.height == 0)
+    if (self.supportDetails.capabilities.currentExtent.width == 0 ||
+        self.supportDetails.capabilities.currentExtent.height == 0)
     {
         return;
     }
 
-    Impl().InitSwapchainResource(width, height);
+    self.InitSwapchainResource(width, height);
 }
 
 bool RHISwapChain::NeedsRecreation() const
 {
-    auto& desc = Impl().desc;
-    auto& supportDetails = Impl().supportDetails;
-    auto& presentMode = Impl().presentMode;
-    auto& swapchainIsInErrorState = Impl().swapchainIsInErrorState;
+    auto& self = Impl();
     // Update support details.
-    const ::vk::PresentModeKHR newPresentMode = GetBestPresentMode(supportDetails, desc->useVSync);
-    const bool needsRecreationDueToVSync = newPresentMode != presentMode;
+    const ::vk::PresentModeKHR newPresentMode = GetBestPresentMode(self.supportDetails, self.desc->useVSync);
+    const bool needsRecreationDueToVSync = newPresentMode != self.presentMode;
 
-    return swapchainIsInErrorState || needsRecreationDueToVSync || !IsColorSpaceStillSupported(*desc) ||
-           (!desc->useHDRIfSupported && IsHDREnabled());
+    return self.swapchainIsInErrorState || needsRecreationDueToVSync || !IsColorSpaceStillSupported(*self.desc) ||
+           (!self.desc->useHDRIfSupported && IsHDREnabled());
 }
 
 bool RHISwapChain::CanRecreate()
 {
-    auto& ctx = Impl().ctx;
-    auto& supportDetails = Impl().supportDetails;
-    supportDetails = vk::GetSwapChainSupportDetails(ctx->physicalDevice->physicalDevice, ctx->surface);
+    auto& self = Impl();
+    self.supportDetails = vk::GetSwapChainSupportDetails(self.ctx->physicalDevice->physicalDevice, self.ctx->surface);
 
-    return NeedsRecreation() && supportDetails.capabilities.currentExtent.width != 0 &&
-           supportDetails.capabilities.currentExtent.height != 0;
+    return NeedsRecreation() && self.supportDetails.capabilities.currentExtent.width != 0 &&
+           self.supportDetails.capabilities.currentExtent.height != 0;
 }
 
 TextureDesc RHISwapChain::GetBackBufferTextureDescription() const
 {
-    auto& surfaceFormat = Impl().surfaceFormat;
-    auto& width = Impl().width;
-    auto& height = Impl().height;
+    auto& self = Impl();
     return TextureDesc{
         .name = "backbuffer",
         .type = TextureType::Texture2D,
-        .format = vk::VulkanToTextureFormat(surfaceFormat.format),
-        .width = width,
-        .height = height,
+        .format = vk::VulkanToTextureFormat(self.surfaceFormat.format),
+        .width = self.width,
+        .height = self.height,
         .depthOrSliceCount = 1,
         .mips = 1,
         .usage = TextureUsage::RenderTarget | TextureUsage::ShaderRead,
@@ -255,15 +248,15 @@ TextureDesc RHISwapChain::GetBackBufferTextureDescription() const
 
 ColorSpace RHISwapChain::GetValidColorSpace(ColorSpace preferredColorSpace) const
 {
-    auto& ctx = Impl().ctx;
-    auto& desc = Impl().desc;
-    if (!desc->useHDRIfSupported)
+    auto& self = Impl();
+    if (!self.desc->useHDRIfSupported)
     {
         return ColorSpace::sRGB;
     }
 
     // Query current surface formats to see what's actually supported
-    auto surfaceFormats = VEX_VK_CHECK <<= ctx->physicalDevice->physicalDevice.getSurfaceFormatsKHR(ctx->surface);
+    auto surfaceFormats = VEX_VK_CHECK <<=
+        self.ctx->physicalDevice->physicalDevice.getSurfaceFormatsKHR(self.ctx->surface);
 
     // Helper to check if a specific color space is supported
     auto IsColorSpaceSupported = [&surfaceFormats](::vk::ColorSpaceKHR colorSpace) -> bool
@@ -311,31 +304,29 @@ ColorSpace RHISwapChain::GetValidColorSpace(ColorSpace preferredColorSpace) cons
 
 std::unique_ptr<RHITexture> RHISwapChain::AcquireBackBuffer(u8 frameIndex)
 {
-    auto& ctx = Impl().ctx;
-    auto& swapchain = Impl().swapchain;
-    auto& backbufferAcquisition = Impl().backbufferAcquisition;
-    auto& swapchainIsInErrorState = Impl().swapchainIsInErrorState;
-    auto& currentBackbufferId = Impl().currentBackbufferId;
+    auto& self = Impl();
     // Acquire the next backbuffer image.
-    auto res = ctx->device->acquireNextImageKHR(*swapchain,
-                                                std::numeric_limits<u64>::max(),
-                                                *backbufferAcquisition[frameIndex],
-                                                VK_NULL_HANDLE,
-                                                &currentBackbufferId);
+    auto res = self.ctx->device->acquireNextImageKHR(*self.swapchain,
+                                                     std::numeric_limits<u64>::max(),
+                                                     *self.backbufferAcquisition[frameIndex],
+                                                     VK_NULL_HANDLE,
+                                                     &self.currentBackbufferId);
     if (res == ::vk::Result::eErrorOutOfDateKHR || res == ::vk::Result::eSuboptimalKHR)
     {
-        swapchainIsInErrorState = true;
+        self.swapchainIsInErrorState = true;
         return {};
     }
 
     VEX_VK_CHECK << res;
 
     // Return the acquired backbuffer.
-    auto backbufferImages = VEX_VK_CHECK <<= ctx->device->getSwapchainImagesKHR(*swapchain);
+    auto backbufferImages = VEX_VK_CHECK <<= self.ctx->device->getSwapchainImagesKHR(*self.swapchain);
 
     TextureDesc textureDesc = GetBackBufferTextureDescription();
-    textureDesc.name = std::format("backbuffer_{}", currentBackbufferId);
-    return std::make_unique<vk::VkTexture>(ctx, std::move(textureDesc), backbufferImages[currentBackbufferId]);
+    textureDesc.name = std::format("backbuffer_{}", self.currentBackbufferId);
+    return std::make_unique<vk::VkTexture>(self.ctx,
+                                           std::move(textureDesc),
+                                           backbufferImages[self.currentBackbufferId]);
 }
 
 SyncToken RHISwapChain::Present(u8 frameIndex,
@@ -343,18 +334,13 @@ SyncToken RHISwapChain::Present(u8 frameIndex,
                                 NonNullPtr<RHICommandList> commandList,
                                 Span<const SyncToken> dependencies)
 {
-    auto& ctx = Impl().ctx;
-    auto& swapchain = Impl().swapchain;
-    auto& backbufferAcquisition = Impl().backbufferAcquisition;
-    auto& presentSemaphore = Impl().presentSemaphore;
-    auto& swapchainIsInErrorState = Impl().swapchainIsInErrorState;
-    auto& currentBackbufferId = Impl().currentBackbufferId;
+    auto& self = Impl();
     ::vk::CommandBufferSubmitInfo cmdBufferSubmitInfo{ .commandBuffer = commandList->Impl().GetNativeCommandList() };
 
     // Before rendering the graphics queue, we must wait for acquireImage to be done.
     // This equates to waiting on the backbufferAcquisition binary semaphore of this backbuffer.
     std::vector<::vk::SemaphoreSubmitInfo> waitSemaphores{ {
-        .semaphore = *backbufferAcquisition[frameIndex],
+        .semaphore = *self.backbufferAcquisition[frameIndex],
         .stageMask = ::vk::PipelineStageFlagBits2::eColorAttachmentOutput,
     } };
     // Also wait for work on other queues which wrote to the present texture.
@@ -365,7 +351,7 @@ SyncToken RHISwapChain::Present(u8 frameIndex,
 
     // Signal the present binary semaphore (we only want to present once rendering work is done).
     ::vk::SemaphoreSubmitInfo presentSignalInfo = {
-        .semaphore = *presentSemaphore[currentBackbufferId],
+        .semaphore = *self.presentSemaphore[self.currentBackbufferId],
         .stageMask = ::vk::PipelineStageFlagBits2::eAllCommands,
     };
 
@@ -377,16 +363,16 @@ SyncToken RHISwapChain::Present(u8 frameIndex,
     // Present now that we've submitted the present copy work.
     ::vk::PresentInfoKHR presentInfo = {
         .waitSemaphoreCount = 1,
-        .pWaitSemaphores = &*presentSemaphore[currentBackbufferId],
+        .pWaitSemaphores = &*self.presentSemaphore[self.currentBackbufferId],
         .swapchainCount = 1,
-        .pSwapchains = &*swapchain,
-        .pImageIndices = &currentBackbufferId,
+        .pSwapchains = &*self.swapchain,
+        .pImageIndices = &self.currentBackbufferId,
     };
 
-    auto res = ctx->graphicsPresentQueue->queue.presentKHR(presentInfo);
+    auto res = self.ctx->graphicsPresentQueue->queue.presentKHR(presentInfo);
     if (res == ::vk::Result::eErrorOutOfDateKHR || res == ::vk::Result::eSuboptimalKHR)
     {
-        swapchainIsInErrorState = true;
+        self.swapchainIsInErrorState = true;
     }
     else
     {

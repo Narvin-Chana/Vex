@@ -261,8 +261,7 @@ DX12Texture::DX12Texture(NonNullPtr<DX12GPUContext> ctx, RHIAllocator& allocator
         useFastTextureClear = true;
     }
 
-    D3D12_CLEAR_VALUE clearValue{};
-    clearValue.Format = texDesc.Format;
+    D3D12_CLEAR_VALUE clearValue{ .Format = texDesc.Format };
     std::memcpy(clearValue.Color, desc.clearValue.color.data(), sizeof(float) * 4);
     clearValue.DepthStencil = { .Depth = desc.clearValue.depth, .Stencil = desc.clearValue.stencil };
 
@@ -427,9 +426,7 @@ BindlessHandle RHITexture::GetOrCreateBindlessView(const TextureViewDesc& view, 
 {
     using namespace dx12::Texture_Internal;
     auto& self = Impl();
-    auto& viewCache = self.viewCache;
     auto& device = self.ctx->device;
-    auto& texture = self.texture;
 
     bool isSRVView = (view.usage == TextureUsage::ShaderRead) && (desc.usage & TextureUsage::ShaderRead);
     bool isUAVView = (view.usage == TextureUsage::ShaderReadWrite) && (desc.usage & TextureUsage::ShaderReadWrite);
@@ -438,8 +435,8 @@ BindlessHandle RHITexture::GetOrCreateBindlessView(const TextureViewDesc& view, 
                "Texture view requested must be of type SRV or UAV AND the underlying texture must support this usage.");
 
     // Check cache first
-    if (auto it = viewCache.find(view);
-        it != viewCache.end() && descriptorPool.IsValid(DescriptorType::Resource, it->second.bindlessHandle))
+    if (auto it = self.viewCache.find(view);
+        it != self.viewCache.end() && descriptorPool.IsValid(DescriptorType::Resource, it->second.bindlessHandle))
     {
         return it->second.bindlessHandle;
     }
@@ -450,30 +447,30 @@ BindlessHandle RHITexture::GetOrCreateBindlessView(const TextureViewDesc& view, 
     {
         auto srvDesc = CreateShaderResourceViewDesc(desc, view, dx12::TextureViewToDXGIFormat(desc, view));
         auto cpuDescriptorHandle = descriptorPool.Impl().GetCPUDescriptor(handle);
-        device->CreateShaderResourceView(texture.Get(), &srvDesc, cpuDescriptorHandle);
+        device->CreateShaderResourceView(self.texture.Get(), &srvDesc, cpuDescriptorHandle);
     }
     else // if (isUAVView)
     {
         auto uavDesc = CreateUnorderedAccessViewDesc(view, dx12::TextureViewToDXGIFormat(desc, view));
         auto cpuDescriptorHandle = descriptorPool.Impl().GetCPUDescriptor(handle);
-        device->CreateUnorderedAccessView(texture.Get(), nullptr, &uavDesc, cpuDescriptorHandle);
+        device->CreateUnorderedAccessView(self.texture.Get(), nullptr, &uavDesc, cpuDescriptorHandle);
     }
 
-    viewCache[view] = { .bindlessHandle = handle };
+    self.viewCache[view] = { .bindlessHandle = handle };
     return handle;
 }
 
 void RHITexture::FreeBindlessHandles(RHIDescriptorPool& descriptorPool)
 {
-    auto& viewCache = Impl().viewCache;
-    for (auto& [_, bindlessHandle] : viewCache | std::views::values)
+    auto& self = Impl();
+    for (auto& [_, bindlessHandle] : self.viewCache | std::views::values)
     {
         if (bindlessHandle != GInvalidBindlessHandle)
         {
             descriptorPool.FreeStaticDescriptor(DescriptorType::Resource, bindlessHandle);
         }
     }
-    viewCache.clear();
+    self.viewCache.clear();
 }
 
 void RHITexture::FreeAllocation()

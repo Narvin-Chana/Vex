@@ -6,7 +6,6 @@
 namespace vex
 {
 
-// Gives the native access functions (VexNative.h) the RHI objects behind the public types.
 struct NativeAccess
 {
     static RHI& GetRHI(Graphics& graphics)

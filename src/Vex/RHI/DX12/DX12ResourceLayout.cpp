@@ -34,18 +34,17 @@ namespace vex
 
 void RHIResourceLayout::Cleanup(std::vector<std::unique_ptr<RHIObject>>& deferredReleases)
 {
-    auto& rootSignature = Impl().rootSignature;
-    if (rootSignature)
+    auto& self = Impl();
+    if (self.rootSignature)
     {
-        deferredReleases.emplace_back(std::make_unique<dx12::DX12DeferredRelease>(std::move(rootSignature)));
+        deferredReleases.emplace_back(std::make_unique<dx12::DX12DeferredRelease>(std::move(self.rootSignature)));
     }
 }
 
 void RHIResourceLayout::Compile()
 {
-    auto& ctx = Impl().ctx;
-    auto& rootSignature = Impl().rootSignature;
-    const u32 rootSignatureDWORDCount = ctx->physicalDevice->GetMaxLocalConstantsByteSize() / sizeof(DWORD);
+    auto& self = Impl();
+    const u32 rootSignatureDWORDCount = self.ctx->physicalDevice->GetMaxLocalConstantsByteSize() / sizeof(DWORD);
 
     std::vector<CD3DX12_ROOT_PARAMETER> rootParameters;
     CD3DX12_ROOT_PARAMETER rootConstants{};
@@ -82,10 +81,10 @@ void RHIResourceLayout::Compile()
         VEX_LOG(Fatal, "Unspecified error serializing root signature: {}", HRToError(hr));
     }
 
-    chk << ctx->device->CreateRootSignature(0,
-                                            signature->GetBufferPointer(),
-                                            signature->GetBufferSize(),
-                                            IID_PPV_ARGS(&rootSignature));
+    chk << self.ctx->device->CreateRootSignature(0,
+                                                 signature->GetBufferPointer(),
+                                                 signature->GetBufferSize(),
+                                                 IID_PPV_ARGS(&self.rootSignature));
 }
 
 } // namespace vex

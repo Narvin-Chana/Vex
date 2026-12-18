@@ -364,10 +364,9 @@ namespace vex
 BindlessHandle RHITexture::GetOrCreateBindlessView(const TextureViewDesc& view, RHIDescriptorPool& descriptorPool)
 {
     auto& self = Impl();
-    auto& bindlessCache = self.bindlessCache;
 
-    if (auto it = bindlessCache.find(view);
-        it != bindlessCache.end() && descriptorPool.IsValid(DescriptorType::Resource, it->second.handle))
+    if (auto it = self.bindlessCache.find(view);
+        it != self.bindlessCache.end() && descriptorPool.IsValid(DescriptorType::Resource, it->second.handle))
     {
         return it->second.handle;
     }
@@ -398,22 +397,22 @@ BindlessHandle RHITexture::GetOrCreateBindlessView(const TextureViewDesc& view, 
         ::vk::DescriptorImageInfo{ .sampler = nullptr, .imageView = *imageView, .imageLayout = viewLayout },
         view.usage & TextureUsage::ShaderReadWrite);
 
-    bindlessCache[view] = { .handle = handle, .view = std::move(imageView) };
+    self.bindlessCache[view] = { .handle = handle, .view = std::move(imageView) };
 
     return handle;
 }
 
 void RHITexture::FreeBindlessHandles(RHIDescriptorPool& descriptorPool)
 {
-    auto& bindlessCache = Impl().bindlessCache;
-    for (const auto& entry : bindlessCache | std::views::values)
+    auto& self = Impl();
+    for (const auto& entry : self.bindlessCache | std::views::values)
     {
         if (entry.handle != GInvalidBindlessHandle)
         {
             descriptorPool.FreeStaticDescriptor(DescriptorType::Resource, entry.handle);
         }
     }
-    bindlessCache.clear();
+    self.bindlessCache.clear();
 }
 
 void RHITexture::FreeAllocation()

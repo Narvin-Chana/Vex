@@ -5,11 +5,6 @@
 #include <Vex/RHI/Vulkan/VkHeaders.h>
 #include <Vex/RHI/Vulkan/VkMacros.h>
 
-namespace vex
-{
-struct GraphicsPSOKey;
-}
-
 namespace vex::vk::GraphicsPiplineUtils
 {
 

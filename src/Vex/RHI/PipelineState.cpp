@@ -201,7 +201,7 @@ GraphicsPSOKey::GraphicsPSOKey(const DispatchMeshDesc& drawDesc,
               drawDesc.meshShader.type);
     VEX_CHECK(!drawDesc.amplificationShader || drawDesc.amplificationShader->type == ShaderType::AmplificationShader,
               "Invalid ShaderType for amplification shader: {}",
-              drawDesc.meshShader.type);
+              drawDesc.amplificationShader->type);
     VEX_CHECK(!drawDesc.pixelShader || drawDesc.pixelShader->type == ShaderType::PixelShader,
               "Invalid ShaderType for pixel shader: {}",
               drawDesc.pixelShader->type);

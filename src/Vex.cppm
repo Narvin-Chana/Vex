@@ -52,7 +52,6 @@ using vex::FilterMode;
 using vex::FormatUtil;
 using vex::FrameBuffering;
 using vex::FreeList;
-using vex::GetSupportedDevices;
 using vex::GInvalidASHandle;
 using vex::GInvalidBindlessHandle;
 using vex::GInvalidBufferHandle;
