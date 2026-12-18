@@ -11,4 +11,5 @@ add_library(VexFramework OBJECT
 )
 vex_setup_module(VexFramework
     MODULES VexCore VexRHI
+    INSTALL_EXCLUDE PipelineStateCache.h ResourceBindingUtils.h
 )

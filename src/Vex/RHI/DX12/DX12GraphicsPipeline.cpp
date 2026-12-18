@@ -172,9 +172,6 @@ CD3DX12_BLEND_DESC GetDX12BlendStateFromColorBlendState(const ColorBlendState& b
         const auto& attachment = blendState.attachments[i];
         auto& renderTarget = desc.RenderTarget[i];
 
-        VEX_CHECK(!blendState.logicOpEnabled || attachment.colorWriteMask == blendState.attachments[0].colorWriteMask,
-                  "Logic operations require all render targets to use the same color write mask.");
-
         renderTarget.BlendEnable = attachment.blendEnabled && !blendState.logicOpEnabled;
         renderTarget.SrcBlend = GetDX12BlendFromBlendFactor(attachment.srcColorBlendFactor);
         renderTarget.DestBlend = GetDX12BlendFromBlendFactor(attachment.dstColorBlendFactor);

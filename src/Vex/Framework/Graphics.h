@@ -199,8 +199,6 @@ private:
     void PrepareCommandContextForSubmission(CommandContext& ctx);
     void Cleanup();
 
-    PipelineStateCache& GetPipelineStateCache();
-
     RHITexture& GetRHITexture(TextureHandle textureHandle);
     RHIBuffer& GetRHIBuffer(BufferHandle bufferHandle);
     RHIAccelerationStructure& GetRHIAccelerationStructure(AccelerationStructureHandle asHandle);

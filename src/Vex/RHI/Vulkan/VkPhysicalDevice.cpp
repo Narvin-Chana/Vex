@@ -152,6 +152,8 @@ bool RHIPhysicalDevice::HasCapability(Capability capability) const
     case Capability::PresentResetsBackBufferToUndefined:
         // Vk swapchain present will reset the backbuffer to the undefined state.
         return true;
+    case Capability::LogicOpWithIndependentColorWriteMasks:
+        return true;
     default:
         VEX_LOG(Fatal, "Unable to determine capbility support for {}", capability);
         return false;

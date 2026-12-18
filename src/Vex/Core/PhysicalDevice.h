@@ -23,6 +23,7 @@ enum class Capability : u8
 {
     MipGeneration,
     PresentResetsBackBufferToUndefined,
+    LogicOpWithIndependentColorWriteMasks,
 };
 
 enum class GPUDeviceType : u8

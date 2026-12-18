@@ -417,6 +417,15 @@ static void ValidateGraphicsState(const DepthStencilState& depthStencilState,
               "Your GPU does not support depth bounds testing.");
     VEX_CHECK(!colorBlendState.logicOpEnabled || physicalDevice.IsFeatureSupported(Feature::LogicOp),
               "Your GPU does not support logic operations.");
+    if (colorBlendState.logicOpEnabled &&
+        !physicalDevice.HasCapability(Capability::LogicOpWithIndependentColorWriteMasks))
+    {
+        for (const ColorBlendState::ColorBlendAttachment& attachment : colorBlendState.attachments)
+        {
+            VEX_CHECK(attachment.colorWriteMask == colorBlendState.attachments[0].colorWriteMask,
+                      "Logic operations require all render targets to use the same color write mask.");
+        }
+    }
 
     const DepthStencilState::StencilOpState& front = depthStencilState.front;
     const DepthStencilState::StencilOpState& back = depthStencilState.back;
