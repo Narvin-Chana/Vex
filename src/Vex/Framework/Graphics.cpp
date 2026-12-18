@@ -10,6 +10,7 @@
 #include <Vex/Core/Utility/ByteUtils.h>
 #include <Vex/Core/Utility/Visitor.h>
 #include <Vex/Framework/CommandContext.h>
+#include <Vex/Framework/CommandListPool.h>
 #include <Vex/Framework/PipelineStateCache.h>
 #include <Vex/Framework/ResourceBindingUtils.h>
 #include <Vex/Framework/Validation.h>
@@ -22,7 +23,6 @@
 #include <Vex/RHI/RHIBindings.h>
 #include <Vex/RHI/RHIBuffer.h>
 #include <Vex/RHI/RHICommandList.h>
-#include <Vex/RHI/RHICommandPool.h>
 #include <Vex/RHI/RHIDescriptorPool.h>
 #include <Vex/RHI/RHIObject.h>
 #include <Vex/RHI/RHIPhysicalDevice.h>
@@ -120,7 +120,7 @@ Graphics::Graphics(const GraphicsCreateDesc& desc)
         VEX_LOG(Info, "Created headless graphics backend.");
     }
 
-    commandPool = rhi->CreateCommandPool();
+    commandPool = std::make_unique<CommandListPool>(*rhi);
 
     psCache = std::make_unique<PipelineStateCache>(*rhi);
 

@@ -4,12 +4,12 @@
 #include <Vex/Core/Platform/PlatformWindow.h>
 #include <Vex/Core/Platform/Windows/HRChecker.h>
 #include <Vex/Core/Synchronization.h>
+#include <Vex/Core/Utility/WString.h>
 
 #include <Vex/RHI/DX12/DX12AccelerationStructure.h>
 #include <Vex/RHI/DX12/DX12Allocator.h>
 #include <Vex/RHI/DX12/DX12Buffer.h>
 #include <Vex/RHI/DX12/DX12CommandList.h>
-#include <Vex/RHI/DX12/DX12CommandPool.h>
 #include <Vex/RHI/DX12/DX12Debug.h>
 #include <Vex/RHI/DX12/DX12DescriptorPool.h>
 #include <Vex/RHI/DX12/DX12Fence.h>
@@ -206,9 +206,15 @@ std::unique_ptr<RHISwapChain> RHI::CreateSwapChain(SwapChainDesc& desc, const Pl
                                                  platformWindow);
 }
 
-std::unique_ptr<RHICommandPool> RHI::CreateCommandPool()
+std::unique_ptr<RHICommandList> RHI::CreateCommandList(QueueType queueType, std::string_view name)
 {
-    return std::make_unique<dx12::DX12CommandPool>(*this, Impl().ctx);
+    auto& self = Impl();
+    auto commandList = std::make_unique<dx12::DX12CommandList>(self.ctx, queueType);
+    if (settings.creation.enableNamedGPUResources)
+    {
+        chk << commandList->GetNativeCommandList()->SetName(PlatformUtil::StringToWString(std::string(name)).c_str());
+    }
+    return commandList;
 }
 
 std::unique_ptr<RHIGraphicsPipelineState> RHI::CreateGraphicsPipelineState(const RHIGraphicsPipelineDesc& desc)

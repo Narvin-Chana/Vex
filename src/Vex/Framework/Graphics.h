@@ -32,6 +32,7 @@ namespace vex
 {
 class TextureReadbackContext;
 class CommandContext;
+class CommandListPool;
 class PipelineStateCache;
 struct Texture;
 struct TextureBinding;
@@ -231,7 +232,7 @@ private:
     //  RHI RESOURCES (should be destroyed before rhi and their order matters)
     // =========================================================================
 
-    std::unique_ptr<RHICommandPool> commandPool;
+    std::unique_ptr<CommandListPool> commandPool;
 
     std::unique_ptr<PipelineStateCache> psCache;
 
