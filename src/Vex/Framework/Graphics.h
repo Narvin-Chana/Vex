@@ -226,11 +226,6 @@ private:
 
     std::unique_ptr<RHICommandPool> commandPool;
 
-    // Used for allocating/freeing bindless descriptors for resources and samplers.
-    std::unique_ptr<RHIDescriptorPool> descriptorPool;
-
-    std::unique_ptr<RHIAllocator> allocator;
-
     std::unique_ptr<PipelineStateCache> psCache;
 
     std::unique_ptr<RHISwapChain> swapChain;

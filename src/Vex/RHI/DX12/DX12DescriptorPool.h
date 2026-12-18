@@ -14,7 +14,7 @@ struct DX12GPUContext;
 class DX12DescriptorPool final : public RHIDescriptorPool
 {
 public:
-    explicit DX12DescriptorPool(NonNullPtr<DX12GPUContext> ctx);
+    DX12DescriptorPool(NonNullPtr<DX12GPUContext> ctx, u32 size);
 
     void CopyDescriptor(BindlessHandle handle, CD3DX12_CPU_DESCRIPTOR_HANDLE descriptor);
     CD3DX12_CPU_DESCRIPTOR_HANDLE GetCPUDescriptor(BindlessHandle handle);

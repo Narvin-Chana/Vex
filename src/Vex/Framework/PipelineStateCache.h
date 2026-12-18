@@ -2,14 +2,11 @@
 
 #include <unordered_map>
 
-#include <Vex/Core/Containers/Span.h>
-#include <Vex/Core/TextureSampler.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 #include <Vex/Framework/PipelineStateKey.h>
 
 #include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHIPipelineState.h>
-#include <Vex/RHI/RHIResourceLayout.h>
 
 namespace vex
 {
@@ -18,9 +15,7 @@ namespace vex
 class PipelineStateCache
 {
 public:
-    PipelineStateCache(NonNullPtr<RHI> rhi,
-                       RHIDescriptorPool& descriptorPool,
-                       Span<const StaticTextureSampler> staticSamplers);
+    explicit PipelineStateCache(NonNullPtr<RHI> rhi);
     ~PipelineStateCache();
 
     PipelineStateCache(PipelineStateCache&&) = default;
@@ -32,10 +27,7 @@ public:
     RHIGraphicsPipelineState* GetGraphicsPipelineState(const DispatchMeshDesc& drawDesc,
                                                        const RenderTargetState& renderTargetState);
     RHIComputePipelineState* GetComputePipelineState(const ShaderView& computeShader);
-    RHIRayTracingPipelineState* GetRayTracingPipelineState(const RayTracingShaderCollection& shaderCollection,
-                                                           RHIAllocator& allocator);
-
-    std::unique_ptr<RHIResourceLayout> resourceLayout;
+    RHIRayTracingPipelineState* GetRayTracingPipelineState(const RayTracingShaderCollection& shaderCollection);
 
 private:
     RHI* rhi;

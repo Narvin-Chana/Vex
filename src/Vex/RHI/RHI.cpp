@@ -13,6 +13,8 @@ namespace vex
 
 RHI::RHI(const CreateRHIDesc& desc)
     : settings{ desc.creation, desc.runtime }
+    , staticSamplers{ desc.staticSamplers }
+    , descriptorPoolSize{ desc.descriptorPoolSize }
 {
 }
 

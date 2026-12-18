@@ -11,11 +11,8 @@
 namespace vex
 {
 
-PipelineStateCache::PipelineStateCache(NonNullPtr<RHI> rhi,
-                                       RHIDescriptorPool& descriptorPool,
-                                       Span<const StaticTextureSampler> staticSamplers)
-    : resourceLayout(rhi->CreateResourceLayout(descriptorPool, staticSamplers))
-    , rhi(rhi)
+PipelineStateCache::PipelineStateCache(NonNullPtr<RHI> rhi)
+    : rhi(rhi)
 {
 }
 
@@ -48,7 +45,7 @@ RHIGraphicsPipelineState* PipelineStateCache::GetGraphicsPipelineState(const Dra
                                                              .depthStencilState = drawDesc.depthStencilState,
                                                              .colorBlendState = drawDesc.colorBlendState,
                                                              .renderTargetState = renderTargetState,
-                                                             .layout = *resourceLayout }))
+                                                             .layout = rhi->GetResourceLayout() }))
                  .first;
     }
     return it->second.get();
@@ -82,7 +79,7 @@ RHIGraphicsPipelineState* PipelineStateCache::GetGraphicsPipelineState(const Dis
                                                              .depthStencilState = drawDesc.depthStencilState,
                                                              .colorBlendState = drawDesc.colorBlendState,
                                                              .renderTargetState = renderTargetState,
-                                                             .layout = *resourceLayout }))
+                                                             .layout = rhi->GetResourceLayout() }))
                  .first;
     }
     return it->second.get();
@@ -103,15 +100,16 @@ RHIComputePipelineState* PipelineStateCache::GetComputePipelineState(const Shade
         std::string psName = PSOUtil::GetComputePSOName(computeShader, computePSCache.hash_function()(key));
         it = computePSCache
                  .emplace(key,
-                          rhi->CreateComputePipelineState(
-                              { .name = std::move(psName), .computeShader = computeShader, .layout = *resourceLayout }))
+                          rhi->CreateComputePipelineState({ .name = std::move(psName),
+                                                            .computeShader = computeShader,
+                                                            .layout = rhi->GetResourceLayout() }))
                  .first;
     }
     return it->second.get();
 }
 
 RHIRayTracingPipelineState* PipelineStateCache::GetRayTracingPipelineState(
-    const RayTracingShaderCollection& shaderCollection, RHIAllocator& allocator)
+    const RayTracingShaderCollection& shaderCollection)
 {
     if (std::ranges::any_of(shaderCollection.rayGenerationShaders,
                             [](const ShaderView& view) { return view.IsErrored(); }) ||
@@ -141,8 +139,8 @@ RHIRayTracingPipelineState* PipelineStateCache::GetRayTracingPipelineState(
                  .emplace(key,
                           rhi->CreateRayTracingPipelineState({ .name = std::move(psName),
                                                                .shaderCollection = shaderCollection,
-                                                               .layout = *resourceLayout,
-                                                               .allocator = allocator }))
+                                                               .layout = rhi->GetResourceLayout(),
+                                                               .allocator = rhi->GetAllocator() }))
                  .first;
     }
 

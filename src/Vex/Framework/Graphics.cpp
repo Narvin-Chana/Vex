@@ -33,15 +33,25 @@
 namespace vex
 {
 
+namespace
+{
+CreateRHIDesc MakeRHIDesc(const GraphicsCreateDesc& desc)
+{
+    ValidationUtil::ValidateStaticSamplers(desc.staticSamplers);
+    return {
+        .windowHandle = desc.platformWindow.windowHandle,
+        .creation = { .enableGPUDebugLayer = desc.enableGPUDebugLayer,
+                      .enableGPUBasedValidation = desc.enableGPUBasedValidation,
+                      .enableNamedGPUResources = desc.enableNamedGPUResources },
+        .specifiedDevice = desc.specifiedDevice,
+        .staticSamplers = desc.staticSamplers,
+    };
+}
+} // namespace
+
 Graphics::Graphics(const GraphicsCreateDesc& desc)
     : desc(desc)
-    , rhi(CreateRHI({
-          .windowHandle = desc.platformWindow.windowHandle,
-          .creation = { .enableGPUDebugLayer = desc.enableGPUDebugLayer,
-                        .enableGPUBasedValidation = desc.enableGPUBasedValidation,
-                        .enableNamedGPUResources = desc.enableNamedGPUResources },
-          .specifiedDevice = desc.specifiedDevice,
-      }))
+    , rhi(CreateRHI(MakeRHIDesc(desc)))
     , textureRegistry(DefaultRegistrySize)
     , bufferRegistry(DefaultRegistrySize)
 {
@@ -62,8 +72,6 @@ Graphics::Graphics(const GraphicsCreateDesc& desc)
     }
     VEX_LOG(Info, "Running Vex in {}", vexTargetName);
 
-    ValidationUtil::ValidateStaticSamplers(desc.staticSamplers);
-
     if (desc.useSwapChain)
     {
         VEX_LOG(Info,
@@ -78,13 +86,9 @@ Graphics::Graphics(const GraphicsCreateDesc& desc)
 
     commandPool = rhi->CreateCommandPool();
 
-    descriptorPool = rhi->CreateDescriptorPool();
+    psCache = std::make_unique<PipelineStateCache>(*rhi);
 
-    psCache = std::make_unique<PipelineStateCache>(*rhi, *descriptorPool, desc.staticSamplers);
-
-    allocator = rhi->CreateAllocator();
-
-    queryPool = rhi->CreateTimestampQueryPool(*allocator);
+    queryPool = rhi->CreateTimestampQueryPool();
 
     if (desc.useSwapChain)
     {
@@ -238,7 +242,7 @@ Texture Graphics::CreateTexture(const TextureDesc& textureDesc)
     }
 
     Texture texture{
-        .handle = textureRegistry.AllocateElement(rhi->CreateTexture(*allocator, texDesc)),
+        .handle = textureRegistry.AllocateElement(rhi->CreateTexture(texDesc)),
         .desc = std::move(texDesc),
     };
     pendingInitializations.push_back(texture);
@@ -259,7 +263,7 @@ Buffer Graphics::CreateBuffer(const BufferDesc& bufferDesc)
 {
     ValidationUtil::ValidateBufferDesc(bufferDesc);
 
-    return Buffer{ .handle = bufferRegistry.AllocateElement(rhi->CreateBuffer(*allocator, bufferDesc)),
+    return Buffer{ .handle = bufferRegistry.AllocateElement(rhi->CreateBuffer(bufferDesc)),
                    .desc = std::move(bufferDesc) };
 }
 
@@ -312,7 +316,7 @@ BindlessHandle Graphics::GetBindlessHandle(const TextureBinding& bindlessResourc
     BindingUtil::ValidateTextureBinding(bindlessResource, TextureUsage::ShaderRead | TextureUsage::ShaderReadWrite);
 
     const auto [texture, view] = ResourceBindingUtils::GetRHITextureView(*this, bindlessResource);
-    return texture->GetOrCreateBindlessView(view, *descriptorPool);
+    return texture->GetOrCreateBindlessView(view, rhi->GetDescriptorPool());
 }
 
 BindlessHandle Graphics::GetBindlessHandle(const BufferBinding& bindlessResource)
@@ -322,7 +326,7 @@ BindlessHandle Graphics::GetBindlessHandle(const BufferBinding& bindlessResource
         BufferUsage::ShaderRead | BufferUsage::ShaderReadUniform | BufferUsage::ShaderReadWrite);
 
     const auto [buffer, view] = ResourceBindingUtils::GetRHIBufferView(*this, bindlessResource);
-    return buffer->GetOrCreateBindlessView(view, *descriptorPool);
+    return buffer->GetOrCreateBindlessView(view, rhi->GetDescriptorPool());
 }
 
 BindlessHandle Graphics::GetBindlessHandle(const AccelerationStructure& accelerationStructure)
@@ -330,7 +334,7 @@ BindlessHandle Graphics::GetBindlessHandle(const AccelerationStructure& accelera
     // (No specific validation required for acceleration structures)
 
     const auto [buffer, view] = ResourceBindingUtils::GetRHIBufferView(*this, accelerationStructure);
-    return buffer->GetOrCreateBindlessView(view, *descriptorPool);
+    return buffer->GetOrCreateBindlessView(view, rhi->GetDescriptorPool());
 }
 
 void Graphics::GetBindlessHandles(Span<const ResourceBinding> bindlessResources, Span<BindlessHandle> out)
@@ -362,7 +366,7 @@ BindlessHandle Graphics::GetBindlessSampler(const BindlessTextureSampler& sample
             "Max number of different bindless samplers reached (2048). You must reduce the number of variations used.");
     }
 
-    handle = descriptorPool->CreateBindlessSampler(sampler);
+    handle = rhi->GetDescriptorPool().CreateBindlessSampler(sampler);
     return handle;
 }
 

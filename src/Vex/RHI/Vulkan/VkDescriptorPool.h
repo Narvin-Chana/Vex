@@ -16,7 +16,7 @@ struct VkGPUContext;
 class VkDescriptorPool final : public RHIDescriptorPool
 {
 public:
-    VkDescriptorPool(NonNullPtr<VkGPUContext> ctx);
+    VkDescriptorPool(NonNullPtr<VkGPUContext> ctx, u32 size);
 
     ::vk::DescriptorPool& GetNativeDescriptorPool()
     {

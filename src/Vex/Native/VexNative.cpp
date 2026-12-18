@@ -43,27 +43,27 @@ ID3D12GraphicsCommandList* GetNativeCommandList(CommandContext& ctx)
 
 ID3D12DescriptorHeap* GetNativeDescriptorHeap(Graphics& graphics)
 {
-    return NativeAccess::GetDescriptorPool(graphics).Impl().GetNativeDescriptorHeap().Get();
+    return NativeAccess::GetRHI(graphics).GetDescriptorPool().Impl().GetNativeDescriptorHeap().Get();
 }
 
 BindlessHandle AllocateBindlessDescriptor(Graphics& graphics)
 {
-    return NativeAccess::GetDescriptorPool(graphics).AllocateStaticDescriptor(DescriptorType::Resource);
+    return NativeAccess::GetRHI(graphics).GetDescriptorPool().AllocateStaticDescriptor(DescriptorType::Resource);
 }
 
 void FreeBindlessDescriptor(Graphics& graphics, BindlessHandle handle)
 {
-    NativeAccess::GetDescriptorPool(graphics).FreeStaticDescriptor(DescriptorType::Resource, handle);
+    NativeAccess::GetRHI(graphics).GetDescriptorPool().FreeStaticDescriptor(DescriptorType::Resource, handle);
 }
 
 D3D12_CPU_DESCRIPTOR_HANDLE GetNativeCPUDescriptor(Graphics& graphics, BindlessHandle handle)
 {
-    return NativeAccess::GetDescriptorPool(graphics).Impl().GetCPUDescriptor(handle);
+    return NativeAccess::GetRHI(graphics).GetDescriptorPool().Impl().GetCPUDescriptor(handle);
 }
 
 D3D12_GPU_DESCRIPTOR_HANDLE GetNativeGPUDescriptor(Graphics& graphics, BindlessHandle handle)
 {
-    return NativeAccess::GetDescriptorPool(graphics).Impl().GetGPUDescriptor(handle);
+    return NativeAccess::GetRHI(graphics).GetDescriptorPool().Impl().GetGPUDescriptor(handle);
 }
 
 #elif VEX_VULKAN

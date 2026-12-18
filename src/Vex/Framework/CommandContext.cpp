@@ -329,7 +329,7 @@ void CommandContext::TraceRays(const RayTracingShaderCollection& rayTracingShade
     SetConstants(CommandListBindPoint::Compute, constants);
 
     RHIRayTracingPipelineState* pipelineState =
-        graphics->psCache->GetRayTracingPipelineState(rayTracingShaderCollection, *graphics->allocator);
+        graphics->psCache->GetRayTracingPipelineState(rayTracingShaderCollection);
     if (!pipelineState)
     {
         return;
@@ -972,7 +972,7 @@ void CommandContext::BuildBLAS(const AccelerationStructure& accelerationStructur
 
     const RHIAccelerationStructureBuildInfo& buildInfo =
         graphics->GetRHIAccelerationStructure(accelerationStructure.handle)
-            .SetupBLASBuild(*graphics->allocator,
+            .SetupBLASBuild(graphics->rhi->GetAllocator(),
                             RHIBLASBuildDesc{ .type = desc.type, .geometries = rhiBLASGeometryDescs });
 
     BufferDesc scratchBufferDesc{
@@ -1023,7 +1023,8 @@ void CommandContext::BuildTLAS(const AccelerationStructure& accelerationStructur
     BufferBinding binding = BufferBinding::CreateStructured(instanceBuffer, accelStruct.GetInstanceBufferStride());
     rhiTLASDesc.instancesView = ResourceBindingUtils::GetRHIBufferView(*graphics, binding);
 
-    const RHIAccelerationStructureBuildInfo& buildInfo = accelStruct.SetupTLASBuild(*graphics->allocator, rhiTLASDesc);
+    const RHIAccelerationStructureBuildInfo& buildInfo =
+        accelStruct.SetupTLASBuild(graphics->rhi->GetAllocator(), rhiTLASDesc);
     Buffer scratchBuffer = CreateTemporaryBuffer({
         .name = accelStruct.GetDesc().name + "_build_tlas_scratch",
         .byteSize = buildInfo.scratchByteSize,
@@ -1467,12 +1468,12 @@ void CommandContext::SetDescriptorPool() const
     {
         return;
     }
-    cmdList->SetDescriptorPool(*graphics->descriptorPool, *graphics->psCache->resourceLayout);
+    cmdList->SetDescriptorPool(graphics->rhi->GetDescriptorPool(), graphics->rhi->GetResourceLayout());
 }
 
 void CommandContext::SetResourceLayout(CommandListBindPoint bindPoint)
 {
-    RHIResourceLayout& resourceLayout = *graphics->psCache->resourceLayout;
+    RHIResourceLayout& resourceLayout = graphics->rhi->GetResourceLayout();
     bool& bound = cachedLayoutBound[std::to_underlying(bindPoint)];
     if (!bound)
     {

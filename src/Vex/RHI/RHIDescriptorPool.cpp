@@ -5,10 +5,10 @@
 namespace vex
 {
 
-RHIDescriptorPool::RHIDescriptorPool()
+RHIDescriptorPool::RHIDescriptorPool(u32 size)
     : allocator({
-          .generations = std::vector<u8>(GDefaultDescriptorPoolSize),
-          .handles = FreeListAllocator(GDefaultDescriptorPoolSize),
+          .generations = std::vector<u8>(size),
+          .handles = FreeListAllocator(size),
       })
 {
 }

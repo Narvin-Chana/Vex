@@ -576,6 +576,11 @@ void RHI::InitDevice(std::unique_ptr<RHIPhysicalDevice> selectedDevice)
             }
         }
     }
+
+    self.ctx->allocator = std::make_unique<vk::VkAllocator>(self.ctx);
+    self.ctx->descriptorPool = std::make_unique<vk::VkDescriptorPool>(self.ctx, descriptorPoolSize);
+    self.ctx->resourceLayout =
+        std::make_unique<vk::VkResourceLayout>(self.ctx, self.ctx->descriptorPool->Impl(), staticSamplers);
 }
 
 std::unique_ptr<RHISwapChain> RHI::CreateSwapChain(SwapChainDesc& desc, const PlatformWindow& platformWindow)
@@ -607,35 +612,37 @@ std::unique_ptr<RHIRayTracingPipelineState> RHI::CreateRayTracingPipelineState(c
     return std::make_unique<vk::VkRayTracingPipelineState>(self.ctx, *self.PSOCache, desc);
 }
 
-std::unique_ptr<RHIResourceLayout> RHI::CreateResourceLayout(RHIDescriptorPool& descriptorPool,
-                                                             Span<const StaticTextureSampler> staticSamplers)
+RHIAllocator& RHI::GetAllocator()
 {
-    return std::make_unique<vk::VkResourceLayout>(Impl().ctx, descriptorPool.Impl(), staticSamplers);
+    return *Impl().ctx->allocator;
 }
 
-std::unique_ptr<RHITexture> RHI::CreateTexture(RHIAllocator& allocator, const TextureDesc& desc)
+RHIDescriptorPool& RHI::GetDescriptorPool()
 {
-    return std::make_unique<vk::VkTexture>(Impl().ctx, allocator, TextureDesc(desc));
+    return *Impl().ctx->descriptorPool;
 }
 
-std::unique_ptr<RHIBuffer> RHI::CreateBuffer(RHIAllocator& allocator, const BufferDesc& desc)
+RHIResourceLayout& RHI::GetResourceLayout()
 {
-    return std::make_unique<vk::VkBuffer>(Impl().ctx, allocator, desc);
+    return *Impl().ctx->resourceLayout;
 }
 
-std::unique_ptr<RHIDescriptorPool> RHI::CreateDescriptorPool()
+std::unique_ptr<RHITexture> RHI::CreateTexture(const TextureDesc& desc)
 {
-    return std::make_unique<vk::VkDescriptorPool>(Impl().ctx);
+    auto& self = Impl();
+    return std::make_unique<vk::VkTexture>(self.ctx, *self.ctx->allocator, TextureDesc(desc));
 }
 
-std::unique_ptr<RHIAllocator> RHI::CreateAllocator()
+std::unique_ptr<RHIBuffer> RHI::CreateBuffer(const BufferDesc& desc)
 {
-    return std::make_unique<vk::VkAllocator>(Impl().ctx);
+    auto& self = Impl();
+    return std::make_unique<vk::VkBuffer>(self.ctx, *self.ctx->allocator, desc);
 }
 
-std::unique_ptr<RHITimestampQueryPool> RHI::CreateTimestampQueryPool(RHIAllocator& allocator)
+std::unique_ptr<RHITimestampQueryPool> RHI::CreateTimestampQueryPool()
 {
-    return std::make_unique<vk::VkTimestampQueryPool>(Impl().ctx, *this, allocator);
+    auto& self = Impl();
+    return std::make_unique<vk::VkTimestampQueryPool>(self.ctx, *this, *self.ctx->allocator);
 }
 
 std::unique_ptr<RHIAccelerationStructure> RHI::CreateAS(const AccelerationStructureDesc& desc)

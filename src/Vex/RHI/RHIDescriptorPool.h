@@ -9,8 +9,6 @@
 namespace vex
 {
 
-inline constexpr u32 GDefaultDescriptorPoolSize = 65536;
-
 enum class DescriptorType : u8
 {
     Resource,
@@ -38,7 +36,7 @@ public:
     bool IsValid(DescriptorType descriptorType, BindlessHandle handle) const;
 
 protected:
-    RHIDescriptorPool();
+    explicit RHIDescriptorPool(u32 size);
 
     struct BindlessAllocation
     {
