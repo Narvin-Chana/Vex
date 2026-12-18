@@ -1352,6 +1352,9 @@ std::optional<RHIDrawResources> CommandContext::PrepareDrawCall(DrawDesc desc,
     }
 
     cmdList->SetBlendConstants(desc.dynamicState.blendConstants);
+    ValidationUtil::ValidateStencilReference(desc.dynamicState.frontStencilReference,
+                                             desc.dynamicState.backStencilReference,
+                                             graphics->rhi->GetPhysicalDevice());
     cmdList->SetStencilReference(desc.dynamicState.frontStencilReference, desc.dynamicState.backStencilReference);
     if (desc.depthStencilState.depthBoundsTestEnabled)
     {
@@ -1389,6 +1392,9 @@ std::optional<RHIDrawResources> CommandContext::PrepareDispatchMeshCall(Dispatch
     cmdList->SetPipelineState(*pipelineState);
 
     cmdList->SetBlendConstants(desc.dynamicState.blendConstants);
+    ValidationUtil::ValidateStencilReference(desc.dynamicState.frontStencilReference,
+                                             desc.dynamicState.backStencilReference,
+                                             graphics->rhi->GetPhysicalDevice());
     cmdList->SetStencilReference(desc.dynamicState.frontStencilReference, desc.dynamicState.backStencilReference);
     if (desc.depthStencilState.depthBoundsTestEnabled)
     {

@@ -23,7 +23,7 @@ D3D12_STENCIL_OP GetDX12StencilOpFromStencilOp(StencilOp stencilOp)
     return static_cast<D3D12_STENCIL_OP>(static_cast<int>(stencilOp) + 1);
 }
 
-D3D12_BLEND GetDX12BlendFromBlendFactor(NonNullPtr<DX12GPUContext> ctx, BlendFactor blendFactor)
+D3D12_BLEND GetDX12BlendFromBlendFactor(BlendFactor blendFactor)
 {
     switch (blendFactor)
     {
@@ -52,10 +52,8 @@ D3D12_BLEND GetDX12BlendFromBlendFactor(NonNullPtr<DX12GPUContext> ctx, BlendFac
     case BlendFactor::OneMinusConstantColor:
         return D3D12_BLEND_INV_BLEND_FACTOR;
     case BlendFactor::ConstantAlpha:
-        VEX_CHECK(ctx->physicalDevice->SupportsAlphaBlendFactor(), "Your GPU does not support alpha blend factors.");
         return D3D12_BLEND_ALPHA_FACTOR;
     case BlendFactor::OneMinusConstantAlpha:
-        VEX_CHECK(ctx->physicalDevice->SupportsAlphaBlendFactor(), "Your GPU does not support alpha blend factors.");
         return D3D12_BLEND_INV_ALPHA_FACTOR;
     case BlendFactor::SrcAlphaSaturate:
         return D3D12_BLEND_SRC_ALPHA_SAT;
@@ -158,7 +156,7 @@ CD3DX12_RASTERIZER_DESC2 GetDX12RasterizerStateFromRasterizerState(const Rasteri
     return desc;
 }
 
-CD3DX12_BLEND_DESC GetDX12BlendStateFromColorBlendState(NonNullPtr<DX12GPUContext> ctx, const ColorBlendState& blendState)
+CD3DX12_BLEND_DESC GetDX12BlendStateFromColorBlendState(const ColorBlendState& blendState)
 {
     CD3DX12_BLEND_DESC desc(D3D12_DEFAULT);
 
@@ -178,11 +176,11 @@ CD3DX12_BLEND_DESC GetDX12BlendStateFromColorBlendState(NonNullPtr<DX12GPUContex
                   "Logic operations require all render targets to use the same color write mask.");
 
         renderTarget.BlendEnable = attachment.blendEnabled && !blendState.logicOpEnabled;
-        renderTarget.SrcBlend = GetDX12BlendFromBlendFactor(ctx, attachment.srcColorBlendFactor);
-        renderTarget.DestBlend = GetDX12BlendFromBlendFactor(ctx, attachment.dstColorBlendFactor);
+        renderTarget.SrcBlend = GetDX12BlendFromBlendFactor(attachment.srcColorBlendFactor);
+        renderTarget.DestBlend = GetDX12BlendFromBlendFactor(attachment.dstColorBlendFactor);
         renderTarget.BlendOp = GetDX12BlendOpFromBlendOp(attachment.colorBlendOp);
-        renderTarget.SrcBlendAlpha = GetDX12BlendFromBlendFactor(ctx, attachment.srcAlphaBlendFactor);
-        renderTarget.DestBlendAlpha = GetDX12BlendFromBlendFactor(ctx, attachment.dstAlphaBlendFactor);
+        renderTarget.SrcBlendAlpha = GetDX12BlendFromBlendFactor(attachment.srcAlphaBlendFactor);
+        renderTarget.DestBlendAlpha = GetDX12BlendFromBlendFactor(attachment.dstAlphaBlendFactor);
         renderTarget.BlendOpAlpha = GetDX12BlendOpFromBlendOp(attachment.alphaBlendOp);
 
         // Convert color write mask
@@ -202,13 +200,10 @@ CD3DX12_BLEND_DESC GetDX12BlendStateFromColorBlendState(NonNullPtr<DX12GPUContex
     return desc;
 }
 
-CD3DX12_DEPTH_STENCIL_DESC2 GetDX12DepthStencilStateFromDepthStencilState(NonNullPtr<DX12GPUContext> ctx, const DepthStencilState& depthStencilState)
+CD3DX12_DEPTH_STENCIL_DESC2 GetDX12DepthStencilStateFromDepthStencilState(const DepthStencilState& depthStencilState)
 {
     const DepthStencilState::StencilOpState& front = depthStencilState.front;
     const DepthStencilState::StencilOpState& back = depthStencilState.back;
-    VEX_CHECK(ctx->physicalDevice->SupportsIndependentFrontAndBackStencilRef() ||
-                  (front.readMask == back.readMask && front.writeMask == back.writeMask),
-              "Your GPU does not support independent front and back stencil masks, both masks must be equal.");
 
     static constexpr auto ToDX12StencilOpDesc = [](const DepthStencilState::StencilOpState& op)
     {

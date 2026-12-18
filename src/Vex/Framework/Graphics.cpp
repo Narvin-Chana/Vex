@@ -62,10 +62,7 @@ Graphics::Graphics(const GraphicsCreateDesc& desc)
     }
     VEX_LOG(Info, "Running Vex in {}", vexTargetName);
 
-    VEX_CHECK(desc.staticSamplers.size() <= GMaxStaticSamplerCount,
-              "Cannot create {} static samplers, the maximum is {}.",
-              desc.staticSamplers.size(),
-              GMaxStaticSamplerCount);
+    ValidationUtil::ValidateStaticSamplers(desc.staticSamplers);
 
     if (desc.useSwapChain)
     {

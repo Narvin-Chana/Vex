@@ -2,6 +2,7 @@
 
 #include <Vex/Core/RayTracing.h>
 #include <Vex/Core/ShaderView.h>
+#include <Vex/Framework/Validation.h>
 #include <VexMacros.h>
 
 #include <Vex/RHI/RHI.h>
@@ -29,7 +30,8 @@ RHIGraphicsPipelineState* PipelineStateCache::GetGraphicsPipelineState(const Dra
         return nullptr;
     }
 
-    GraphicsPSOKey key{ drawDesc, renderTargetState, indexFormat, rhi->GetPhysicalDevice() };
+    ValidationUtil::ValidateDrawDesc(drawDesc, rhi->GetPhysicalDevice());
+    GraphicsPSOKey key{ drawDesc, renderTargetState, indexFormat };
     auto it = graphicsPSCache.find(key);
     if (it == graphicsPSCache.end())
     {
@@ -52,7 +54,8 @@ RHIGraphicsPipelineState* PipelineStateCache::GetGraphicsPipelineState(const Dis
         return nullptr;
     }
 
-    GraphicsPSOKey key{ drawDesc, renderTargetState, rhi->GetPhysicalDevice() };
+    ValidationUtil::ValidateDispatchMeshDesc(drawDesc, rhi->GetPhysicalDevice());
+    GraphicsPSOKey key{ drawDesc, renderTargetState };
     auto it = graphicsPSCache.find(key);
     if (it == graphicsPSCache.end())
     {
@@ -75,6 +78,7 @@ RHIComputePipelineState* PipelineStateCache::GetComputePipelineState(const Shade
         return nullptr;
     }
 
+    ValidationUtil::ValidateComputeShader(computeShader);
     ComputePSOKey key{ computeShader };
     auto it = computePSCache.find(key);
     if (it == computePSCache.end())
@@ -108,6 +112,7 @@ RHIRayTracingPipelineState* PipelineStateCache::GetRayTracingPipelineState(
         return nullptr;
     }
 
+    ValidationUtil::ValidateRayTracingShaderCollection(shaderCollection);
     RayTracingPSOKey key{ shaderCollection };
     auto it = rayTracingPSCache.find(key);
     if (it == rayTracingPSCache.end())

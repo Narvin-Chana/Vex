@@ -5,6 +5,8 @@
 #include <Vex/Core/Utility/Formattable.h>
 #include <VexMacros.h>
 
+#include <Vex/RHI/RHIPhysicalDevice.h>
+
 namespace vex
 {
 
@@ -386,6 +388,124 @@ void ValidationUtil::ValidateBufferTextureCopyDesc(const BufferDesc& srcDesc,
 {
     ValidateBufferRegion(srcDesc, copyDesc.bufferRegion);
     ValidateTextureRegion(dstDesc, copyDesc.textureRegion);
+}
+
+namespace Validation_Internal
+{
+static void ValidateShader(const ShaderView& shader, ShaderType expectedType, std::string_view usage)
+{
+    VEX_CHECK(shader.IsValid(), "Invalid shader for {}: {}", usage, shader.name);
+    VEX_CHECK(shader.type == expectedType, "Invalid ShaderType for {} shader {}: {}", usage, shader.name, shader.type);
+}
+
+static void ValidateOptionalShader(const std::optional<ShaderView>& shader,
+                                   ShaderType expectedType,
+                                   std::string_view usage)
+{
+    if (shader)
+    {
+        ValidateShader(*shader, expectedType, usage);
+    }
+}
+
+static void ValidateGraphicsState(const DepthStencilState& depthStencilState,
+                                  const ColorBlendState& colorBlendState,
+                                  const DynamicState& dynamicState,
+                                  const RHIPhysicalDevice& physicalDevice)
+{
+    VEX_CHECK(!depthStencilState.depthBoundsTestEnabled || physicalDevice.IsFeatureSupported(Feature::DepthBounds),
+              "Your GPU does not support depth bounds testing.");
+    VEX_CHECK(!colorBlendState.logicOpEnabled || physicalDevice.IsFeatureSupported(Feature::LogicOp),
+              "Your GPU does not support logic operations.");
+
+    const DepthStencilState::StencilOpState& front = depthStencilState.front;
+    const DepthStencilState::StencilOpState& back = depthStencilState.back;
+    VEX_CHECK(physicalDevice.IsFeatureSupported(Feature::IndependentFrontAndBackStencilRef) ||
+                  (front.readMask == back.readMask && front.writeMask == back.writeMask),
+              "Your GPU does not support independent front and back stencil masks, both masks must be equal.");
+
+    if (!physicalDevice.IsFeatureSupported(Feature::AlphaBlendFactor))
+    {
+        for (const ColorBlendState::ColorBlendAttachment& attachment : colorBlendState.attachments)
+        {
+            for (const BlendFactor factor : { attachment.srcColorBlendFactor,
+                                              attachment.dstColorBlendFactor,
+                                              attachment.srcAlphaBlendFactor,
+                                              attachment.dstAlphaBlendFactor })
+            {
+                VEX_CHECK(factor != BlendFactor::ConstantAlpha && factor != BlendFactor::OneMinusConstantAlpha,
+                          "Your GPU does not support alpha blend factors.");
+            }
+        }
+    }
+}
+} // namespace Validation_Internal
+
+void ValidationUtil::ValidateStaticSamplers(Span<const StaticTextureSampler> staticSamplers)
+{
+    VEX_CHECK(staticSamplers.size() <= GMaxStaticSamplerCount,
+              "Cannot create {} static samplers, the maximum is {}.",
+              staticSamplers.size(),
+              GMaxStaticSamplerCount);
+}
+
+void ValidationUtil::ValidateDrawDesc(const DrawDesc& desc, const RHIPhysicalDevice& physicalDevice)
+{
+    using namespace Validation_Internal;
+    ValidateShader(desc.vertexShader, ShaderType::VertexShader, "vertex");
+    ValidateOptionalShader(desc.pixelShader, ShaderType::PixelShader, "pixel");
+    VEX_CHECK(!desc.inputAssembly.primitiveRestartEnabled ||
+                  desc.inputAssembly.topology == InputTopology::TriangleStrip ||
+                  desc.inputAssembly.topology == InputTopology::LineStrip,
+              "Primitive restart is only supported with strip topologies.");
+    ValidateGraphicsState(desc.depthStencilState, desc.colorBlendState, desc.dynamicState, physicalDevice);
+}
+
+void ValidationUtil::ValidateDispatchMeshDesc(const DispatchMeshDesc& desc, const RHIPhysicalDevice& physicalDevice)
+{
+    using namespace Validation_Internal;
+    ValidateShader(desc.meshShader, ShaderType::MeshShader, "mesh");
+    ValidateOptionalShader(desc.amplificationShader, ShaderType::AmplificationShader, "amplification");
+    ValidateOptionalShader(desc.pixelShader, ShaderType::PixelShader, "pixel");
+    ValidateGraphicsState(desc.depthStencilState, desc.colorBlendState, desc.dynamicState, physicalDevice);
+}
+
+void ValidationUtil::ValidateStencilReference(u8 frontStencilReference,
+                                              u8 backStencilReference,
+                                              const RHIPhysicalDevice& physicalDevice)
+{
+    VEX_CHECK(frontStencilReference == backStencilReference ||
+                  physicalDevice.IsFeatureSupported(Feature::IndependentFrontAndBackStencilRef),
+              "Your GPU does not support independent front and back stencil references, both references must be "
+              "equal.");
+}
+
+void ValidationUtil::ValidateComputeShader(const ShaderView& computeShader)
+{
+    Validation_Internal::ValidateShader(computeShader, ShaderType::ComputeShader, "compute");
+}
+
+void ValidationUtil::ValidateRayTracingShaderCollection(const RayTracingShaderCollection& shaderCollection)
+{
+    using namespace Validation_Internal;
+    for (const ShaderView& shader : shaderCollection.rayGenerationShaders)
+    {
+        ValidateShader(shader, ShaderType::RayGenerationShader, "ray generation");
+    }
+    for (const ShaderView& shader : shaderCollection.rayMissShaders)
+    {
+        ValidateShader(shader, ShaderType::RayMissShader, "ray miss");
+    }
+    for (const HitGroup& hitGroup : shaderCollection.hitGroups)
+    {
+        ValidateShader(hitGroup.rayClosestHitShader, ShaderType::RayClosestHitShader, "ray closest hit");
+        ValidateOptionalShader(hitGroup.rayAnyHitShader, ShaderType::RayAnyHitShader, "ray any hit");
+        ValidateOptionalShader(hitGroup.rayIntersectionShader, ShaderType::RayIntersectionShader, "ray intersection");
+    }
+    for (const ShaderView& shader : shaderCollection.rayCallableShaders)
+    {
+        ValidateShader(shader, ShaderType::RayCallableShader, "ray callable");
+    }
 }
 
 } // namespace vex
