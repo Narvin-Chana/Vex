@@ -332,7 +332,7 @@ std::unique_ptr<RHITexture> RHISwapChain::AcquireBackBuffer(u8 frameIndex)
 SyncToken RHISwapChain::Present(u8 frameIndex,
                                 RHI& rhi,
                                 NonNullPtr<RHICommandList> commandList,
-                                Span<const SyncToken> dependencies)
+                                Span<const QueueWait> waits)
 {
     auto& self = Impl();
     ::vk::CommandBufferSubmitInfo cmdBufferSubmitInfo{ .commandBuffer = commandList->Impl().GetNativeCommandList() };
@@ -344,9 +344,9 @@ SyncToken RHISwapChain::Present(u8 frameIndex,
         .stageMask = ::vk::PipelineStageFlagBits2::eColorAttachmentOutput,
     } };
     // Also wait for work on other queues which wrote to the present texture.
-    for (const SyncToken& dependency : dependencies)
+    for (const QueueWait& wait : waits)
     {
-        rhi.Impl().AddDependencyWait(waitSemaphores, dependency);
+        rhi.Impl().AddWait(waitSemaphores, wait);
     }
 
     // Signal the present binary semaphore (we only want to present once rendering work is done).

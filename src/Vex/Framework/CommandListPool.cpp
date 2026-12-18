@@ -38,7 +38,7 @@ NonNullPtr<RHICommandList> CommandListPool::GetOrCreateCommandList(QueueType que
 }
 
 void CommandListPool::OnCommandListsSubmitted(Span<const NonNullPtr<RHICommandList>> submits,
-                                              Span<const SyncToken> syncTokens)
+                                              const SyncToken& syncToken)
 {
     const std::scoped_lock lock{ mutex };
     for (const NonNullPtr<RHICommandList>& commandList : submits)
@@ -47,7 +47,7 @@ void CommandListPool::OnCommandListsSubmitted(Span<const NonNullPtr<RHICommandLi
         auto it = std::ranges::find(entries, &*commandList, [](const Entry& entry) { return entry.commandList.get(); });
         VEX_ASSERT(it != entries.end(), "Submitted a command list that does not come from this pool.");
         it->state = State::Submitted;
-        it->syncTokens.assign(syncTokens.begin(), syncTokens.end());
+        it->syncToken = syncToken;
     }
 }
 
@@ -58,9 +58,7 @@ void CommandListPool::ReclaimCommandLists()
     {
         for (Entry& entry : entries)
         {
-            if (entry.state == State::Submitted &&
-                std::ranges::all_of(entry.syncTokens,
-                                    [this](const SyncToken& token) { return rhi->IsTokenComplete(token); }))
+            if (entry.state == State::Submitted && rhi->IsTokenComplete(entry.syncToken))
             {
                 entry.state = State::Available;
             }

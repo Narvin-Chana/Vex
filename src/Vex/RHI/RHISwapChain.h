@@ -6,6 +6,7 @@
 #include <Vex/Core/Formats.h>
 #include <Vex/Core/FrameResource.h>
 #include <Vex/Core/SwapChain.h>
+#include <Vex/Core/Synchronization.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 
@@ -37,10 +38,7 @@ public:
     ColorSpace GetValidColorSpace(ColorSpace preferredColorSpace) const;
 
     std::unique_ptr<RHITexture> AcquireBackBuffer(u8 frameIndex);
-    SyncToken Present(u8 frameIndex,
-                      RHI& rhi,
-                      NonNullPtr<RHICommandList> commandList,
-                      Span<const SyncToken> dependencies);
+    SyncToken Present(u8 frameIndex, RHI& rhi, NonNullPtr<RHICommandList> commandList, Span<const QueueWait> waits);
 
     bool IsHDREnabled() const
     {

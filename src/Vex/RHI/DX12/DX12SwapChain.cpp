@@ -307,12 +307,12 @@ std::unique_ptr<RHITexture> RHISwapChain::AcquireBackBuffer(u8 frameIndex)
 SyncToken RHISwapChain::Present(u8 frameIndex,
                                 RHI& rhi,
                                 NonNullPtr<RHICommandList> commandList,
-                                Span<const SyncToken> dependencies)
+                                Span<const QueueWait> waits)
 {
     auto& self = Impl();
     // Ignore the SyncToken of this function.
     // We instead return the sync token post-present.
-    rhi.Submit({ &commandList, 1 }, dependencies);
+    rhi.Submit(commandList->GetQueue(), { &commandList, 1 }, waits);
 
     DXGI_SWAP_CHAIN_FULLSCREEN_DESC swapChainFullscreenDesc;
     chk << self.swapChain->GetFullscreenDesc(&swapChainFullscreenDesc);
