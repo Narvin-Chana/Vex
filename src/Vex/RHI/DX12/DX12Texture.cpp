@@ -374,6 +374,17 @@ DX12Texture::DX12Texture(NonNullPtr<DX12GPUContext> ctx, std::string name, ComPt
     }
 }
 
+DX12Texture::~DX12Texture()
+{
+    for (const CacheEntry& entry : viewCache | std::views::values)
+    {
+        if (entry.bindlessHandle != GInvalidBindlessHandle)
+        {
+            bindlessPool->FreeStaticDescriptor(DescriptorType::Resource, entry.bindlessHandle);
+        }
+    }
+}
+
 CD3DX12_CPU_DESCRIPTOR_HANDLE DX12Texture::GetOrCreateRTVDSVView(const TextureViewDesc& view)
 {
     using namespace Texture_Internal;
@@ -424,6 +435,7 @@ namespace vex
 
 BindlessHandle RHITexture::GetOrCreateBindlessView(const TextureViewDesc& view, RHIDescriptorPool& descriptorPool)
 {
+    bindlessPool = &descriptorPool;
     using namespace dx12::Texture_Internal;
     auto& self = Impl();
     auto& device = self.ctx->device;
@@ -458,30 +470,6 @@ BindlessHandle RHITexture::GetOrCreateBindlessView(const TextureViewDesc& view, 
 
     self.viewCache[view] = { .bindlessHandle = handle };
     return handle;
-}
-
-void RHITexture::FreeBindlessHandles(RHIDescriptorPool& descriptorPool)
-{
-    auto& self = Impl();
-    for (auto& [_, bindlessHandle] : self.viewCache | std::views::values)
-    {
-        if (bindlessHandle != GInvalidBindlessHandle)
-        {
-            descriptorPool.FreeStaticDescriptor(DescriptorType::Resource, bindlessHandle);
-        }
-    }
-    self.viewCache.clear();
-}
-
-void RHITexture::FreeAllocation()
-{
-#if VEX_USE_CUSTOM_RESOURCE_ALLOCATOR
-    if (allocator)
-    {
-        allocator->FreeResource(allocation);
-        allocation = {};
-    }
-#endif
 }
 
 } // namespace vex

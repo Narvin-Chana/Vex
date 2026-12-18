@@ -4,7 +4,6 @@ add_library(VexFramework OBJECT
     Graphics.cpp
     PipelineStateCache.cpp
     ResourceBindingUtils.cpp
-    ResourceCleanup.cpp
     ResourceReadbackContext.cpp
     TextureStateMap.cpp
     Validation.cpp

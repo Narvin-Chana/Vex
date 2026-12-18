@@ -39,6 +39,7 @@ public:
 
     // Creates a new image from the description
     VkTexture(NonNullPtr<VkGPUContext> ctx, RHIAllocator& allocator, TextureDesc&& desc);
+    ~VkTexture() override;
 
     [[nodiscard]] ::vk::Image GetNativeTexture() const;
 

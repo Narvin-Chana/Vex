@@ -11,7 +11,6 @@
 #include <Vex/Framework/CommandContext.h>
 #include <Vex/Framework/PipelineStateCache.h>
 #include <Vex/Framework/ResourceBindingUtils.h>
-#include <Vex/Framework/ResourceCleanup.h>
 #include <Vex/Framework/Validation.h>
 #include <VexMacros.h>
 
@@ -102,8 +101,6 @@ Graphics::~Graphics()
 {
     // Wait for work to be done before starting the deletion of resources.
     FlushGPU();
-
-    allocator.reset();
 }
 
 void Graphics::Present(Span<const SyncToken> dependencies)
@@ -257,8 +254,7 @@ void Graphics::DestroyTexture(const Texture& texture)
     {
         return;
     }
-    EnqueueCPUWork([&, rhiTexture = *textureRegistry.ExtractElement(texture.handle)]() mutable
-                   { CleanupResource(std::move(rhiTexture), *descriptorPool); },
+    EnqueueCPUWork([rhiTexture = *textureRegistry.ExtractElement(texture.handle)]() mutable { rhiTexture.reset(); },
                    rhi->GetMostRecentSyncTokenPerQueue());
 }
 
@@ -276,8 +272,7 @@ void Graphics::DestroyBuffer(const Buffer& buffer)
     {
         return;
     }
-    EnqueueCPUWork([&, rhiBuffer = *bufferRegistry.ExtractElement(buffer.handle)]() mutable
-                   { CleanupResource(std::move(rhiBuffer), *descriptorPool); },
+    EnqueueCPUWork([rhiBuffer = *bufferRegistry.ExtractElement(buffer.handle)]() mutable { rhiBuffer.reset(); },
                    rhi->GetMostRecentSyncTokenPerQueue());
 }
 
@@ -297,8 +292,8 @@ void Graphics::DestroyAccelerationStructure(const AccelerationStructure& acceler
     {
         return;
     }
-    EnqueueCPUWork([&, rhiAS = *accelerationStructureRegistry.ExtractElement(accelerationStructure.handle)]() mutable
-                   { CleanupResource(std::move(rhiAS), *descriptorPool); },
+    EnqueueCPUWork([rhiAS = *accelerationStructureRegistry.ExtractElement(accelerationStructure.handle)]() mutable
+                   { rhiAS.reset(); },
                    rhi->GetMostRecentSyncTokenPerQueue());
 }
 
@@ -413,7 +408,7 @@ std::vector<SyncToken> Graphics::Submit(Span<CommandContext> commandContexts, Sp
     }
 
     // Collect the temporary resources of all command contexts in this phase.
-    std::vector<CleanupVariant> phaseTemporaryResources;
+    std::vector<std::unique_ptr<RHIObject>> phaseTemporaryResources;
     for (auto& ctx : commandContexts)
     {
         const auto ctxToken = std::ranges::find(tokens, ctx.GetQueue(), &SyncToken::queueType);
@@ -441,24 +436,12 @@ std::vector<SyncToken> Graphics::Submit(Span<CommandContext> commandContexts, Sp
                 continue;
             phaseTemporaryResources.push_back(*accelerationStructureRegistry.ExtractElement(as.handle));
         }
-        for (CleanupVariant& resource : ctx.temporaryResources)
-        {
-            phaseTemporaryResources.push_back(std::move(resource));
-        }
     }
 
     // Send them to be cleaned-up once the GPU has done executing.
     if (!phaseTemporaryResources.empty())
     {
-        EnqueueCPUWork(
-            [this, resources = std::move(phaseTemporaryResources)]() mutable
-            {
-                for (auto& resource : resources)
-                {
-                    CleanupResource(std::move(resource), *descriptorPool);
-                }
-            },
-            tokens);
+        EnqueueCPUWork([resources = std::move(phaseTemporaryResources)]() mutable { resources.clear(); }, tokens);
     }
 
     commandPool->OnCommandListsSubmitted(cmdLists, tokens);

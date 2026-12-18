@@ -151,7 +151,7 @@ void RHIAllocator::OnPageFreed(PageHandle pageHandle, u32 heapIndex)
 {
     auto& self = Impl();
     // A page is only freed when a resource is freed and its the last occupying the page. Since resource clearing is
-    // handled by ResourceCleanup, we can be certain that immediately deleting the heap is safe.
+    // handled by deferred destruction, we can be certain that immediately deleting the heap is safe.
     self.heaps[heapIndex].erase(pageHandle);
 }
 
