@@ -43,10 +43,9 @@ HelloCubeApplication::HelloCubeApplication()
     graphics = std::make_unique<vex::Graphics>(vex::GraphicsCreateDesc{
         .platformWindow = { .windowHandle = GetPlatformWindowHandle(), .width = DefaultWidth, .height = DefaultHeight },
         .useSwapChain = true,
+        .staticSamplers = { vex::StaticTextureSampler::CreateSampler(vex::FilterMode::Linear,
+                                                                     vex::AddressMode::Clamp) },
     });
-
-    graphics->SetStaticSamplers(
-        { vex::StaticTextureSampler::CreateSampler(vex::FilterMode::Linear, vex::AddressMode::Clamp) });
 
     // Depth texture
     depthTexture = graphics->CreateTexture({

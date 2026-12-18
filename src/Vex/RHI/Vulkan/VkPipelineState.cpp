@@ -8,7 +8,6 @@
 #include <Vex/RHI/Vulkan/VkAccelerationStructure.h>
 #include <Vex/RHI/Vulkan/VkBuffer.h>
 #include <Vex/RHI/Vulkan/VkDebug.h>
-#include <Vex/RHI/Vulkan/VkDeferredRelease.h>
 #include <Vex/RHI/Vulkan/VkErrorHandler.h>
 #include <Vex/RHI/Vulkan/VkFormats.h>
 #include <Vex/RHI/Vulkan/VkGraphicsPipeline.h>
@@ -145,7 +144,6 @@ void VkGraphicsPipelineState::CreateGraphicsPipeline(RHIResourceLayout& resource
 
     graphicsPipeline = VEX_VK_CHECK <<= ctx->device->createGraphicsPipelineUnique(psoCache, graphicsPipelineCI);
 
-    rootSignatureVersion = resourceLayout.version;
 
     SetDebugName(*ctx, *graphicsPipeline, name.c_str());
 }
@@ -355,21 +353,10 @@ RHIRayTracingPipelineState::ShaderTableBuffers RHIRayTracingPipelineState::Compi
             vk::VkShaderTable(self.ctx, allocator, "Ray Callable shader Table", handlesPerShaderType[3]);
     }
 
-    rootSignatureVersion = resourceLayout.version;
 
     vk::SetDebugName(*self.ctx, *self.rtPipeline, name.c_str());
 
     return oldBuffers;
-}
-
-void RHIRayTracingPipelineState::Cleanup(std::vector<std::unique_ptr<RHIObject>>& deferredReleases)
-{
-    auto& self = Impl();
-    // Shader tables are kept, Compile() returns their buffers so that their allocations are correctly freed.
-    if (self.rtPipeline)
-    {
-        deferredReleases.emplace_back(std::make_unique<vk::VkDeferredRelease>(std::move(self.rtPipeline)));
-    }
 }
 
 void RHIComputePipelineState::Compile(const ShaderView& computeShader, RHIResourceLayout& resourceLayout)
@@ -398,18 +385,8 @@ void RHIComputePipelineState::Compile(const ShaderView& computeShader, RHIResour
     self.computePipeline = VEX_VK_CHECK <<=
         self.ctx->device->createComputePipelineUnique(self.psoCache, computePipelineCreateInfo);
 
-    rootSignatureVersion = resourceLayout.version;
 
     vk::SetDebugName(*self.ctx, *self.computePipeline, name.c_str());
-}
-
-void RHIComputePipelineState::Cleanup(std::vector<std::unique_ptr<RHIObject>>& deferredReleases)
-{
-    auto& self = Impl();
-    if (self.computePipeline)
-    {
-        deferredReleases.emplace_back(std::make_unique<vk::VkDeferredRelease>(std::move(self.computePipeline)));
-    }
 }
 
 void RHIGraphicsPipelineState::Compile(const ShaderView& vertexShader,
@@ -533,15 +510,6 @@ void RHIGraphicsPipelineState::Compile(const ShaderView& meshShader,
     };
 
     self.CreateGraphicsPipeline(resourceLayout, stages, dynamicStates);
-}
-
-void RHIGraphicsPipelineState::Cleanup(std::vector<std::unique_ptr<RHIObject>>& deferredReleases)
-{
-    auto& self = Impl();
-    if (self.graphicsPipeline)
-    {
-        deferredReleases.emplace_back(std::make_unique<vk::VkDeferredRelease>(std::move(self.graphicsPipeline)));
-    }
 }
 
 std::size_t RHIGraphicsPipelineState::Hasher::operator()(const Key& key) const

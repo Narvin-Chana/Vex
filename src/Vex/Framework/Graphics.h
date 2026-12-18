@@ -59,6 +59,10 @@ struct GraphicsCreateDesc
 
     // This specifies the device to use when desired. If unset the "best" device according to Vex will be picked
     std::optional<PhysicalDeviceInfo> specifiedDevice;
+
+    // Static samplers are fixed at creation, the register number used in shaders is the index in this vector.
+    // Samplers that need to change at runtime must be bindless samplers.
+    std::vector<StaticTextureSampler> staticSamplers;
 };
 
 class Graphics
@@ -127,10 +131,6 @@ public:
     // Obtains the specified sampler (creating it if it doesn't yet exist) for use as a bindless sampler in a shader.
     [[nodiscard]] BindlessHandle GetBindlessSampler(const BindlessTextureSampler& sampler);
 
-    // Sets the static samplers used by your application. Register number used in shaders must match the index in the
-    // passed-in Span.
-    void SetStaticSamplers(Span<const StaticTextureSampler> staticSamplers);
-
     // Allows you to submit the command context to the GPU, receiving a SyncToken which can be optionally used to track
     // work completion.
     SyncToken Submit(CommandContext& ctx, Span<const SyncToken> dependencies = {});
@@ -196,12 +196,6 @@ private:
     void EnqueueCPUWork(CPUCallback&& callback, Span<const SyncToken> tokens);
     void ExecuteCPUWork();
     std::array<SyncToken, QueueTypes::Count> GetMostRecentSyncTokens() const;
-    template <class... Ts>
-    void DeferDestruction(Ts&&... objects)
-    {
-        EnqueueCPUWork([... held = std::forward<Ts>(objects)]() mutable {}, GetMostRecentSyncTokens());
-    }
-
     std::optional<SyncToken> FlushPendingInitializations(Span<const CommandContext> commandContexts);
     void PrepareCommandContextForSubmission(CommandContext& ctx);
     void Cleanup();

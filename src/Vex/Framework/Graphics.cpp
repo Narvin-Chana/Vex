@@ -63,6 +63,11 @@ Graphics::Graphics(const GraphicsCreateDesc& desc)
     }
     VEX_LOG(Info, "Running Vex in {}", vexTargetName);
 
+    VEX_CHECK(desc.staticSamplers.size() <= GMaxStaticSamplerCount,
+              "Cannot create {} static samplers, the maximum is {}.",
+              desc.staticSamplers.size(),
+              GMaxStaticSamplerCount);
+
     if (desc.useSwapChain)
     {
         VEX_LOG(Info,
@@ -79,7 +84,7 @@ Graphics::Graphics(const GraphicsCreateDesc& desc)
 
     descriptorPool = rhi->CreateDescriptorPool();
 
-    psCache = std::make_unique<PipelineStateCache>(*rhi, *descriptorPool);
+    psCache = std::make_unique<PipelineStateCache>(*rhi, *descriptorPool, desc.staticSamplers);
 
     allocator = rhi->CreateAllocator();
 
@@ -369,16 +374,6 @@ BindlessHandle Graphics::GetBindlessSampler(const BindlessTextureSampler& sample
     return handle;
 }
 
-void Graphics::SetStaticSamplers(Span<const StaticTextureSampler> staticSamplers)
-{
-#if VEX_TRACK_COMMAND_CONTEXT_COUNTS
-    VEX_CHECK(openCommandContextCount == 0, "SetStaticSamplers must be called while no CommandContext is open.");
-#endif
-    std::vector<std::unique_ptr<RHIObject>> deferredReleases;
-    psCache->resourceLayout->SetStaticSamplers(staticSamplers, deferredReleases);
-    DeferDestruction(std::move(deferredReleases));
-}
-
 SyncToken Graphics::Submit(CommandContext& ctx, Span<const SyncToken> dependencies)
 {
     std::vector<SyncToken> tokens = Submit(std::span(&ctx, 1), dependencies);
@@ -449,10 +444,6 @@ std::vector<SyncToken> Graphics::Submit(Span<CommandContext> commandContexts, Sp
         for (CleanupVariant& resource : ctx.temporaryResources)
         {
             phaseTemporaryResources.push_back(std::move(resource));
-        }
-        for (std::unique_ptr<RHIObject>& deferredRelease : ctx.deferredReleases)
-        {
-            phaseTemporaryResources.push_back(std::move(deferredRelease));
         }
     }
 

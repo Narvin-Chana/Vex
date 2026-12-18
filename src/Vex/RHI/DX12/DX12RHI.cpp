@@ -222,9 +222,10 @@ std::unique_ptr<RHIRayTracingPipelineState> RHI::CreateRayTracingPipelineState(s
     return std::make_unique<dx12::DX12RayTracingPipelineState>(Impl().ctx, std::move(name), key);
 }
 
-std::unique_ptr<RHIResourceLayout> RHI::CreateResourceLayout([[maybe_unused]] RHIDescriptorPool& descriptorPool)
+std::unique_ptr<RHIResourceLayout> RHI::CreateResourceLayout([[maybe_unused]] RHIDescriptorPool& descriptorPool,
+                                                             Span<const StaticTextureSampler> staticSamplers)
 {
-    return std::make_unique<dx12::DX12ResourceLayout>(Impl().ctx);
+    return std::make_unique<dx12::DX12ResourceLayout>(Impl().ctx, staticSamplers);
 }
 
 std::unique_ptr<RHITexture> RHI::CreateTexture(RHIAllocator& allocator, const TextureDesc& desc)

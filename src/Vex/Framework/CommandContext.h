@@ -299,7 +299,6 @@ private:
     std::vector<Texture> temporaryTextures;
     std::vector<AccelerationStructure> temporaryAccelerationStructures;
     std::vector<CleanupVariant> temporaryResources;
-    std::vector<std::unique_ptr<RHIObject>> deferredReleases;
 
     // Tokens of the readbacks enqueued by this command context. We update them once the command list is submitted.
     std::vector<ReadbackSubmissionToken> readbackSubmissionTokens;
@@ -309,7 +308,7 @@ private:
     // versus binding everything each time.
     // Pipeline states are cached by the RHI command list, as the binding rules differ per graphics API.
     std::optional<InputAssembly> cachedInputAssembly;
-    std::array<std::optional<u32>, magic_enum::enum_count<CommandListBindPoint>()> cachedLayoutVersions;
+    std::array<bool, magic_enum::enum_count<CommandListBindPoint>()> cachedLayoutBound{};
 
     // Pending barriers, which are emitted only when the user performs a GPU operation (ie. draw call, dispatch, ...) or
     // submits the command context.

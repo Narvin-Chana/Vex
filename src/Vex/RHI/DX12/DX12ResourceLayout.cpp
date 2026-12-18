@@ -6,7 +6,6 @@
 #include <Vex/Core/Platform/Windows/HRChecker.h>
 #include <Vex/Core/Platform/Windows/HResult.h>
 
-#include <Vex/RHI/DX12/DX12DeferredRelease.h>
 #include <Vex/RHI/DX12/DX12GPUContext.h>
 #include <Vex/RHI/DX12/DX12PhysicalDevice.h>
 #include <Vex/RHI/DX12/DX12Sampler.h>
@@ -14,37 +13,10 @@
 namespace vex::dx12
 {
 
-DX12ResourceLayout::DX12ResourceLayout(NonNullPtr<DX12GPUContext> ctx)
+DX12ResourceLayout::DX12ResourceLayout(NonNullPtr<DX12GPUContext> ctx, Span<const StaticTextureSampler> staticSamplers)
     : ctx(ctx)
 {
-    Rebuild();
-}
-
-DX12ResourceLayout::~DX12ResourceLayout() = default;
-
-const ComPtr<ID3D12RootSignature>& DX12ResourceLayout::GetRootSignature() const
-{
-    return rootSignature;
-}
-
-} // namespace vex::dx12
-
-namespace vex
-{
-
-void RHIResourceLayout::Cleanup(std::vector<std::unique_ptr<RHIObject>>& deferredReleases)
-{
-    auto& self = Impl();
-    if (self.rootSignature)
-    {
-        deferredReleases.emplace_back(std::make_unique<dx12::DX12DeferredRelease>(std::move(self.rootSignature)));
-    }
-}
-
-void RHIResourceLayout::Compile()
-{
-    auto& self = Impl();
-    const u32 rootSignatureDWORDCount = self.ctx->physicalDevice->GetMaxLocalConstantsByteSize() / sizeof(DWORD);
+    const u32 rootSignatureDWORDCount = ctx->physicalDevice->GetMaxLocalConstantsByteSize() / sizeof(DWORD);
 
     std::vector<CD3DX12_ROOT_PARAMETER> rootParameters;
     CD3DX12_ROOT_PARAMETER rootConstants{};
@@ -53,7 +25,7 @@ void RHIResourceLayout::Compile()
     rootParameters.push_back(std::move(rootConstants));
 
     std::vector<D3D12_STATIC_SAMPLER_DESC> dxSamplers =
-        dx12::GraphicsPipeline::GetDX12StaticSamplersFromTextureSamplers(staticSamplers);
+        GraphicsPipeline::GetDX12StaticSamplersFromTextureSamplers(staticSamplers);
 
     CD3DX12_ROOT_SIGNATURE_DESC rootSignatureDesc =
         CD3DX12_ROOT_SIGNATURE_DESC(static_cast<u32>(rootParameters.size()),
@@ -64,8 +36,8 @@ void RHIResourceLayout::Compile()
                                         D3D12_ROOT_SIGNATURE_FLAG_CBV_SRV_UAV_HEAP_DIRECTLY_INDEXED |
                                         D3D12_ROOT_SIGNATURE_FLAG_SAMPLER_HEAP_DIRECTLY_INDEXED);
 
-    dx12::ComPtr<ID3DBlob> signature;
-    dx12::ComPtr<ID3DBlob> error;
+    ComPtr<ID3DBlob> signature;
+    ComPtr<ID3DBlob> error;
     HRESULT hr = D3D12SerializeRootSignature(&rootSignatureDesc,
                                              D3D_ROOT_SIGNATURE_VERSION_1,
                                              signature.GetAddressOf(),
@@ -81,10 +53,17 @@ void RHIResourceLayout::Compile()
         VEX_LOG(Fatal, "Unspecified error serializing root signature: {}", HRToError(hr));
     }
 
-    chk << self.ctx->device->CreateRootSignature(0,
-                                                 signature->GetBufferPointer(),
-                                                 signature->GetBufferSize(),
-                                                 IID_PPV_ARGS(&self.rootSignature));
+    chk << ctx->device->CreateRootSignature(0,
+                                            signature->GetBufferPointer(),
+                                            signature->GetBufferSize(),
+                                            IID_PPV_ARGS(&rootSignature));
 }
 
-} // namespace vex
+DX12ResourceLayout::~DX12ResourceLayout() = default;
+
+const ComPtr<ID3D12RootSignature>& DX12ResourceLayout::GetRootSignature() const
+{
+    return rootSignature;
+}
+
+} // namespace vex::dx12
