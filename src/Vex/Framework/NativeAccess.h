@@ -13,7 +13,7 @@ struct NativeAccess
         return *graphics.rhi;
     }
 
-    static RHIView& GetView(Graphics& graphics, const Texture& texture, const TextureViewDesc& viewDesc)
+    static RHITextureView& GetView(Graphics& graphics, const Texture& texture, const TextureViewDesc& viewDesc)
     {
         return graphics.GetRHIView(texture.handle, viewDesc);
     }

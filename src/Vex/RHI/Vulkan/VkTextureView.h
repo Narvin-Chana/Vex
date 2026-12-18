@@ -3,7 +3,7 @@
 #include <Vex/Core/Utility/NonNullPtr.h>
 #include <Vex/Core/ViewDesc.h>
 
-#include <Vex/RHI/RHIView.h>
+#include <Vex/RHI/RHITextureView.h>
 
 #include <Vex/RHI/Vulkan/VkHeaders.h>
 
@@ -12,15 +12,12 @@ namespace vex::vk
 
 struct VkGPUContext;
 class VkTexture;
-class VkBuffer;
 
-class VkView final : public RHIView
+class VkTextureView final : public RHITextureView
 {
 public:
-    VkView(NonNullPtr<VkGPUContext> ctx, VkTexture& texture, const TextureViewDesc& desc);
-    VkView(NonNullPtr<VkGPUContext> ctx, VkBuffer& buffer, const BufferViewDesc& desc);
+    VkTextureView(NonNullPtr<VkGPUContext> ctx, VkTexture& texture, const TextureViewDesc& desc);
 
-    // Only valid for texture views.
     [[nodiscard]] ::vk::ImageView GetNativeImageView() const
     {
         return *imageView;
@@ -33,7 +30,7 @@ private:
 } // namespace vex::vk
 
 template <>
-struct vex::RHIImplType<vex::RHIView>
+struct vex::RHIImplType<vex::RHITextureView>
 {
-    using Type = vk::VkView;
+    using Type = vk::VkTextureView;
 };

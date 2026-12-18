@@ -7,7 +7,6 @@ add_library(VexRHI OBJECT
         RHIPhysicalDevice.cpp
         RHITexture.cpp
         RHITimestampQueryPool.cpp
-        RHIView.cpp
         RHIObject.h
 )
 vex_setup_module(VexRHI

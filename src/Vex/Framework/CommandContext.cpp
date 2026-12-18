@@ -31,6 +31,7 @@
 #include <Vex/RHI/RHIPipelineState.h>
 #include <Vex/RHI/RHIResourceLayout.h>
 #include <Vex/RHI/RHITexture.h>
+#include <Vex/RHI/RHITextureView.h>
 
 namespace vex
 {
@@ -112,14 +113,14 @@ static RenderTargetState CreateRenderTargetState(const RHIDrawResources& rhiDraw
 {
     RenderTargetState rtState;
 
-    for (const RHIRenderTargetView& renderTarget : rhiDrawRes.renderTargets)
+    for (const NonNullPtr<RHITextureView> renderTarget : rhiDrawRes.renderTargets)
     {
-        rtState.colorFormats.emplace_back(renderTarget.texture->GetDesc().format, renderTarget.view.isSRGB);
+        rtState.colorFormats.emplace_back(renderTarget->GetDesc().format, renderTarget->GetDesc().isSRGB);
     }
 
     if (rhiDrawRes.depthStencil)
     {
-        rtState.depthStencilFormat = rhiDrawRes.depthStencil->texture->GetDesc().format;
+        rtState.depthStencilFormat = rhiDrawRes.depthStencil->GetDesc().format;
     }
 
     return rtState;
@@ -179,7 +180,7 @@ void CommandContext::ClearTexture(const Texture& texture,
     const TextureUsage usage = static_cast<TextureUsage>(
         (texture.desc.usage & (TextureUsage::RenderTarget | TextureUsage::DepthStencil)).data);
 
-    std::vector<NonNullPtr<RHIView>> mipViews;
+    std::vector<NonNullPtr<RHITextureView>> mipViews;
     if (usage != TextureUsage::None)
     {
         const bool is3D = texture.desc.type == TextureType::Texture3D;
@@ -916,7 +917,7 @@ void CommandContext::BuildBLAS(const AccelerationStructure& accelerationStructur
                        "smaller than 12 bytes.");
 
             RHIBLASGeometryDesc rhiBLASGeometry{
-                .vertexBufferView = ResourceBindingUtils::GetRHIBufferView(*graphics, blasGeometry.vertexBufferBinding),
+                .vertexBuffer = ResourceBindingUtils::GetBufferRange(*graphics, blasGeometry.vertexBufferBinding),
                 .flags = blasGeometry.flags,
             };
 
@@ -924,13 +925,14 @@ void CommandContext::BuildBLAS(const AccelerationStructure& accelerationStructur
             {
                 VEX_CHECK(blasGeometry.indexBufferBinding->format == IndexFormat::U32,
                           "Vex only supports 32bit index types (for now)...");
-                rhiBLASGeometry.indexBufferView =
-                    ResourceBindingUtils::GetRHIIndexBufferView(*graphics, *blasGeometry.indexBufferBinding);
+                rhiBLASGeometry.indexBuffer =
+                    ResourceBindingUtils::GetBufferRange(*graphics, *blasGeometry.indexBufferBinding);
+                rhiBLASGeometry.indexFormat = blasGeometry.indexBufferBinding->format;
             }
 
             if (blasGeometry.transform.has_value())
             {
-                rhiBLASGeometry.transformBufferView = ResourceBindingUtils::GetRHIBufferView(
+                rhiBLASGeometry.transformBuffer = ResourceBindingUtils::GetBufferRange(
                     *graphics,
                     BufferBinding::CreateStructured(transformBuffer, TransformMatrixSize, transformIndex, 1u));
                 ++transformIndex;
@@ -970,7 +972,7 @@ void CommandContext::BuildBLAS(const AccelerationStructure& accelerationStructur
         for (const BLASGeometryDesc& blasGeometry : desc.geometry)
         {
             RHIBLASGeometryDesc rhiBLASGeometry{
-                .aabbBufferView = ResourceBindingUtils::GetRHIBufferView(
+                .aabbBuffer = ResourceBindingUtils::GetBufferRange(
                     *graphics,
                     BufferBinding::CreateStructured<AABB>(aabbBuffer, aabbIndex, blasGeometry.aabbs.size())),
                 .flags = blasGeometry.flags,
@@ -1033,8 +1035,7 @@ void CommandContext::BuildTLAS(const AccelerationStructure& accelerationStructur
     });
     EnqueueDataUpload(instanceBuffer, instanceData);
 
-    BufferBinding binding = BufferBinding::CreateStructured(instanceBuffer, accelStruct.GetInstanceBufferStride());
-    rhiTLASDesc.instancesView = ResourceBindingUtils::GetRHIBufferView(*graphics, binding);
+    rhiTLASDesc.instanceBuffer = &graphics->GetRHIBuffer(instanceBuffer.handle);
 
     const RHIAccelerationStructureBuildInfo& buildInfo = accelStruct.SetupTLASBuild(rhiTLASDesc);
     Buffer scratchBuffer = CreateTemporaryBuffer({
@@ -1472,8 +1473,7 @@ void CommandContext::CheckViewportAndScissor() const
 
 void CommandContext::SetIndexBuffer(const IndexBufferBinding& indexBuffer) const
 {
-    RHIIndexBufferView view = ResourceBindingUtils::GetRHIIndexBufferView(*graphics, indexBuffer);
-    cmdList->SetIndexBuffer(view);
+    cmdList->SetIndexBuffer(ResourceBindingUtils::GetBufferRange(*graphics, indexBuffer), indexBuffer.format);
 }
 
 void CommandContext::SetDescriptorPool() const

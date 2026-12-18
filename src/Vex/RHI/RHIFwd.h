@@ -9,6 +9,7 @@ class RHI;
 class RHIAccelerationStructure;
 class RHIAllocator;
 class RHIBuffer;
+class RHIBufferView;
 class RHICommandList;
 class RHIComputePipelineState;
 class RHIDescriptorPool;
@@ -20,15 +21,13 @@ class RHIRayTracingPipelineState;
 class RHIResourceLayout;
 class RHISwapChain;
 class RHITexture;
+class RHITextureView;
 class RHITimestampQueryPool;
-class RHIView;
 
-struct RHIBufferView;
+struct RHIBufferRange;
 struct RHIComputePipelineDesc;
 struct RHIDrawResources;
 struct RHIGraphicsPipelineDesc;
-struct RHIIndexBufferView;
 struct RHIRayTracingPipelineDesc;
-struct RHITextureView;
 
 } // namespace vex

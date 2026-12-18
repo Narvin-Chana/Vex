@@ -9,6 +9,7 @@
 #include <Vex/RHI/DX12/DX12AccelerationStructure.h>
 #include <Vex/RHI/DX12/DX12Allocator.h>
 #include <Vex/RHI/DX12/DX12Buffer.h>
+#include <Vex/RHI/DX12/DX12BufferView.h>
 #include <Vex/RHI/DX12/DX12CommandList.h>
 #include <Vex/RHI/DX12/DX12Debug.h>
 #include <Vex/RHI/DX12/DX12DescriptorPool.h>
@@ -18,8 +19,8 @@
 #include <Vex/RHI/DX12/DX12ResourceLayout.h>
 #include <Vex/RHI/DX12/DX12SwapChain.h>
 #include <Vex/RHI/DX12/DX12Texture.h>
+#include <Vex/RHI/DX12/DX12TextureView.h>
 #include <Vex/RHI/DX12/DX12TimestampQueryPool.h>
-#include <Vex/RHI/DX12/DX12View.h>
 #include <Vex/RHI/DX12/DXGIFactory.h>
 
 namespace vex::dx12
@@ -259,14 +260,14 @@ std::unique_ptr<RHIBuffer> RHI::CreateBuffer(const BufferDesc& desc)
     return std::make_unique<dx12::DX12Buffer>(self.ctx, *self.ctx->allocator, desc);
 }
 
-std::unique_ptr<RHIView> RHI::CreateView(RHITexture& texture, const TextureViewDesc& desc)
+std::unique_ptr<RHITextureView> RHI::CreateView(RHITexture& texture, const TextureViewDesc& desc)
 {
-    return std::make_unique<dx12::DX12View>(Impl().ctx, texture.Impl(), desc);
+    return std::make_unique<dx12::DX12TextureView>(Impl().ctx, texture.Impl(), desc);
 }
 
-std::unique_ptr<RHIView> RHI::CreateView(RHIBuffer& buffer, const BufferViewDesc& desc)
+std::unique_ptr<RHIBufferView> RHI::CreateView(RHIBuffer& buffer, const BufferViewDesc& desc)
 {
-    return std::make_unique<dx12::DX12View>(Impl().ctx, buffer.Impl(), desc);
+    return std::make_unique<dx12::DX12BufferView>(Impl().ctx, buffer.Impl(), desc);
 }
 
 std::unique_ptr<RHITimestampQueryPool> RHI::CreateTimestampQueryPool()

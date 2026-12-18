@@ -21,8 +21,8 @@
 #include <Vex/RHI/RHIAccelerationStructure.h>
 #include <Vex/RHI/RHIAllocator.h>
 #include <Vex/RHI/RHIBarrier.h>
-#include <Vex/RHI/RHIBindings.h>
 #include <Vex/RHI/RHIBuffer.h>
+#include <Vex/RHI/RHIBufferView.h>
 #include <Vex/RHI/RHICommandList.h>
 #include <Vex/RHI/RHIDescriptorPool.h>
 #include <Vex/RHI/RHIObject.h>
@@ -30,7 +30,7 @@
 #include <Vex/RHI/RHIResourceLayout.h>
 #include <Vex/RHI/RHISwapChain.h>
 #include <Vex/RHI/RHITexture.h>
-#include <Vex/RHI/RHIView.h>
+#include <Vex/RHI/RHITextureView.h>
 
 namespace vex
 {
@@ -41,7 +41,7 @@ namespace Graphics_Internal
 template <class EntryT>
 static void AppendForDestruction(EntryT entry, std::vector<std::unique_ptr<RHIObject>>& objects)
 {
-    for (std::unique_ptr<RHIView>& view : entry.views | std::views::values)
+    for (auto& view : entry.views | std::views::values)
     {
         objects.push_back(std::move(view));
     }
@@ -56,13 +56,13 @@ static void DestroyInOrder(std::vector<std::unique_ptr<RHIObject>>& objects)
     }
 }
 
-template <class ResourceT, class ViewDescT>
-static RHIView& GetOrCreateView(RHI& rhi,
-                                std::unordered_map<ViewDescT, std::unique_ptr<RHIView>>& views,
-                                ResourceT& resource,
-                                const ViewDescT& viewDesc)
+template <class ResourceT, class ViewDescT, class ViewT>
+static ViewT& GetOrCreateView(RHI& rhi,
+                              std::unordered_map<ViewDescT, std::unique_ptr<ViewT>>& views,
+                              ResourceT& resource,
+                              const ViewDescT& viewDesc)
 {
-    std::unique_ptr<RHIView>& view = views[viewDesc];
+    std::unique_ptr<ViewT>& view = views[viewDesc];
     if (!view)
     {
         view = rhi.CreateView(resource, viewDesc);
@@ -362,8 +362,8 @@ BindlessHandle Graphics::GetBindlessHandle(const TextureBinding& bindlessResourc
 {
     BindingUtil::ValidateTextureBinding(bindlessResource, TextureUsage::ShaderRead | TextureUsage::ShaderReadWrite);
 
-    const RHITextureView textureView = ResourceBindingUtils::GetRHITextureView(*this, bindlessResource);
-    return GetRHIView(bindlessResource.texture.handle, textureView.view).GetBindlessHandle();
+    return GetRHIView(bindlessResource.texture.handle, ResourceBindingUtils::GetViewDesc(bindlessResource))
+        .GetBindlessHandle();
 }
 
 BindlessHandle Graphics::GetBindlessHandle(const BufferBinding& bindlessResource)
@@ -372,16 +372,16 @@ BindlessHandle Graphics::GetBindlessHandle(const BufferBinding& bindlessResource
         bindlessResource,
         BufferUsage::ShaderRead | BufferUsage::ShaderReadUniform | BufferUsage::ShaderReadWrite);
 
-    const RHIBufferView bufferView = ResourceBindingUtils::GetRHIBufferView(*this, bindlessResource);
-    return GetRHIView(bindlessResource.buffer.handle, bufferView.view).GetBindlessHandle();
+    return GetRHIView(bindlessResource.buffer.handle, ResourceBindingUtils::GetViewDesc(bindlessResource))
+        .GetBindlessHandle();
 }
 
 BindlessHandle Graphics::GetBindlessHandle(const AccelerationStructure& accelerationStructure)
 {
     // (No specific validation required for acceleration structures)
 
-    const RHIBufferView bufferView = ResourceBindingUtils::GetRHIBufferView(*this, accelerationStructure);
-    return GetRHIView(accelerationStructure.handle, bufferView.view).GetBindlessHandle();
+    return GetRHIView(accelerationStructure.handle, BufferViewDesc{ .isAccelerationStructure = true })
+        .GetBindlessHandle();
 }
 
 void Graphics::GetBindlessHandles(Span<const ResourceBinding> bindlessResources, Span<BindlessHandle> out)
@@ -800,19 +800,19 @@ RHIAccelerationStructure& Graphics::GetRHIAccelerationStructure(AccelerationStru
     return *accelerationStructureRegistry[asHandle].resource;
 }
 
-RHIView& Graphics::GetRHIView(TextureHandle textureHandle, const TextureViewDesc& viewDesc)
+RHITextureView& Graphics::GetRHIView(TextureHandle textureHandle, const TextureViewDesc& viewDesc)
 {
     auto& [texture, views] = textureRegistry[textureHandle];
     return Graphics_Internal::GetOrCreateView(*rhi, views, *texture, viewDesc);
 }
 
-RHIView& Graphics::GetRHIView(BufferHandle bufferHandle, const BufferViewDesc& viewDesc)
+RHIBufferView& Graphics::GetRHIView(BufferHandle bufferHandle, const BufferViewDesc& viewDesc)
 {
     auto& [buffer, views] = bufferRegistry[bufferHandle];
     return Graphics_Internal::GetOrCreateView(*rhi, views, *buffer, viewDesc);
 }
 
-RHIView& Graphics::GetRHIView(AccelerationStructureHandle asHandle, const BufferViewDesc& viewDesc)
+RHIBufferView& Graphics::GetRHIView(AccelerationStructureHandle asHandle, const BufferViewDesc& viewDesc)
 {
     auto& [accelerationStructure, views] = accelerationStructureRegistry[asHandle];
     return Graphics_Internal::GetOrCreateView(*rhi, views, accelerationStructure->GetRHIBuffer(), viewDesc);
@@ -823,8 +823,8 @@ RHIAccelerationStructure& Graphics::PrepareAccelerationStructureBuild(Accelerati
     auto& entry = accelerationStructureRegistry[asHandle];
     if (entry.resource->IsSetup())
     {
-        ResourceEntry<RHIAccelerationStructure, BufferViewDesc> previous{ std::move(entry.resource),
-                                                                          std::move(entry.views) };
+        ResourceEntry<RHIAccelerationStructure, BufferViewDesc, RHIBufferView> previous{ std::move(entry.resource),
+                                                                                         std::move(entry.views) };
         entry.resource = rhi->CreateAS(previous.resource->GetDesc());
         entry.views.clear();
 

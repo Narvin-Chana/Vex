@@ -111,35 +111,4 @@ DX12Buffer::DX12Buffer(NonNullPtr<DX12GPUContext> ctx, RHIAllocator& allocator, 
     }
 }
 
-D3D12_VERTEX_BUFFER_VIEW DX12Buffer::GetVertexBufferView(const BufferViewDesc& view) const
-{
-    return D3D12_VERTEX_BUFFER_VIEW{
-        .BufferLocation = GetGPUVirtualAddress() + view.region.byteOffset,
-        .SizeInBytes = static_cast<u32>(view.region.GetByteSize(desc)),
-        .StrideInBytes = view.strideByteSize,
-    };
-}
-
-D3D12_INDEX_BUFFER_VIEW DX12Buffer::GetIndexBufferView(const IndexBufferViewDesc& view) const
-{
-    DXGI_FORMAT format;
-    switch (view.format)
-    {
-    case IndexFormat::U16:
-        format = DXGI_FORMAT_R16_UINT;
-        break;
-    case IndexFormat::U32:
-        format = DXGI_FORMAT_R32_UINT;
-        break;
-    default:
-        VEX_LOG(Fatal,
-                "DX12RHI: DX12Buffer's IndexBufferView cannot be created with a stride different than 2 or 4 bytes.");
-    }
-    return D3D12_INDEX_BUFFER_VIEW{
-        .BufferLocation = GetGPUVirtualAddress() + view.region.byteOffset,
-        .SizeInBytes = static_cast<u32>(view.region.GetByteSize(desc)),
-        .Format = format,
-    };
-}
-
 } // namespace vex::dx12
