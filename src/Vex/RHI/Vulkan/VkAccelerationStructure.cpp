@@ -71,8 +71,7 @@ VkAccelerationStructure::VkAccelerationStructure(NonNullPtr<VkGPUContext> ctx, c
            });
 }
 
-void VkAccelerationStructure::BuildAccelerationStructure(::vk::AccelerationStructureTypeKHR type,
-                                                         RHIAllocator& allocator)
+void VkAccelerationStructure::BuildAccelerationStructure(::vk::AccelerationStructureTypeKHR type)
 {
     ::vk::AccelerationStructureBuildGeometryInfoKHR asBuildInfo{
         .type = type,
@@ -99,7 +98,7 @@ void VkAccelerationStructure::BuildAccelerationStructure(::vk::AccelerationStruc
         .usage = BufferUsage::AccelerationStructure,
         .memoryLocality = ResourceMemoryLocality::GPUOnly,
     };
-    accelerationStructure = std::make_unique<VkBuffer>(ctx, allocator, asBufferDesc);
+    accelerationStructure = std::make_unique<VkBuffer>(ctx, *ctx->allocator, asBufferDesc);
 
     ::vk::AccelerationStructureCreateInfoKHR asCreateInfo{
         .buffer = accelerationStructure->Impl().GetNativeBuffer(),
@@ -114,10 +113,10 @@ void VkAccelerationStructure::BuildAccelerationStructure(::vk::AccelerationStruc
 namespace vex
 {
 
-const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupBLASBuild(RHIAllocator& allocator,
-                                                                                  const RHIBLASBuildDesc& desc)
+const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupBLASBuild(const RHIBLASBuildDesc& desc)
 {
     auto& self = Impl();
+    VEX_ASSERT(!accelerationStructure, "Cannot call setup when the acceleration structure is already setup!");
 
     self.geometries.clear();
     self.ranges.clear();
@@ -212,15 +211,15 @@ const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupBLASBuil
         self.geometries.push_back(geometry);
     }
 
-    self.BuildAccelerationStructure(::vk::AccelerationStructureTypeKHR::eBottomLevel, allocator);
+    self.BuildAccelerationStructure(::vk::AccelerationStructureTypeKHR::eBottomLevel);
 
     return prebuildInfo;
 }
 
-const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupTLASBuild(RHIAllocator& allocator,
-                                                                                  const RHITLASBuildDesc& desc)
+const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupTLASBuild(const RHITLASBuildDesc& desc)
 {
     auto& self = Impl();
+    VEX_ASSERT(!accelerationStructure, "Cannot call setup when the acceleration structure is already setup!");
 
     self.geometries.clear();
     self.ranges.clear();
@@ -244,7 +243,7 @@ const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupTLASBuil
     });
     self.geometryCount.push_back(primitiveCount);
 
-    self.BuildAccelerationStructure(::vk::AccelerationStructureTypeKHR::eTopLevel, allocator);
+    self.BuildAccelerationStructure(::vk::AccelerationStructureTypeKHR::eTopLevel);
 
     return prebuildInfo;
 }

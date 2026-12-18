@@ -985,10 +985,8 @@ void CommandContext::BuildBLAS(const AccelerationStructure& accelerationStructur
     }
 
     const RHIAccelerationStructureBuildInfo& buildInfo =
-        graphics->GetRHIAccelerationStructure(accelerationStructure.handle)
-            .SetupBLASBuild(graphics->rhi->GetAllocator(),
-                            RHIBLASBuildDesc{ .type = desc.type, .geometries = rhiBLASGeometryDescs });
-    graphics->ReleaseViews(accelerationStructure.handle);
+        graphics->PrepareAccelerationStructureBuild(accelerationStructure.handle)
+            .SetupBLASBuild(RHIBLASBuildDesc{ .type = desc.type, .geometries = rhiBLASGeometryDescs });
 
     BufferDesc scratchBufferDesc{
         .name =
@@ -1025,7 +1023,7 @@ void CommandContext::BuildTLAS(const AccelerationStructure& accelerationStructur
 
     RHITLASBuildDesc rhiTLASDesc{ .instances = rhiInstances };
 
-    RHIAccelerationStructure& accelStruct = graphics->GetRHIAccelerationStructure(accelerationStructure.handle);
+    RHIAccelerationStructure& accelStruct = graphics->PrepareAccelerationStructureBuild(accelerationStructure.handle);
     std::vector<std::byte> instanceData = accelStruct.GetInstanceBufferData(rhiTLASDesc);
 
     Buffer instanceBuffer = CreateTemporaryBuffer({
@@ -1038,9 +1036,7 @@ void CommandContext::BuildTLAS(const AccelerationStructure& accelerationStructur
     BufferBinding binding = BufferBinding::CreateStructured(instanceBuffer, accelStruct.GetInstanceBufferStride());
     rhiTLASDesc.instancesView = ResourceBindingUtils::GetRHIBufferView(*graphics, binding);
 
-    const RHIAccelerationStructureBuildInfo& buildInfo =
-        accelStruct.SetupTLASBuild(graphics->rhi->GetAllocator(), rhiTLASDesc);
-    graphics->ReleaseViews(accelerationStructure.handle);
+    const RHIAccelerationStructureBuildInfo& buildInfo = accelStruct.SetupTLASBuild(rhiTLASDesc);
     Buffer scratchBuffer = CreateTemporaryBuffer({
         .name = accelStruct.GetDesc().name + "_build_tlas_scratch",
         .byteSize = buildInfo.scratchByteSize,

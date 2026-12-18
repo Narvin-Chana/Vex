@@ -83,10 +83,14 @@ public:
         return *accelerationStructure;
     }
 
-    const RHIAccelerationStructureBuildInfo& SetupBLASBuild(RHIAllocator& allocator,
-                                                            const RHIBLASBuildDesc& blasBuildDesc);
-    const RHIAccelerationStructureBuildInfo& SetupTLASBuild(RHIAllocator& allocator,
-                                                            const RHITLASBuildDesc& tlasBuildDesc);
+    // Setup can only be called once, a rebuild needs a new acceleration structure.
+    [[nodiscard]] bool IsSetup() const
+    {
+        return accelerationStructure != nullptr;
+    }
+
+    const RHIAccelerationStructureBuildInfo& SetupBLASBuild(const RHIBLASBuildDesc& blasBuildDesc);
+    const RHIAccelerationStructureBuildInfo& SetupTLASBuild(const RHITLASBuildDesc& tlasBuildDesc);
 
     std::vector<std::byte> GetInstanceBufferData(const RHITLASBuildDesc& tlasBuildDesc);
     u32 GetInstanceBufferStride();
