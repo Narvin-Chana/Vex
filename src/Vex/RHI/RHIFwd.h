@@ -24,5 +24,6 @@ class RHITexture;
 class RHITimestampQueryPool;
 
 struct RHIComputePipelineDesc;
+struct RHIGraphicsPipelineDesc;
 
 } // namespace vex

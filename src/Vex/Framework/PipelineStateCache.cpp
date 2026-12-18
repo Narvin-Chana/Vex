@@ -37,9 +37,19 @@ RHIGraphicsPipelineState* PipelineStateCache::GetGraphicsPipelineState(const Dra
     {
         std::string psName =
             PSOUtil::GetGraphicsPSOName(drawDesc, renderTargetState, graphicsPSCache.hash_function()(key));
-        std::unique_ptr<RHIGraphicsPipelineState> ps = rhi->CreateGraphicsPipelineState(std::move(psName), key);
-        ps->Compile(drawDesc.vertexShader, drawDesc.pixelShader ? &*drawDesc.pixelShader : nullptr, *resourceLayout);
-        it = graphicsPSCache.emplace(key, std::move(ps)).first;
+        it = graphicsPSCache
+                 .emplace(key,
+                          rhi->CreateGraphicsPipelineState({ .name = std::move(psName),
+                                                             .vertexShader = drawDesc.vertexShader,
+                                                             .pixelShader = drawDesc.pixelShader,
+                                                             .inputAssembly = drawDesc.inputAssembly,
+                                                             .restartIndexFormat = key.restartIndexFormat,
+                                                             .rasterizerState = drawDesc.rasterizerState,
+                                                             .depthStencilState = drawDesc.depthStencilState,
+                                                             .colorBlendState = drawDesc.colorBlendState,
+                                                             .renderTargetState = renderTargetState,
+                                                             .layout = *resourceLayout }))
+                 .first;
     }
     return it->second.get();
 }
@@ -61,12 +71,19 @@ RHIGraphicsPipelineState* PipelineStateCache::GetGraphicsPipelineState(const Dis
     {
         std::string psName =
             PSOUtil::GetGraphicsPSOName(drawDesc, renderTargetState, graphicsPSCache.hash_function()(key));
-        std::unique_ptr<RHIGraphicsPipelineState> ps = rhi->CreateGraphicsPipelineState(std::move(psName), key);
-        ps->Compile(drawDesc.meshShader,
-                    drawDesc.amplificationShader ? &*drawDesc.amplificationShader : nullptr,
-                    drawDesc.pixelShader ? &*drawDesc.pixelShader : nullptr,
-                    *resourceLayout);
-        it = graphicsPSCache.emplace(key, std::move(ps)).first;
+        it = graphicsPSCache
+                 .emplace(key,
+                          rhi->CreateGraphicsPipelineState({ .name = std::move(psName),
+                                                             .meshShader = drawDesc.meshShader,
+                                                             .amplificationShader = drawDesc.amplificationShader,
+                                                             .pixelShader = drawDesc.pixelShader,
+                                                             .inputAssembly = drawDesc.inputAssembly,
+                                                             .rasterizerState = drawDesc.rasterizerState,
+                                                             .depthStencilState = drawDesc.depthStencilState,
+                                                             .colorBlendState = drawDesc.colorBlendState,
+                                                             .renderTargetState = renderTargetState,
+                                                             .layout = *resourceLayout }))
+                 .first;
     }
     return it->second.get();
 }

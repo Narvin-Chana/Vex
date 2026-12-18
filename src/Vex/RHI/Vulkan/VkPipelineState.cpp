@@ -17,36 +17,70 @@
 namespace vex::vk
 {
 
-VkGraphicsPipelineState::VkGraphicsPipelineState(std::string name,
-                                                 const Key& key,
-                                                 NonNullPtr<VkGPUContext> ctx,
-                                                 ::vk::PipelineCache psoCache)
-    : RHIGraphicsPipelineState(std::move(name), key)
-    , ctx{ ctx }
-    , psoCache{ psoCache }
+VkGraphicsPipelineState::VkGraphicsPipelineState(NonNullPtr<VkGPUContext> ctx,
+                                                 ::vk::PipelineCache psoCache,
+                                                 const RHIGraphicsPipelineDesc& desc)
 {
-}
+    VEX_ASSERT(desc.vertexShader.has_value() != desc.meshShader.has_value(),
+               "A graphics pipeline needs exactly one of a vertex shader or a mesh shader.");
 
-void VkGraphicsPipelineState::CreateGraphicsPipeline(RHIResourceLayout& resourceLayout,
-                                                     std::span<const ::vk::PipelineShaderStageCreateInfo> stages,
-                                                     std::span<const ::vk::DynamicState> dynamicStates)
-{
+    std::vector<::vk::UniqueShaderModule> modules;
+    modules.reserve(4);
+    std::vector<std::string> entryPoints;
+    entryPoints.reserve(4);
+    InlineVector<::vk::PipelineShaderStageCreateInfo, 4> stages;
+    const auto AddStage = [&](::vk::ShaderStageFlagBits stage, const std::optional<ShaderView>& shader)
+    {
+        if (!shader)
+        {
+            return;
+        }
+        const ::vk::ShaderModuleCreateInfo moduleCI{
+            .codeSize = shader->bytecode.size(),
+            .pCode = reinterpret_cast<const u32*>(shader->bytecode.data()),
+        };
+        modules.push_back(VEX_VK_CHECK <<= ctx->device->createShaderModuleUnique(moduleCI));
+        entryPoints.emplace_back(shader->entryPoint);
+        stages.push_back(::vk::PipelineShaderStageCreateInfo{ .stage = stage,
+                                                              .module = *modules.back(),
+                                                              .pName = entryPoints.back().c_str() });
+    };
+    AddStage(::vk::ShaderStageFlagBits::eVertex, desc.vertexShader);
+    AddStage(::vk::ShaderStageFlagBits::eMeshEXT, desc.meshShader);
+    AddStage(::vk::ShaderStageFlagBits::eTaskEXT, desc.amplificationShader);
+    AddStage(::vk::ShaderStageFlagBits::eFragment, desc.pixelShader);
+
+    static constexpr std::array vertexDynamicStates = {
+        ::vk::DynamicState::eViewportWithCount, ::vk::DynamicState::eScissorWithCount,
+        ::vk::DynamicState::ePrimitiveTopology, ::vk::DynamicState::ePrimitiveRestartEnable,
+        ::vk::DynamicState::eBlendConstants,    ::vk::DynamicState::eStencilReference,
+        ::vk::DynamicState::eDepthBounds,
+    };
+    static constexpr std::array meshDynamicStates = {
+        ::vk::DynamicState::eViewportWithCount, ::vk::DynamicState::eScissorWithCount,
+        ::vk::DynamicState::eBlendConstants,    ::vk::DynamicState::eStencilReference,
+        ::vk::DynamicState::eDepthBounds,
+    };
+    const std::span<const ::vk::DynamicState> dynamicStates =
+        desc.vertexShader ? std::span<const ::vk::DynamicState>{ vertexDynamicStates }
+                          : std::span<const ::vk::DynamicState>{ meshDynamicStates };
+
     ::vk::PipelineVertexInputStateCreateInfo pipelineVertexInputStateCI{};
 
     ::vk::PipelineInputAssemblyStateCreateInfo inputAssemblyState{
-        .topology = GraphicsPiplineUtils::InputTopologyToVkTopology(key.inputAssembly.topology),
-        .primitiveRestartEnable = key.inputAssembly.primitiveRestartEnabled,
+        .topology = GraphicsPiplineUtils::InputTopologyToVkTopology(desc.inputAssembly.topology),
+        .primitiveRestartEnable = desc.inputAssembly.primitiveRestartEnabled,
     };
 
     ::vk::PipelineRasterizationStateCreateInfo rasterCI{
-        .depthClampEnable = key.rasterizerState.depthClampEnabled,
-        .polygonMode = GraphicsPiplineUtils::PolygonModeToVkPolygonMode(key.rasterizerState.polygonMode),
-        .cullMode = GraphicsPiplineUtils::CullModeToVkCullMode(key.rasterizerState.cullMode),
-        .frontFace = GraphicsPiplineUtils::WindingToVkFrontFace(key.rasterizerState.winding),
-        .depthBiasEnable = key.rasterizerState.depthBiasEnabled,
-        .depthBiasConstantFactor = key.rasterizerState.depthBiasConstantFactor,
-        .depthBiasClamp = key.rasterizerState.depthBiasClamp,
-        .depthBiasSlopeFactor = key.rasterizerState.depthBiasSlopeFactor,
+        .depthClampEnable = desc.rasterizerState.depthClampEnabled,
+        .polygonMode = GraphicsPiplineUtils::PolygonModeToVkPolygonMode(desc.rasterizerState.polygonMode),
+        .cullMode = GraphicsPiplineUtils::CullModeToVkCullMode(desc.rasterizerState.cullMode),
+        .frontFace = GraphicsPiplineUtils::WindingToVkFrontFace(desc.rasterizerState.winding),
+        .depthBiasEnable = desc.rasterizerState.depthBiasEnabled,
+        .depthBiasConstantFactor = desc.rasterizerState.depthBiasConstantFactor,
+        .depthBiasClamp = desc.rasterizerState.depthBiasClamp,
+        .depthBiasSlopeFactor = desc.rasterizerState.depthBiasSlopeFactor,
         // Wide lines are not supported in DX12, so we always use the default width.
         .lineWidth = 1.0f,
     };
@@ -61,19 +95,19 @@ void VkGraphicsPipelineState::CreateGraphicsPipeline(RHIResourceLayout& resource
     };
 
     ::vk::PipelineDepthStencilStateCreateInfo depthStateCI{
-        .depthTestEnable = key.depthStencilState.depthTestEnabled,
-        .depthWriteEnable = key.depthStencilState.depthWriteEnabled,
-        .depthCompareOp = static_cast<::vk::CompareOp>(key.depthStencilState.depthCompareOp),
-        .depthBoundsTestEnable = key.depthStencilState.depthBoundsTestEnabled,
-        .stencilTestEnable = key.depthStencilState.stencilTestEnabled,
-        .front = GraphicsPiplineUtils::StencilOpStateToVkStencilOpState(key.depthStencilState.front),
-        .back = GraphicsPiplineUtils::StencilOpStateToVkStencilOpState(key.depthStencilState.back),
+        .depthTestEnable = desc.depthStencilState.depthTestEnabled,
+        .depthWriteEnable = desc.depthStencilState.depthWriteEnabled,
+        .depthCompareOp = static_cast<::vk::CompareOp>(desc.depthStencilState.depthCompareOp),
+        .depthBoundsTestEnable = desc.depthStencilState.depthBoundsTestEnabled,
+        .stencilTestEnable = desc.depthStencilState.stencilTestEnabled,
+        .front = GraphicsPiplineUtils::StencilOpStateToVkStencilOpState(desc.depthStencilState.front),
+        .back = GraphicsPiplineUtils::StencilOpStateToVkStencilOpState(desc.depthStencilState.back),
         // Depth bounds are dynamic state (see RHICommandList::SetDepthBounds).
     };
 
-    std::vector<::vk::PipelineColorBlendAttachmentState> colorAttachments(key.colorBlendState.attachments.size());
+    std::vector<::vk::PipelineColorBlendAttachmentState> colorAttachments(desc.colorBlendState.attachments.size());
     std::ranges::transform(
-        key.colorBlendState.attachments,
+        desc.colorBlendState.attachments,
         colorAttachments.begin(),
         [](const ColorBlendState::ColorBlendAttachment& attachment)
         {
@@ -90,16 +124,16 @@ void VkGraphicsPipelineState::CreateGraphicsPipeline(RHIResourceLayout& resource
         });
 
     ::vk::PipelineColorBlendStateCreateInfo blendStateCI{
-        .logicOpEnable = key.colorBlendState.logicOpEnabled,
-        .logicOp = static_cast<::vk::LogicOp>(key.colorBlendState.logicOp),
+        .logicOpEnable = desc.colorBlendState.logicOpEnabled,
+        .logicOp = static_cast<::vk::LogicOp>(desc.colorBlendState.logicOp),
         .attachmentCount = static_cast<u32>(colorAttachments.size()),
         .pAttachments = colorAttachments.data(),
         // Blend constants are dynamic state (see RHICommandList::SetBlendConstants).
     };
 
     std::vector<::vk::Format> attachmentFormats;
-    attachmentFormats.reserve(key.renderTargetState.colorFormats.size());
-    for (const auto& [format, isSRGB] : key.renderTargetState.colorFormats)
+    attachmentFormats.reserve(desc.renderTargetState.colorFormats.size());
+    for (const auto& [format, isSRGB] : desc.renderTargetState.colorFormats)
     {
         attachmentFormats.emplace_back(TextureFormatToVulkan(format, isSRGB));
     }
@@ -107,9 +141,9 @@ void VkGraphicsPipelineState::CreateGraphicsPipeline(RHIResourceLayout& resource
     const ::vk::PipelineRenderingCreateInfoKHR pipelineRenderingCI{
         .colorAttachmentCount = static_cast<u32>(attachmentFormats.size()),
         .pColorAttachmentFormats = attachmentFormats.data(),
-        .depthAttachmentFormat = TextureFormatToVulkan(key.renderTargetState.depthStencilFormat, false),
-        .stencilAttachmentFormat = FormatUtil::IsDepthAndStencilFormat(key.renderTargetState.depthStencilFormat)
-                                       ? TextureFormatToVulkan(key.renderTargetState.depthStencilFormat, false)
+        .depthAttachmentFormat = TextureFormatToVulkan(desc.renderTargetState.depthStencilFormat, false),
+        .stencilAttachmentFormat = FormatUtil::IsDepthAndStencilFormat(desc.renderTargetState.depthStencilFormat)
+                                       ? TextureFormatToVulkan(desc.renderTargetState.depthStencilFormat, false)
                                        : ::vk::Format::eUndefined
     };
 
@@ -136,7 +170,7 @@ void VkGraphicsPipelineState::CreateGraphicsPipeline(RHIResourceLayout& resource
                                                          .pDepthStencilState = &depthStateCI,
                                                          .pColorBlendState = &blendStateCI,
                                                          .pDynamicState = &dynamicStateInfo,
-                                                         .layout = resourceLayout.Impl().GetPipelineLayout(),
+                                                         .layout = desc.layout.Impl().GetPipelineLayout(),
                                                          .renderPass = nullptr,
                                                          .subpass = 0,
                                                          .basePipelineHandle = nullptr,
@@ -144,8 +178,7 @@ void VkGraphicsPipelineState::CreateGraphicsPipeline(RHIResourceLayout& resource
 
     graphicsPipeline = VEX_VK_CHECK <<= ctx->device->createGraphicsPipelineUnique(psoCache, graphicsPipelineCI);
 
-
-    SetDebugName(*ctx, *graphicsPipeline, name.c_str());
+    SetDebugName(*ctx, *graphicsPipeline, desc.name.c_str());
 }
 
 VkComputePipelineState::VkComputePipelineState(NonNullPtr<VkGPUContext> ctx,
@@ -376,146 +409,6 @@ RHIRayTracingPipelineState::ShaderTableBuffers RHIRayTracingPipelineState::Compi
     vk::SetDebugName(*self.ctx, *self.rtPipeline, name.c_str());
 
     return oldBuffers;
-}
-
-void RHIGraphicsPipelineState::Compile(const ShaderView& vertexShader,
-                                       const ShaderView* pixelShader,
-                                       RHIResourceLayout& resourceLayout)
-{
-    auto& self = Impl();
-    ::vk::ShaderModuleCreateInfo vsShaderModuleCreateInfo = {
-        .codeSize = vertexShader.bytecode.size(),
-        .pCode = reinterpret_cast<const u32*>(vertexShader.bytecode.data()),
-    };
-
-    std::optional<::vk::ShaderModuleCreateInfo> psShaderModuleCreateInfo;
-
-    if (pixelShader)
-    {
-        psShaderModuleCreateInfo = {
-            .codeSize = pixelShader->bytecode.size(),
-            .pCode = reinterpret_cast<const u32*>(pixelShader->bytecode.data()),
-        };
-    }
-
-    auto vsShaderModule = VEX_VK_CHECK <<= self.ctx->device->createShaderModuleUnique(vsShaderModuleCreateInfo);
-    auto psShaderModule = pixelShader
-                              ? VEX_VK_CHECK <<= self.ctx->device->createShaderModuleUnique(*psShaderModuleCreateInfo)
-                              : ::vk::UniqueShaderModule{};
-
-    std::string vertexShaderEntryPoint{ vertexShader.entryPoint };
-    std::optional<std::string> pixelShaderEntryPoint{ pixelShader ? std::optional{ pixelShader->entryPoint }
-                                                                  : std::nullopt };
-
-    InlineVector<::vk::PipelineShaderStageCreateInfo, 2> stages;
-    stages.push_back(::vk::PipelineShaderStageCreateInfo{ .stage = ::vk::ShaderStageFlagBits::eVertex,
-                                                          .module = *vsShaderModule,
-                                                          .pName = vertexShaderEntryPoint.c_str() });
-    if (pixelShader)
-    {
-        stages.push_back(::vk::PipelineShaderStageCreateInfo{ .stage = ::vk::ShaderStageFlagBits::eFragment,
-                                                              .module = *psShaderModule,
-                                                              .pName = pixelShaderEntryPoint->c_str() });
-    }
-
-    static constexpr std::array dynamicStates = {
-        ::vk::DynamicState::eViewportWithCount, ::vk::DynamicState::eScissorWithCount,
-        ::vk::DynamicState::ePrimitiveTopology, ::vk::DynamicState::ePrimitiveRestartEnable,
-        ::vk::DynamicState::eBlendConstants,    ::vk::DynamicState::eStencilReference,
-        ::vk::DynamicState::eDepthBounds,
-    };
-
-    self.CreateGraphicsPipeline(resourceLayout, stages, dynamicStates);
-}
-
-void RHIGraphicsPipelineState::Compile(const ShaderView& meshShader,
-                                       const ShaderView* amplificationShader,
-                                       const ShaderView* pixelShader,
-                                       RHIResourceLayout& resourceLayout)
-{
-    auto& self = Impl();
-    ::vk::ShaderModuleCreateInfo msShaderModuleCreateInfo{
-        .codeSize = meshShader.bytecode.size(),
-        .pCode = reinterpret_cast<const u32*>(meshShader.bytecode.data()),
-    };
-
-    std::optional<::vk::ShaderModuleCreateInfo> asShaderModuleCreateInfo;
-    if (amplificationShader != nullptr)
-    {
-        asShaderModuleCreateInfo = ::vk::ShaderModuleCreateInfo{
-            .codeSize = amplificationShader->bytecode.size(),
-            .pCode = reinterpret_cast<const u32*>(amplificationShader->bytecode.data()),
-        };
-    }
-
-    std::optional<::vk::ShaderModuleCreateInfo> psShaderModuleCreateInfo;
-    if (pixelShader)
-    {
-        psShaderModuleCreateInfo = ::vk::ShaderModuleCreateInfo{
-            .codeSize = pixelShader->bytecode.size(),
-            .pCode = reinterpret_cast<const u32*>(pixelShader->bytecode.data()),
-        };
-    };
-
-    auto msShaderModule = VEX_VK_CHECK <<= self.ctx->device->createShaderModuleUnique(msShaderModuleCreateInfo);
-    auto asShaderModule = asShaderModuleCreateInfo
-                              ? VEX_VK_CHECK <<= self.ctx->device->createShaderModuleUnique(*asShaderModuleCreateInfo)
-                              : ::vk::UniqueShaderModule{};
-    auto psShaderModule = psShaderModuleCreateInfo
-                              ? VEX_VK_CHECK <<= self.ctx->device->createShaderModuleUnique(*psShaderModuleCreateInfo)
-                              : ::vk::UniqueShaderModule{};
-
-    std::string meshShaderEntryPoint{ meshShader.entryPoint };
-    std::optional<std::string> amplificationShaderEntryPoint{ amplificationShader != nullptr
-                                                                  ? std::optional{ amplificationShader->entryPoint }
-                                                                  : std::nullopt };
-    std::optional<std::string> pixelShaderEntryPoint{ pixelShader != nullptr ? std::optional{ pixelShader->entryPoint }
-                                                                             : std::nullopt };
-
-    InlineVector<::vk::PipelineShaderStageCreateInfo, 3> stages{
-        ::vk::PipelineShaderStageCreateInfo{ .stage = ::vk::ShaderStageFlagBits::eMeshEXT,
-                                             .module = *msShaderModule,
-                                             .pName = meshShaderEntryPoint.c_str() },
-    };
-
-    if (pixelShader != nullptr)
-    {
-        stages.push_back(::vk::PipelineShaderStageCreateInfo{ .stage = ::vk::ShaderStageFlagBits::eFragment,
-                                                              .module = *psShaderModule,
-                                                              .pName = pixelShaderEntryPoint->c_str() });
-    }
-
-    if (amplificationShader != nullptr)
-    {
-        stages.push_back(::vk::PipelineShaderStageCreateInfo{ .stage = ::vk::ShaderStageFlagBits::eTaskEXT,
-                                                              .module = *asShaderModule,
-                                                              .pName = amplificationShaderEntryPoint->c_str() });
-    }
-
-    static constexpr std::array dynamicStates = {
-        ::vk::DynamicState::eViewportWithCount, ::vk::DynamicState::eScissorWithCount,
-        ::vk::DynamicState::eBlendConstants,    ::vk::DynamicState::eStencilReference,
-        ::vk::DynamicState::eDepthBounds,
-    };
-
-    self.CreateGraphicsPipeline(resourceLayout, stages, dynamicStates);
-}
-
-std::size_t RHIGraphicsPipelineState::Hasher::operator()(const Key& key) const
-{
-    // TODO(https://trello.com/c/2KeJ2cXy): Determine which keys are not needed in Vulkan.
-    // I'll let @alexandreLBarrett handle this since you implemented the Vk graphics code.
-    std::size_t seed = 0;
-    VEX_HASH_COMBINE(seed, key.vertexShader);
-    VEX_HASH_COMBINE(seed, key.pixelShader);
-    VEX_HASH_COMBINE(seed, key.meshShader);
-    VEX_HASH_COMBINE(seed, key.amplificationShader);
-    // Input assembly is bound dynamically.
-    VEX_HASH_COMBINE(seed, key.rasterizerState);
-    VEX_HASH_COMBINE(seed, key.depthStencilState);
-    VEX_HASH_COMBINE(seed, key.colorBlendState);
-    VEX_HASH_COMBINE(seed, key.renderTargetState);
-    return seed;
 }
 
 } // namespace vex

@@ -13,19 +13,11 @@ namespace vex::vk
 class VkGraphicsPipelineState final : public RHIGraphicsPipelineState
 {
 public:
-    VkGraphicsPipelineState(std::string name,
-                            const Key& key,
-                            NonNullPtr<VkGPUContext> ctx,
-                            ::vk::PipelineCache psoCache);
-
-    void CreateGraphicsPipeline(RHIResourceLayout& resourceLayout,
-                                std::span<const ::vk::PipelineShaderStageCreateInfo> stages,
-                                std::span<const ::vk::DynamicState> dynamicStates);
+    VkGraphicsPipelineState(NonNullPtr<VkGPUContext> ctx,
+                            ::vk::PipelineCache psoCache,
+                            const RHIGraphicsPipelineDesc& desc);
 
     ::vk::UniquePipeline graphicsPipeline;
-
-    NonNullPtr<VkGPUContext> ctx;
-    ::vk::PipelineCache psoCache;
 };
 
 class VkComputePipelineState final : public RHIComputePipelineState

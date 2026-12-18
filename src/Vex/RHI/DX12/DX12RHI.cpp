@@ -206,9 +206,9 @@ std::unique_ptr<RHICommandPool> RHI::CreateCommandPool()
     return std::make_unique<dx12::DX12CommandPool>(*this, Impl().ctx);
 }
 
-std::unique_ptr<RHIGraphicsPipelineState> RHI::CreateGraphicsPipelineState(std::string name, const GraphicsPSOKey& key)
+std::unique_ptr<RHIGraphicsPipelineState> RHI::CreateGraphicsPipelineState(const RHIGraphicsPipelineDesc& desc)
 {
-    return std::make_unique<dx12::DX12GraphicsPipelineState>(Impl().ctx, std::move(name), key);
+    return std::make_unique<dx12::DX12GraphicsPipelineState>(Impl().ctx, desc);
 }
 
 std::unique_ptr<RHIComputePipelineState> RHI::CreateComputePipelineState(const RHIComputePipelineDesc& desc)

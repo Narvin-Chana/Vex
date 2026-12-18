@@ -589,10 +589,10 @@ std::unique_ptr<RHICommandPool> RHI::CreateCommandPool()
     return std::make_unique<vk::VkCommandPool>(*this, self.ctx, self.queues);
 }
 
-std::unique_ptr<RHIGraphicsPipelineState> RHI::CreateGraphicsPipelineState(std::string name, const GraphicsPSOKey& key)
+std::unique_ptr<RHIGraphicsPipelineState> RHI::CreateGraphicsPipelineState(const RHIGraphicsPipelineDesc& desc)
 {
     auto& self = Impl();
-    return std::make_unique<vk::VkGraphicsPipelineState>(std::move(name), key, self.ctx, *self.PSOCache);
+    return std::make_unique<vk::VkGraphicsPipelineState>(self.ctx, *self.PSOCache, desc);
 }
 
 std::unique_ptr<RHIComputePipelineState> RHI::CreateComputePipelineState(const RHIComputePipelineDesc& desc)
