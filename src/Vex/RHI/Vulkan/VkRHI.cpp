@@ -23,7 +23,6 @@
 #include <Vex/RHI/Vulkan/VkAllocator.h>
 #include <Vex/RHI/Vulkan/VkBuffer.h>
 #include <Vex/RHI/Vulkan/VkCommandList.h>
-#include <Vex/RHI/Vulkan/VkCommandPool.h>
 #include <Vex/RHI/Vulkan/VkCommandQueue.h>
 #include <Vex/RHI/Vulkan/VkDebug.h>
 #include <Vex/RHI/Vulkan/VkDescriptorPool.h>
@@ -589,10 +588,23 @@ std::unique_ptr<RHISwapChain> RHI::CreateSwapChain(SwapChainDesc& desc, const Pl
     return std::make_unique<vk::VkSwapChain>(Impl().ctx, desc, platformWindow);
 }
 
-std::unique_ptr<RHICommandPool> RHI::CreateCommandPool()
+std::unique_ptr<RHICommandList> RHI::CreateCommandList(QueueType queueType, std::string_view name)
 {
     auto& self = Impl();
-    return std::make_unique<vk::VkCommandPool>(*this, self.ctx, self.queues);
+    ::vk::UniqueCommandPool commandPool = VEX_VK_CHECK <<= self.ctx->device->createCommandPoolUnique({
+        .flags = ::vk::CommandPoolCreateFlagBits::eResetCommandBuffer,
+        .queueFamilyIndex = self.queues[queueType].family,
+    });
+
+    auto allocatedBuffers = VEX_VK_CHECK <<= self.ctx->device->allocateCommandBuffersUnique({
+        .commandPool = *commandPool,
+        .level = ::vk::CommandBufferLevel::ePrimary,
+        .commandBufferCount = 1,
+    });
+    ::vk::UniqueCommandBuffer commandBuffer = std::move(allocatedBuffers[0]);
+    vk::SetDebugName(*self.ctx, *commandBuffer, std::string(name).c_str());
+
+    return std::make_unique<vk::VkCommandList>(self.ctx, std::move(commandPool), std::move(commandBuffer), queueType);
 }
 
 std::unique_ptr<RHIGraphicsPipelineState> RHI::CreateGraphicsPipelineState(const RHIGraphicsPipelineDesc& desc)

@@ -4,7 +4,6 @@ add_library(VexVulkan OBJECT
     VkBarrier.cpp
     VkBuffer.cpp
     VkCommandList.cpp
-    VkCommandPool.cpp
     VkDebug.cpp
     VkDescriptorPool.cpp
     VkDescriptorSet.cpp

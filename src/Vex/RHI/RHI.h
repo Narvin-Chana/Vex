@@ -4,6 +4,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <Vex/Core/Containers/Span.h>
@@ -69,7 +70,7 @@ public:
 
     std::unique_ptr<RHISwapChain> CreateSwapChain(SwapChainDesc& desc, const PlatformWindow& platformWindow);
 
-    std::unique_ptr<RHICommandPool> CreateCommandPool();
+    std::unique_ptr<RHICommandList> CreateCommandList(QueueType queueType, std::string_view name);
 
     std::unique_ptr<RHIGraphicsPipelineState> CreateGraphicsPipelineState(const RHIGraphicsPipelineDesc& desc);
     std::unique_ptr<RHIComputePipelineState> CreateComputePipelineState(const RHIComputePipelineDesc& desc);

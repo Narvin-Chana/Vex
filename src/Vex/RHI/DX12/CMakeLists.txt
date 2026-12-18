@@ -4,7 +4,6 @@ add_library(VexDX12 OBJECT
     DX12Barrier.cpp
     DX12Buffer.cpp
     DX12CommandList.cpp
-    DX12CommandPool.cpp
     DX12Debug.cpp
     DX12DescriptorPool.cpp
     DX12Fence.cpp

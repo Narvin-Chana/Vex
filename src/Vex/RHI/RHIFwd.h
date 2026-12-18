@@ -10,7 +10,6 @@ class RHIAccelerationStructure;
 class RHIAllocator;
 class RHIBuffer;
 class RHICommandList;
-class RHICommandPool;
 class RHIComputePipelineState;
 class RHIDescriptorPool;
 class RHIFence;

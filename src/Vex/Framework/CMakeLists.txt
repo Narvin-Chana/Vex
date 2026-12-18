@@ -1,6 +1,7 @@
 add_library(VexFramework OBJECT
     Bindings.cpp
     CommandContext.cpp
+    CommandListPool.cpp
     Graphics.cpp
     PipelineStateCache.cpp
     PipelineStateKey.cpp
@@ -11,5 +12,5 @@ add_library(VexFramework OBJECT
 )
 vex_setup_module(VexFramework
     MODULES VexCore VexRHI
-    INSTALL_EXCLUDE PipelineStateCache.h ResourceBindingUtils.h
+    INSTALL_EXCLUDE CommandListPool.h PipelineStateCache.h ResourceBindingUtils.h
 )

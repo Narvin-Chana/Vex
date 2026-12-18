@@ -28,13 +28,6 @@ struct RHITextureBarrier;
 struct RHITLASBuildDesc;
 struct TraceRaysDesc;
 
-enum class RHICommandListState : u8
-{
-    Available, // Ready to be acquired.
-    Recording, // Currently being recorded to.
-    Submitted  // Submitted to GPU, waiting for completion.
-};
-
 class RHICommandList : public RHIObject
 {
 public:
@@ -134,21 +127,6 @@ public:
         return type;
     }
 
-    RHICommandListState GetState() const
-    {
-        return state;
-    }
-    void SetState(RHICommandListState newState)
-    {
-        state = newState;
-    }
-
-    Span<const SyncToken> GetSyncTokens() const
-    {
-        return syncTokens;
-    }
-    void SetSyncTokens(Span<const SyncToken> tokens);
-
     bool IsOpen() const
     {
         return isOpen;
@@ -171,9 +149,6 @@ protected:
 
     QueueType type;
 
-    RHICommandListState state = RHICommandListState::Available;
-    std::vector<SyncToken> syncTokens;
-    SyncToken submissionToken;
 
     RHITimestampQueryPool* queryPool = nullptr;
     std::vector<QueryHandle> queries;

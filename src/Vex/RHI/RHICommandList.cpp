@@ -57,11 +57,6 @@ void RHICommandList::Copy(RHITexture& src, RHIBuffer& dst)
     Copy(src, dst, bufferToTextureCopies);
 }
 
-void RHICommandList::SetSyncTokens(Span<const SyncToken> tokens)
-{
-    syncTokens = { tokens.begin(), tokens.end() };
-}
-
 void RHICommandList::UpdateTimestampQueryTokens(SyncToken token)
 {
     if (queryPool)
