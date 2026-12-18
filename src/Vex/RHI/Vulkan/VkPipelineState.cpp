@@ -148,14 +148,33 @@ void VkGraphicsPipelineState::CreateGraphicsPipeline(RHIResourceLayout& resource
     SetDebugName(*ctx, *graphicsPipeline, name.c_str());
 }
 
-VkComputePipelineState::VkComputePipelineState(std::string name,
-                                               const Key& key,
-                                               NonNullPtr<VkGPUContext> ctx,
-                                               ::vk::PipelineCache psoCache)
-    : RHIComputePipelineState(std::move(name), key)
-    , ctx{ ctx }
-    , psoCache{ psoCache }
+VkComputePipelineState::VkComputePipelineState(NonNullPtr<VkGPUContext> ctx,
+                                               ::vk::PipelineCache psoCache,
+                                               const RHIComputePipelineDesc& desc)
 {
+    const ShaderView& computeShader = desc.computeShader;
+    const ::vk::ShaderModuleCreateInfo shaderModuleCreateInfo{
+        .codeSize = computeShader.bytecode.size(),
+        .pCode = reinterpret_cast<const u32*>(computeShader.bytecode.data()),
+    };
+
+    auto computeShaderModule = VEX_VK_CHECK <<= ctx->device->createShaderModuleUnique(shaderModuleCreateInfo);
+
+    const std::string computeShaderEntryPoint{ computeShader.entryPoint };
+
+    const ::vk::ComputePipelineCreateInfo computePipelineCreateInfo{
+        .stage =
+            ::vk::PipelineShaderStageCreateInfo{
+                .stage = ::vk::ShaderStageFlagBits::eCompute,
+                .module = *computeShaderModule,
+                .pName = computeShaderEntryPoint.c_str(),
+            },
+        .layout = desc.layout.Impl().GetPipelineLayout(),
+    };
+
+    computePipeline = VEX_VK_CHECK <<= ctx->device->createComputePipelineUnique(psoCache, computePipelineCreateInfo);
+
+    SetDebugName(*ctx, *computePipeline, desc.name.c_str());
 }
 
 VkRayTracingPipelineState::VkRayTracingPipelineState(std::string name,
@@ -357,36 +376,6 @@ RHIRayTracingPipelineState::ShaderTableBuffers RHIRayTracingPipelineState::Compi
     vk::SetDebugName(*self.ctx, *self.rtPipeline, name.c_str());
 
     return oldBuffers;
-}
-
-void RHIComputePipelineState::Compile(const ShaderView& computeShader, RHIResourceLayout& resourceLayout)
-{
-    auto& self = Impl();
-    Span<const byte> shaderCode = computeShader.bytecode;
-    ::vk::ShaderModuleCreateInfo shaderModulecreateInfo{
-        .codeSize = shaderCode.size(),
-        .pCode = reinterpret_cast<const u32*>(&shaderCode[0]),
-    };
-
-    auto computeShaderModule = VEX_VK_CHECK <<= self.ctx->device->createShaderModuleUnique(shaderModulecreateInfo);
-
-    std::string computeShaderEntryPoint{ computeShader.entryPoint };
-
-    ::vk::ComputePipelineCreateInfo computePipelineCreateInfo{
-        .stage =
-            ::vk::PipelineShaderStageCreateInfo{
-                .stage = ::vk::ShaderStageFlagBits::eCompute,
-                .module = *computeShaderModule,
-                .pName = computeShaderEntryPoint.c_str(),
-            },
-        .layout = resourceLayout.Impl().GetPipelineLayout(),
-    };
-
-    self.computePipeline = VEX_VK_CHECK <<=
-        self.ctx->device->createComputePipelineUnique(self.psoCache, computePipelineCreateInfo);
-
-
-    vk::SetDebugName(*self.ctx, *self.computePipeline, name.c_str());
 }
 
 void RHIGraphicsPipelineState::Compile(const ShaderView& vertexShader,

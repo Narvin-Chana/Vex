@@ -197,10 +197,21 @@ void DX12GraphicsPipelineState::CreatePipelineState(CD3DX12_PIPELINE_STATE_STREA
     }
 }
 
-DX12ComputePipelineState::DX12ComputePipelineState(NonNullPtr<DX12GPUContext> ctx, std::string name, const Key& key)
-    : RHIComputePipelineState(std::move(name), key)
-    , ctx(ctx)
+DX12ComputePipelineState::DX12ComputePipelineState(NonNullPtr<DX12GPUContext> ctx, const RHIComputePipelineDesc& desc)
 {
+    const ShaderView& computeShader = desc.computeShader;
+    const D3D12_COMPUTE_PIPELINE_STATE_DESC pipelineDesc{
+        .pRootSignature = desc.layout.Impl().GetRootSignature().Get(),
+        .CS = CD3DX12_SHADER_BYTECODE(computeShader.bytecode.data(), computeShader.bytecode.size()),
+        .NodeMask = 0,
+        .Flags = D3D12_PIPELINE_STATE_FLAG_NONE,
+    };
+    chk << ctx->device->CreateComputePipelineState(&pipelineDesc, IID_PPV_ARGS(&computePSO));
+
+    if (ctx->settings->creation.enableNamedGPUResources)
+    {
+        chk << computePSO->SetName(PlatformUtil::StringToWString(desc.name).c_str());
+    }
 }
 
 DX12RayTracingPipelineState::DX12RayTracingPipelineState(NonNullPtr<DX12GPUContext> ctx,
@@ -453,26 +464,6 @@ RHIRayTracingPipelineState::ShaderTableBuffers RHIRayTracingPipelineState::Compi
     }
 
     return oldShaderTables;
-}
-
-void RHIComputePipelineState::Compile(const ShaderView& computeShader, RHIResourceLayout& resourceLayout)
-{
-    auto& self = Impl();
-    const auto blob = computeShader.bytecode;
-    D3D12_COMPUTE_PIPELINE_STATE_DESC desc{
-        .pRootSignature = resourceLayout.Impl().GetRootSignature().Get(),
-        .CS = CD3DX12_SHADER_BYTECODE(blob.data(), blob.size()),
-        .NodeMask = 0,
-        .Flags = D3D12_PIPELINE_STATE_FLAG_NONE,
-    };
-    chk << self.ctx->device->CreateComputePipelineState(&desc, IID_PPV_ARGS(&self.computePSO));
-
-    // Update versions for staleness purposes.
-
-    if (self.ctx->settings->creation.enableNamedGPUResources)
-    {
-        chk << self.computePSO->SetName(PlatformUtil::StringToWString(name).c_str());
-    }
 }
 
 void RHIGraphicsPipelineState::Compile(const ShaderView& vertexShader,

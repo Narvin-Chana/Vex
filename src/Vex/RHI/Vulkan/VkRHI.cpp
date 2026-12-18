@@ -595,10 +595,10 @@ std::unique_ptr<RHIGraphicsPipelineState> RHI::CreateGraphicsPipelineState(std::
     return std::make_unique<vk::VkGraphicsPipelineState>(std::move(name), key, self.ctx, *self.PSOCache);
 }
 
-std::unique_ptr<RHIComputePipelineState> RHI::CreateComputePipelineState(std::string name, const ComputePSOKey& key)
+std::unique_ptr<RHIComputePipelineState> RHI::CreateComputePipelineState(const RHIComputePipelineDesc& desc)
 {
     auto& self = Impl();
-    return std::make_unique<vk::VkComputePipelineState>(std::move(name), key, self.ctx, *self.PSOCache);
+    return std::make_unique<vk::VkComputePipelineState>(self.ctx, *self.PSOCache, desc);
 }
 
 std::unique_ptr<RHIRayTracingPipelineState> RHI::CreateRayTracingPipelineState(std::string name,
