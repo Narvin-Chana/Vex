@@ -275,8 +275,7 @@ void CommandContext::Dispatch(const ShaderView& computeShader,
     SetConstants(CommandListBindPoint::Compute, constants);
 
     // Register shader and get Pipeline if exists (if not we create it).
-    RHIComputePipelineState* pipelineState =
-        graphics->psCache->GetComputePipelineState(computeShader, deferredReleases);
+    RHIComputePipelineState* pipelineState = graphics->psCache->GetComputePipelineState(computeShader);
     if (!pipelineState)
     {
         return;
@@ -329,20 +328,8 @@ void CommandContext::TraceRays(const RayTracingShaderCollection& rayTracingShade
     SetResourceLayout(CommandListBindPoint::Compute);
     SetConstants(CommandListBindPoint::Compute, constants);
 
-    RHIRayTracingPipelineState::ShaderTableBuffers oldSBTs;
-
     RHIRayTracingPipelineState* pipelineState =
-        graphics->psCache->GetRayTracingPipelineState(rayTracingShaderCollection,
-                                                      *graphics->allocator,
-                                                      deferredReleases,
-                                                      oldSBTs);
-#if __cpp_lib_containers_ranges >= 202202L && __cpp_lib_ranges_as_rvalue >= 202207L
-    temporaryResources.append_range(oldSBTs | std::views::as_rvalue);
-#else
-    temporaryResources.insert(temporaryResources.end(),
-                              std::make_move_iterator(oldSBTs.begin()),
-                              std::make_move_iterator(oldSBTs.end()));
-#endif
+        graphics->psCache->GetRayTracingPipelineState(rayTracingShaderCollection, *graphics->allocator);
     if (!pipelineState)
     {
         return;
@@ -1069,7 +1056,7 @@ void CommandContext::ExecuteInDrawContext(const DrawResourceBinding& drawBinding
     // Reset cached states as the callback could have changed the pipeline.
     cmdList->InvalidatePipelineState();
     cachedInputAssembly = {};
-    cachedLayoutVersions = {};
+    cachedLayoutBound = {};
     SetDescriptorPool();
 }
 
@@ -1350,7 +1337,7 @@ std::optional<RHIDrawResources> CommandContext::PrepareDrawCall(DrawDesc desc,
     SetConstants(CommandListBindPoint::Graphics, constants);
 
     RHIGraphicsPipelineState* pipelineState =
-        graphics->psCache->GetGraphicsPipelineState(desc, renderTargetState, indexFormat, deferredReleases);
+        graphics->psCache->GetGraphicsPipelineState(desc, renderTargetState, indexFormat);
     if (!pipelineState)
     {
         return std::nullopt;
@@ -1393,8 +1380,7 @@ std::optional<RHIDrawResources> CommandContext::PrepareDispatchMeshCall(Dispatch
     SetResourceLayout(CommandListBindPoint::Graphics);
     SetConstants(CommandListBindPoint::Graphics, constants);
 
-    RHIGraphicsPipelineState* pipelineState =
-        graphics->psCache->GetGraphicsPipelineState(desc, renderTargetState, deferredReleases);
+    RHIGraphicsPipelineState* pipelineState = graphics->psCache->GetGraphicsPipelineState(desc, renderTargetState);
     if (!pipelineState)
     {
         return std::nullopt;
@@ -1481,11 +1467,11 @@ void CommandContext::SetDescriptorPool() const
 void CommandContext::SetResourceLayout(CommandListBindPoint bindPoint)
 {
     RHIResourceLayout& resourceLayout = *graphics->psCache->resourceLayout;
-    if (std::optional<u32>& boundVersion = cachedLayoutVersions[std::to_underlying(bindPoint)];
-        boundVersion != resourceLayout.version)
+    bool& bound = cachedLayoutBound[std::to_underlying(bindPoint)];
+    if (!bound)
     {
         cmdList->SetLayout(bindPoint, resourceLayout);
-        boundVersion = resourceLayout.version;
+        bound = true;
     }
 }
 

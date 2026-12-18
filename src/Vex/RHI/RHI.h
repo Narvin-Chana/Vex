@@ -11,6 +11,7 @@
 #include <Vex/Core/PhysicalDevice.h>
 #include <Vex/Core/Platform/PlatformWindow.h>
 #include <Vex/Core/QueueType.h>
+#include <Vex/Core/TextureSampler.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 
 #include <Vex/RHI/RHIFwd.h>
@@ -74,7 +75,8 @@ public:
     std::unique_ptr<RHIComputePipelineState> CreateComputePipelineState(std::string name, const ComputePSOKey& key);
     std::unique_ptr<RHIRayTracingPipelineState> CreateRayTracingPipelineState(std::string name,
                                                                               const RayTracingPSOKey& key);
-    std::unique_ptr<RHIResourceLayout> CreateResourceLayout(RHIDescriptorPool& descriptorPool);
+    std::unique_ptr<RHIResourceLayout> CreateResourceLayout(RHIDescriptorPool& descriptorPool,
+                                                            Span<const StaticTextureSampler> staticSamplers);
 
     std::unique_ptr<RHITexture> CreateTexture(RHIAllocator& allocator, const TextureDesc& desc);
     std::unique_ptr<RHIBuffer> CreateBuffer(RHIAllocator& allocator, const BufferDesc& desc);

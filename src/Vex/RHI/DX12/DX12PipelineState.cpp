@@ -6,7 +6,6 @@
 #include <Vex/Core/ShaderView.h>
 
 #include <Vex/RHI/DX12/DX12AccelerationStructure.h>
-#include <Vex/RHI/DX12/DX12DeferredRelease.h>
 #include <Vex/RHI/DX12/DX12Formats.h>
 #include <Vex/RHI/DX12/DX12GraphicsPipeline.h>
 #include <Vex/RHI/DX12/DX12PipelineState.h>
@@ -191,7 +190,6 @@ void DX12GraphicsPipelineState::CreatePipelineState(CD3DX12_PIPELINE_STATE_STREA
     chk << ctx->device->CreatePipelineState(&streamDesc, IID_PPV_ARGS(&graphicsPSO));
 
     // Update versions for staleness purposes.
-    rootSignatureVersion = resourceLayout.version;
 
     if (ctx->settings->creation.enableNamedGPUResources)
     {
@@ -448,7 +446,6 @@ RHIRayTracingPipelineState::ShaderTableBuffers RHIRayTracingPipelineState::Compi
 
     ShaderTableBuffers oldShaderTables = self.CreateShaderTables(allocator);
 
-    rootSignatureVersion = resourceLayout.version;
 
     if (self.ctx->settings->creation.enableNamedGPUResources)
     {
@@ -456,16 +453,6 @@ RHIRayTracingPipelineState::ShaderTableBuffers RHIRayTracingPipelineState::Compi
     }
 
     return oldShaderTables;
-}
-
-void RHIRayTracingPipelineState::Cleanup(std::vector<std::unique_ptr<RHIObject>>& deferredReleases)
-{
-    auto& self = Impl();
-    // Shader tables are kept, Compile() returns their buffers so that their allocations are correctly freed.
-    if (self.stateObject)
-    {
-        deferredReleases.emplace_back(std::make_unique<dx12::DX12DeferredRelease>(std::move(self.stateObject)));
-    }
 }
 
 void RHIComputePipelineState::Compile(const ShaderView& computeShader, RHIResourceLayout& resourceLayout)
@@ -481,20 +468,10 @@ void RHIComputePipelineState::Compile(const ShaderView& computeShader, RHIResour
     chk << self.ctx->device->CreateComputePipelineState(&desc, IID_PPV_ARGS(&self.computePSO));
 
     // Update versions for staleness purposes.
-    rootSignatureVersion = resourceLayout.version;
 
     if (self.ctx->settings->creation.enableNamedGPUResources)
     {
         chk << self.computePSO->SetName(PlatformUtil::StringToWString(name).c_str());
-    }
-}
-
-void RHIComputePipelineState::Cleanup(std::vector<std::unique_ptr<RHIObject>>& deferredReleases)
-{
-    auto& self = Impl();
-    if (self.computePSO)
-    {
-        deferredReleases.emplace_back(std::make_unique<dx12::DX12DeferredRelease>(std::move(self.computePSO)));
     }
 }
 
@@ -529,15 +506,6 @@ void RHIGraphicsPipelineState::Compile(const ShaderView& meshShader,
         stream.PS = CD3DX12_SHADER_BYTECODE(pixelShader->bytecode.data(), pixelShader->bytecode.size());
     }
     self.CreatePipelineState(stream, resourceLayout);
-}
-
-void RHIGraphicsPipelineState::Cleanup(std::vector<std::unique_ptr<RHIObject>>& deferredReleases)
-{
-    auto& self = Impl();
-    if (self.graphicsPSO)
-    {
-        deferredReleases.emplace_back(std::make_unique<dx12::DX12DeferredRelease>(std::move(self.graphicsPSO)));
-    }
 }
 
 std::size_t RHIGraphicsPipelineState::Hasher::operator()(const Key& key) const

@@ -10,19 +10,19 @@
 namespace vex
 {
 
-PipelineStateCache::PipelineStateCache(NonNullPtr<RHI> rhi, RHIDescriptorPool& descriptorPool)
-    : resourceLayout(rhi->CreateResourceLayout(descriptorPool))
+PipelineStateCache::PipelineStateCache(NonNullPtr<RHI> rhi,
+                                       RHIDescriptorPool& descriptorPool,
+                                       Span<const StaticTextureSampler> staticSamplers)
+    : resourceLayout(rhi->CreateResourceLayout(descriptorPool, staticSamplers))
     , rhi(rhi)
 {
 }
 
 PipelineStateCache::~PipelineStateCache() = default;
 
-RHIGraphicsPipelineState* PipelineStateCache::GetGraphicsPipelineState(
-    const DrawDesc& drawDesc,
-    const RenderTargetState& renderTargetState,
-    std::optional<IndexFormat> indexFormat,
-    std::vector<std::unique_ptr<RHIObject>>& deferredReleases)
+RHIGraphicsPipelineState* PipelineStateCache::GetGraphicsPipelineState(const DrawDesc& drawDesc,
+                                                                       const RenderTargetState& renderTargetState,
+                                                                       std::optional<IndexFormat> indexFormat)
 {
     if ((drawDesc.pixelShader && drawDesc.pixelShader->IsErrored()) || drawDesc.vertexShader.IsErrored())
     {
@@ -35,26 +35,15 @@ RHIGraphicsPipelineState* PipelineStateCache::GetGraphicsPipelineState(
     {
         std::string psName =
             PSOUtil::GetGraphicsPSOName(drawDesc, renderTargetState, graphicsPSCache.hash_function()(key));
-        it = graphicsPSCache.emplace(key, rhi->CreateGraphicsPipelineState(std::move(psName), key)).first;
+        std::unique_ptr<RHIGraphicsPipelineState> ps = rhi->CreateGraphicsPipelineState(std::move(psName), key);
+        ps->Compile(drawDesc.vertexShader, drawDesc.pixelShader ? &*drawDesc.pixelShader : nullptr, *resourceLayout);
+        it = graphicsPSCache.emplace(key, std::move(ps)).first;
     }
-    RHIGraphicsPipelineState& ps = *it->second;
-
-    bool pipelineStateStale = false;
-    pipelineStateStale |= resourceLayout->version > ps.rootSignatureVersion;
-    if (pipelineStateStale)
-    {
-        // Avoid PSO being destroyed while frame is in flight.
-        ps.Cleanup(deferredReleases);
-        ps.Compile(drawDesc.vertexShader, drawDesc.pixelShader ? &*drawDesc.pixelShader : nullptr, *resourceLayout);
-    }
-
-    return &ps;
+    return it->second.get();
 }
 
-RHIGraphicsPipelineState* PipelineStateCache::GetGraphicsPipelineState(
-    const DispatchMeshDesc& drawDesc,
-    const RenderTargetState& renderTargetState,
-    std::vector<std::unique_ptr<RHIObject>>& deferredReleases)
+RHIGraphicsPipelineState* PipelineStateCache::GetGraphicsPipelineState(const DispatchMeshDesc& drawDesc,
+                                                                       const RenderTargetState& renderTargetState)
 {
     if (drawDesc.meshShader.IsErrored() ||
         (drawDesc.amplificationShader && drawDesc.amplificationShader->IsErrored()) ||
@@ -69,27 +58,17 @@ RHIGraphicsPipelineState* PipelineStateCache::GetGraphicsPipelineState(
     {
         std::string psName =
             PSOUtil::GetGraphicsPSOName(drawDesc, renderTargetState, graphicsPSCache.hash_function()(key));
-        it = graphicsPSCache.emplace(key, rhi->CreateGraphicsPipelineState(std::move(psName), key)).first;
+        std::unique_ptr<RHIGraphicsPipelineState> ps = rhi->CreateGraphicsPipelineState(std::move(psName), key);
+        ps->Compile(drawDesc.meshShader,
+                    drawDesc.amplificationShader ? &*drawDesc.amplificationShader : nullptr,
+                    drawDesc.pixelShader ? &*drawDesc.pixelShader : nullptr,
+                    *resourceLayout);
+        it = graphicsPSCache.emplace(key, std::move(ps)).first;
     }
-    RHIGraphicsPipelineState& ps = *it->second;
-
-    bool pipelineStateStale = false;
-    pipelineStateStale |= resourceLayout->version > ps.rootSignatureVersion;
-    if (pipelineStateStale)
-    {
-        // Avoid PSO being destroyed while frame is in flight.
-        ps.Cleanup(deferredReleases);
-        ps.Compile(drawDesc.meshShader,
-                   drawDesc.amplificationShader ? &*drawDesc.amplificationShader : nullptr,
-                   drawDesc.pixelShader ? &*drawDesc.pixelShader : nullptr,
-                   *resourceLayout);
-    }
-
-    return &ps;
+    return it->second.get();
 }
 
-RHIComputePipelineState* PipelineStateCache::GetComputePipelineState(
-    const ShaderView& computeShader, std::vector<std::unique_ptr<RHIObject>>& deferredReleases)
+RHIComputePipelineState* PipelineStateCache::GetComputePipelineState(const ShaderView& computeShader)
 {
     if (computeShader.IsErrored())
     {
@@ -101,28 +80,15 @@ RHIComputePipelineState* PipelineStateCache::GetComputePipelineState(
     if (it == computePSCache.end())
     {
         std::string psName = PSOUtil::GetComputePSOName(computeShader, computePSCache.hash_function()(key));
-        it = computePSCache.emplace(key, rhi->CreateComputePipelineState(std::move(psName), key)).first;
+        std::unique_ptr<RHIComputePipelineState> ps = rhi->CreateComputePipelineState(std::move(psName), key);
+        ps->Compile(computeShader, *resourceLayout);
+        it = computePSCache.emplace(key, std::move(ps)).first;
     }
-    RHIComputePipelineState& ps = *it->second;
-
-    // Recompile PSO if any associated data has changed.
-    bool pipelineStateStale = false;
-    pipelineStateStale |= resourceLayout->version > ps.rootSignatureVersion;
-    if (pipelineStateStale)
-    {
-        // Avoids PSO being destroyed while frame is in flight.
-        ps.Cleanup(deferredReleases);
-        ps.Compile(computeShader, *resourceLayout);
-    }
-
-    return &ps;
+    return it->second.get();
 }
 
 RHIRayTracingPipelineState* PipelineStateCache::GetRayTracingPipelineState(
-    const RayTracingShaderCollection& shaderCollection,
-    RHIAllocator& allocator,
-    std::vector<std::unique_ptr<RHIObject>>& deferredReleases,
-    RHIRayTracingPipelineState::ShaderTableBuffers& oldBuffers)
+    const RayTracingShaderCollection& shaderCollection, RHIAllocator& allocator)
 {
     if (std::ranges::any_of(shaderCollection.rayGenerationShaders,
                             [](const ShaderView& view) { return view.IsErrored(); }) ||
@@ -147,21 +113,12 @@ RHIRayTracingPipelineState* PipelineStateCache::GetRayTracingPipelineState(
     if (it == rayTracingPSCache.end())
     {
         std::string psName = PSOUtil::GetRayTracingPSOName(shaderCollection, rayTracingPSCache.hash_function()(key));
-        it = rayTracingPSCache.emplace(key, rhi->CreateRayTracingPipelineState(std::move(psName), key)).first;
+        std::unique_ptr<RHIRayTracingPipelineState> ps = rhi->CreateRayTracingPipelineState(std::move(psName), key);
+        ps->Compile(shaderCollection, *resourceLayout, allocator);
+        it = rayTracingPSCache.emplace(key, std::move(ps)).first;
     }
 
-    RHIRayTracingPipelineState& ps = *it->second;
-    // Recompile PSO if any associated data has changed.
-    bool pipelineStateStale = false;
-    pipelineStateStale |= resourceLayout->version > ps.rootSignatureVersion;
-    if (pipelineStateStale)
-    {
-        // Avoids PSO being destroyed while frame is in flight.
-        ps.Cleanup(deferredReleases);
-        oldBuffers = ps.Compile(shaderCollection, *resourceLayout, allocator);
-    }
-
-    return &ps;
+    return it->second.get();
 }
 
 } // namespace vex

@@ -2,6 +2,9 @@
 
 #include <unordered_map>
 
+#include <Vex/Core/Containers/Span.h>
+#include <Vex/Core/TextureSampler.h>
+
 #include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHIPipelineState.h>
 #include <Vex/RHI/RHIResourceLayout.h>
@@ -13,7 +16,9 @@ namespace vex
 class PipelineStateCache
 {
 public:
-    PipelineStateCache(NonNullPtr<RHI> rhi, RHIDescriptorPool& descriptorPool);
+    PipelineStateCache(NonNullPtr<RHI> rhi,
+                       RHIDescriptorPool& descriptorPool,
+                       Span<const StaticTextureSampler> staticSamplers);
     ~PipelineStateCache();
 
     PipelineStateCache(PipelineStateCache&&) = default;
@@ -21,17 +26,12 @@ public:
 
     RHIGraphicsPipelineState* GetGraphicsPipelineState(const DrawDesc& drawDesc,
                                                        const RenderTargetState& renderTargetState,
-                                                       std::optional<IndexFormat> indexFormat,
-                                                       std::vector<std::unique_ptr<RHIObject>>& deferredReleases);
+                                                       std::optional<IndexFormat> indexFormat);
     RHIGraphicsPipelineState* GetGraphicsPipelineState(const DispatchMeshDesc& drawDesc,
-                                                       const RenderTargetState& renderTargetState,
-                                                       std::vector<std::unique_ptr<RHIObject>>& deferredReleases);
-    RHIComputePipelineState* GetComputePipelineState(const ShaderView& computeShader,
-                                                     std::vector<std::unique_ptr<RHIObject>>& deferredReleases);
+                                                       const RenderTargetState& renderTargetState);
+    RHIComputePipelineState* GetComputePipelineState(const ShaderView& computeShader);
     RHIRayTracingPipelineState* GetRayTracingPipelineState(const RayTracingShaderCollection& shaderCollection,
-                                                           RHIAllocator& allocator,
-                                                           std::vector<std::unique_ptr<RHIObject>>& deferredReleases,
-                                                           RHIRayTracingPipelineState::ShaderTableBuffers& oldBuffers);
+                                                           RHIAllocator& allocator);
 
     std::unique_ptr<RHIResourceLayout> resourceLayout;
 

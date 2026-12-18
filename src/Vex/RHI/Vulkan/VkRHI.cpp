@@ -608,9 +608,10 @@ std::unique_ptr<RHIRayTracingPipelineState> RHI::CreateRayTracingPipelineState(s
     return std::make_unique<vk::VkRayTracingPipelineState>(std::move(name), key, self.ctx, *self.PSOCache);
 }
 
-std::unique_ptr<RHIResourceLayout> RHI::CreateResourceLayout(RHIDescriptorPool& descriptorPool)
+std::unique_ptr<RHIResourceLayout> RHI::CreateResourceLayout(RHIDescriptorPool& descriptorPool,
+                                                             Span<const StaticTextureSampler> staticSamplers)
 {
-    return std::make_unique<vk::VkResourceLayout>(Impl().ctx, descriptorPool.Impl());
+    return std::make_unique<vk::VkResourceLayout>(Impl().ctx, descriptorPool.Impl(), staticSamplers);
 }
 
 std::unique_ptr<RHITexture> RHI::CreateTexture(RHIAllocator& allocator, const TextureDesc& desc)

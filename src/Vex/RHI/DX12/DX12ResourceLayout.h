@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Vex/Core/Containers/Span.h>
+#include <Vex/Core/TextureSampler.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 
 #include <Vex/RHI/RHIResourceLayout.h>
@@ -13,7 +15,7 @@ struct DX12GPUContext;
 class DX12ResourceLayout final : public RHIResourceLayout
 {
 public:
-    explicit DX12ResourceLayout(NonNullPtr<DX12GPUContext> ctx);
+    DX12ResourceLayout(NonNullPtr<DX12GPUContext> ctx, Span<const StaticTextureSampler> staticSamplers);
     ~DX12ResourceLayout() override;
 
     const ComPtr<ID3D12RootSignature>& GetRootSignature() const;

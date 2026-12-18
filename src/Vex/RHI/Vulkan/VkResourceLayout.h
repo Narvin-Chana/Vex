@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Vex/Core/Containers/Span.h>
+#include <Vex/Core/TextureSampler.h>
 #include <Vex/Core/Utility/MaybeUninitialized.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 
@@ -16,14 +18,16 @@ struct VkGPUContext;
 class VkResourceLayout final : public RHIResourceLayout
 {
 public:
-    VkResourceLayout(NonNullPtr<VkGPUContext> ctx, NonNullPtr<VkDescriptorPool> descriptorPool);
+    VkResourceLayout(NonNullPtr<VkGPUContext> ctx,
+                     NonNullPtr<VkDescriptorPool> descriptorPool,
+                     Span<const StaticTextureSampler> staticSamplers);
 
     ::vk::PipelineLayout GetPipelineLayout() const;
     ::vk::DescriptorSet GetStaticSamplerDescriptorSet() const;
 
     static ::vk::ShaderStageFlags GetPushConstantStageFlags();
 
-    ::vk::UniquePipelineLayout CreateLayout();
+    ::vk::UniquePipelineLayout CreateLayout(Span<const StaticTextureSampler> staticSamplers);
     MaybeUninitialized<VkDescriptorSet> samplerSet;
     std::vector<::vk::UniqueSampler> vkSamplers;
 

@@ -31,8 +31,6 @@ public:
     RHIGraphicsPipelineState(RHIGraphicsPipelineState&&) = delete;
     RHIGraphicsPipelineState& operator=(RHIGraphicsPipelineState&&) = delete;
 
-    void Cleanup(std::vector<std::unique_ptr<RHIObject>>& deferredReleases);
-
     void Compile(const ShaderView& vertexShader, const ShaderView* pixelShader, RHIResourceLayout& resourceLayout);
 
     void Compile(const ShaderView& meshShader,
@@ -42,7 +40,6 @@ public:
 
     std::string name;
     Key key;
-    u32 rootSignatureVersion = 0;
 
 protected:
     explicit RHIGraphicsPipelineState(std::string name, Key key)
@@ -62,11 +59,8 @@ public:
     RHIComputePipelineState(RHIComputePipelineState&&) = delete;
     RHIComputePipelineState& operator=(RHIComputePipelineState&&) = delete;
     void Compile(const ShaderView& computeShader, RHIResourceLayout& resourceLayout);
-    void Cleanup(std::vector<std::unique_ptr<RHIObject>>& deferredReleases);
-
     std::string name;
     Key key;
-    u32 rootSignatureVersion = 0;
 
 protected:
     explicit RHIComputePipelineState(std::string name, Key key)
@@ -90,11 +84,8 @@ public:
     ShaderTableBuffers Compile(const RayTracingShaderCollection& shaderCollection,
                                RHIResourceLayout& resourceLayout,
                                RHIAllocator& allocator);
-    void Cleanup(std::vector<std::unique_ptr<RHIObject>>& deferredReleases);
-
     std::string name;
     Key key;
-    u32 rootSignatureVersion = 0;
 
 protected:
     explicit RHIRayTracingPipelineState(std::string name, Key key)
