@@ -211,9 +211,9 @@ std::unique_ptr<RHIGraphicsPipelineState> RHI::CreateGraphicsPipelineState(std::
     return std::make_unique<dx12::DX12GraphicsPipelineState>(Impl().ctx, std::move(name), key);
 }
 
-std::unique_ptr<RHIComputePipelineState> RHI::CreateComputePipelineState(std::string name, const ComputePSOKey& key)
+std::unique_ptr<RHIComputePipelineState> RHI::CreateComputePipelineState(const RHIComputePipelineDesc& desc)
 {
-    return std::make_unique<dx12::DX12ComputePipelineState>(Impl().ctx, std::move(name), key);
+    return std::make_unique<dx12::DX12ComputePipelineState>(Impl().ctx, desc);
 }
 
 std::unique_ptr<RHIRayTracingPipelineState> RHI::CreateRayTracingPipelineState(std::string name,

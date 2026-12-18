@@ -23,4 +23,6 @@ class RHISwapChain;
 class RHITexture;
 class RHITimestampQueryPool;
 
+struct RHIComputePipelineDesc;
+
 } // namespace vex

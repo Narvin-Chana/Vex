@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -15,6 +16,13 @@
 
 namespace vex
 {
+
+struct RHIComputePipelineDesc
+{
+    std::string name;
+    ShaderView computeShader;
+    RHIResourceLayout& layout;
+};
 
 class RHIGraphicsPipelineState : public RHIObject
 {
@@ -52,22 +60,13 @@ protected:
 class RHIComputePipelineState : public RHIObject
 {
 public:
-    using Key = ComputePSOKey;
-
     RHIComputePipelineState(const RHIComputePipelineState&) = delete;
     RHIComputePipelineState& operator=(const RHIComputePipelineState&) = delete;
     RHIComputePipelineState(RHIComputePipelineState&&) = delete;
     RHIComputePipelineState& operator=(RHIComputePipelineState&&) = delete;
-    void Compile(const ShaderView& computeShader, RHIResourceLayout& resourceLayout);
-    std::string name;
-    Key key;
 
 protected:
-    explicit RHIComputePipelineState(std::string name, Key key)
-        : name{ std::move(name) }
-        , key{ std::move(key) }
-    {
-    }
+    RHIComputePipelineState() = default;
 };
 
 class RHIRayTracingPipelineState : public RHIObject

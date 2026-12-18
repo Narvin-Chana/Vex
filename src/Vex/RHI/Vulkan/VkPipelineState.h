@@ -31,15 +31,11 @@ public:
 class VkComputePipelineState final : public RHIComputePipelineState
 {
 public:
-    VkComputePipelineState(std::string name,
-                           const Key& key,
-                           NonNullPtr<VkGPUContext> ctx,
-                           ::vk::PipelineCache psoCache);
+    VkComputePipelineState(NonNullPtr<VkGPUContext> ctx,
+                           ::vk::PipelineCache psoCache,
+                           const RHIComputePipelineDesc& desc);
 
     ::vk::UniquePipeline computePipeline;
-
-    NonNullPtr<VkGPUContext> ctx;
-    ::vk::PipelineCache psoCache;
 };
 
 class VkRayTracingPipelineState final : public RHIRayTracingPipelineState

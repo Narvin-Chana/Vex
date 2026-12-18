@@ -31,11 +31,9 @@ public:
 class DX12ComputePipelineState final : public RHIComputePipelineState
 {
 public:
-    DX12ComputePipelineState(NonNullPtr<DX12GPUContext> ctx, std::string name, const Key& key);
+    DX12ComputePipelineState(NonNullPtr<DX12GPUContext> ctx, const RHIComputePipelineDesc& desc);
 
     ComPtr<ID3D12PipelineState> computePSO;
-
-    NonNullPtr<DX12GPUContext> ctx;
 };
 
 class DX12RayTracingPipelineState final : public RHIRayTracingPipelineState

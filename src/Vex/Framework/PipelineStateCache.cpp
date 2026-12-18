@@ -84,9 +84,11 @@ RHIComputePipelineState* PipelineStateCache::GetComputePipelineState(const Shade
     if (it == computePSCache.end())
     {
         std::string psName = PSOUtil::GetComputePSOName(computeShader, computePSCache.hash_function()(key));
-        std::unique_ptr<RHIComputePipelineState> ps = rhi->CreateComputePipelineState(std::move(psName), key);
-        ps->Compile(computeShader, *resourceLayout);
-        it = computePSCache.emplace(key, std::move(ps)).first;
+        it = computePSCache
+                 .emplace(key,
+                          rhi->CreateComputePipelineState(
+                              { .name = std::move(psName), .computeShader = computeShader, .layout = *resourceLayout }))
+                 .first;
     }
     return it->second.get();
 }
