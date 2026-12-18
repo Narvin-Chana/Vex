@@ -1,7 +1,6 @@
 #pragma once
 
 #include <string>
-#include <vector>
 
 #include <Vex/Core/Types.h>
 
@@ -77,8 +76,5 @@ struct PhysicalDeviceInfo
         return other.deviceName == deviceName;
     }
 };
-
-// Lists the GPUs which a Graphics can be created on.
-std::vector<PhysicalDeviceInfo> GetSupportedDevices();
 
 } // namespace vex

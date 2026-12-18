@@ -128,11 +128,11 @@ namespace vex
 {
 
 const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupBLASBuild(RHIAllocator& allocator,
-                                                                                  const RHIBLASBuildDesc& tlasBuildDesc)
+                                                                                  const RHIBLASBuildDesc& blasBuildDesc)
 {
     auto& self = Impl();
     VEX_ASSERT(!accelerationStructure, "Cannot call setup when the acceleration structure is already setup!");
-    self.InitRayTracingGeometryDesc(tlasBuildDesc);
+    self.InitRayTracingGeometryDesc(blasBuildDesc);
 
     D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS buildInputs{
         .Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL,

@@ -31,7 +31,7 @@ class VkAllocator final : public RHIAllocator
 {
 public:
     VkAllocator(NonNullPtr<VkGPUContext> ctx);
-    ~VkAllocator();
+    ~VkAllocator() override;
 
     std::pair<::vk::DeviceMemory, Allocation> AllocateResource(ResourceMemoryLocality memLocality,
                                                                const ::vk::MemoryRequirements& memReq);

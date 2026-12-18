@@ -5,7 +5,6 @@
 #include <vector>
 
 #include <Vex/Core/AccelerationStructure.h>
-#include <Vex/Core/Utility/MaybeUninitialized.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 
 #include <Vex/RHI/RHIBindings.h>
@@ -85,7 +84,7 @@ public:
     }
 
     const RHIAccelerationStructureBuildInfo& SetupBLASBuild(RHIAllocator& allocator,
-                                                            const RHIBLASBuildDesc& tlasBuildDesc);
+                                                            const RHIBLASBuildDesc& blasBuildDesc);
     const RHIAccelerationStructureBuildInfo& SetupTLASBuild(RHIAllocator& allocator,
                                                             const RHITLASBuildDesc& tlasBuildDesc);
 

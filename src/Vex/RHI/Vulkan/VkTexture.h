@@ -9,10 +9,6 @@
 
 #include <Vex/RHI/Vulkan/VkHeaders.h>
 
-namespace vex
-{
-struct RHITextureBinding;
-}
 namespace vex::vk
 {
 
@@ -29,7 +25,6 @@ namespace VkTextureUtil
 namespace vex::vk
 {
 struct VkGPUContext;
-class VkDescriptorPool;
 
 class VkTexture final : public RHITexture
 {

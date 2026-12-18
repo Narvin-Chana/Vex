@@ -2,7 +2,6 @@
 
 #include <Vex/Core/Utility/NonNullPtr.h>
 
-#include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHISwapChain.h>
 
 #include <Vex/RHI/Vulkan/VkGPUContext.h>
@@ -30,7 +29,6 @@ struct VkSwapChainSupportDetails
 
 class VkSwapChain final : public RHISwapChain
 {
-public:
 public:
     VkSwapChain(NonNullPtr<VkGPUContext> ctx, SwapChainDesc& desc, const PlatformWindow& platformWindow);
 

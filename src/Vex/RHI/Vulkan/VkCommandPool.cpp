@@ -1,13 +1,10 @@
 ﻿#include "VkCommandPool.h"
 
-#include <Vex/Core/Utility/Formattable.h>
-
 #include <Vex/RHI/Vulkan/VkCommandList.h>
 #include <Vex/RHI/Vulkan/VkCommandQueue.h>
+#include <Vex/RHI/Vulkan/VkDebug.h>
 #include <Vex/RHI/Vulkan/VkErrorHandler.h>
-#include <Vex/RHI/Vulkan/VkFence.h>
 #include <Vex/RHI/Vulkan/VkGPUContext.h>
-#include <Vex/RHI/Vulkan/VkRHI.h>
 
 namespace vex::vk
 {
@@ -29,43 +26,22 @@ VkCommandPool::VkCommandPool(RHI& rhi,
 namespace vex
 {
 
-NonNullPtr<RHICommandList> RHICommandPool::GetOrCreateCommandList(QueueType queueType)
+std::unique_ptr<RHICommandList> RHICommandPool::CreateCommandList(QueueType queueType, std::string_view name)
 {
-    const std::scoped_lock lock{ *mutex };
+    auto& self = Impl();
+    ::vk::UniqueCommandPool commandPool = VEX_VK_CHECK <<= self.ctx->device->createCommandPoolUnique({
+        .flags = ::vk::CommandPoolCreateFlagBits::eResetCommandBuffer,
+        .queueFamilyIndex = self.queueFamilies[queueType],
+    });
+    auto allocatedBuffers = VEX_VK_CHECK <<= self.ctx->device->allocateCommandBuffersUnique({
+        .commandPool = *commandPool,
+        .level = ::vk::CommandBufferLevel::ePrimary,
+        .commandBufferCount = 1,
+    });
+    ::vk::UniqueCommandBuffer commandBuffer = std::move(allocatedBuffers[0]);
+    vk::SetDebugName(*self.ctx, *commandBuffer, std::string(name).c_str());
 
-    RHICommandList* cmdListPtr;
-
-    auto& commandLists = GetCommandLists(queueType);
-    if (auto res = std::ranges::find_if(commandLists,
-                                        [](const std::unique_ptr<RHICommandList>& cmdList)
-                                        { return cmdList->GetState() == RHICommandListState::Available; });
-        res != commandLists.end())
-    {
-        cmdListPtr = res->get();
-    }
-    else
-    {
-        ::vk::UniqueCommandPool commandPool = VEX_VK_CHECK <<= Impl().ctx->device->createCommandPoolUnique({
-            .flags = ::vk::CommandPoolCreateFlagBits::eResetCommandBuffer,
-            .queueFamilyIndex = Impl().queueFamilies[queueType],
-        });
-        auto allocatedBuffers = VEX_VK_CHECK <<= Impl().ctx->device->allocateCommandBuffersUnique({
-            .commandPool = *commandPool,
-            .level = ::vk::CommandBufferLevel::ePrimary,
-            .commandBufferCount = 1,
-        });
-        ::vk::UniqueCommandBuffer newBuffer = std::move(allocatedBuffers[0]);
-
-        commandLists.push_back(
-            std::make_unique<vk::VkCommandList>(Impl().ctx, std::move(commandPool), std::move(newBuffer), queueType));
-        cmdListPtr = commandLists.back().get();
-        VEX_LOG(Verbose, "Created new commandlist for queue {}", queueType);
-    }
-
-    VEX_ASSERT(cmdListPtr != nullptr);
-    cmdListPtr->SetState(RHICommandListState::Recording);
-
-    return NonNullPtr(cmdListPtr);
+    return std::make_unique<vk::VkCommandList>(self.ctx, std::move(commandPool), std::move(commandBuffer), queueType);
 }
 
 } // namespace vex

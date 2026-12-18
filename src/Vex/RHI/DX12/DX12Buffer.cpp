@@ -153,7 +153,6 @@ void RHIBuffer::AllocateBindlessHandle(RHIDescriptorPool& descriptorPool,
 {
     auto& self = Impl();
     auto& device = self.ctx->device;
-    auto& buffer = self.buffer;
 
     BufferBindingUsage usage = viewDesc.usage;
     const bool isCBV = usage == BufferBindingUsage::UniformBuffer;
@@ -175,7 +174,7 @@ void RHIBuffer::AllocateBindlessHandle(RHIDescriptorPool& descriptorPool,
                   "DX12 requires that constant buffer locations be aligned to 256. If you want more precise offsets, "
                   "use a raw ByteAddressBuffer to access your resource!");
         D3D12_CONSTANT_BUFFER_VIEW_DESC cbvDesc{};
-        cbvDesc.BufferLocation = buffer->GetGPUVirtualAddress() + viewDesc.region.byteOffset;
+        cbvDesc.BufferLocation = self.buffer->GetGPUVirtualAddress() + viewDesc.region.byteOffset;
         cbvDesc.SizeInBytes =
             ByteUtil::AlignUp<u64>(viewDesc.region.GetByteSize(desc), D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT);
         device->CreateConstantBufferView(&cbvDesc, cpuHandle);
@@ -208,7 +207,7 @@ void RHIBuffer::AllocateBindlessHandle(RHIDescriptorPool& descriptorPool,
             break;
         }
 
-        device->CreateShaderResourceView(buffer.Get(), &srvDesc, cpuHandle);
+        device->CreateShaderResourceView(self.buffer.Get(), &srvDesc, cpuHandle);
     }
     else if (isAccelerationStructure)
     {
@@ -248,7 +247,7 @@ void RHIBuffer::AllocateBindlessHandle(RHIDescriptorPool& descriptorPool,
             break;
         }
 
-        device->CreateUnorderedAccessView(buffer.Get(), nullptr, &uavDesc, cpuHandle);
+        device->CreateUnorderedAccessView(self.buffer.Get(), nullptr, &uavDesc, cpuHandle);
     }
 }
 

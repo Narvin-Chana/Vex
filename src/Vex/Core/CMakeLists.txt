@@ -1,10 +1,10 @@
 add_library(VexCore OBJECT
     Buffer.cpp
     Formats.cpp
+    Logger.cpp
     MappedMemory.cpp
     ResourceCopy.cpp
     Texture.cpp
-    Logger.cpp
     Utility/Hash.cpp
     Utility/SHA1.cpp
 )

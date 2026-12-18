@@ -46,6 +46,7 @@ public:
     ~RHI() override;
 
     static std::unique_ptr<RHI> CreateBackend(const CreateRHIDesc& desc);
+    static std::vector<PhysicalDeviceInfo> GetSupportedDevices();
     std::vector<std::unique_ptr<RHIPhysicalDevice>> EnumeratePhysicalDevices();
 
     void InitDevice(std::unique_ptr<RHIPhysicalDevice> selectedDevice);

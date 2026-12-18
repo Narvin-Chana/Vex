@@ -4,11 +4,6 @@
 
 #include <Vex/RHI/DX12/DX12Headers.h>
 
-namespace vex
-{
-struct BufferDesc;
-} // namespace vex
-
 namespace vex::dx12
 {
 

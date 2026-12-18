@@ -118,17 +118,14 @@ const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupBLASBuil
                                                                                   const RHIBLASBuildDesc& desc)
 {
     auto& self = Impl();
-    auto& geometries = self.geometries;
-    auto& ranges = self.ranges;
-    auto& geometryCount = self.geometryCount;
 
-    geometries.clear();
-    ranges.clear();
-    geometryCount.clear();
+    self.geometries.clear();
+    self.ranges.clear();
+    self.geometryCount.clear();
 
-    geometries.reserve(desc.geometries.size());
-    ranges.reserve(desc.geometries.size());
-    geometryCount.reserve(desc.geometries.size());
+    self.geometries.reserve(desc.geometries.size());
+    self.ranges.reserve(desc.geometries.size());
+    self.geometryCount.reserve(desc.geometries.size());
 
     for (const RHIBLASGeometryDesc& geom : desc.geometries)
     {
@@ -162,7 +159,7 @@ const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupBLASBuil
                 triangleCount = indexCount / 3;
             }
 
-            geometryCount.push_back(triangleCount);
+            self.geometryCount.push_back(triangleCount);
 
             geometry = ::vk::AccelerationStructureGeometryKHR{
                 .geometryType = ::vk::GeometryTypeKHR::eTriangles,
@@ -179,7 +176,7 @@ const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupBLASBuil
                 },
             };
 
-            ranges.push_back(::vk::AccelerationStructureBuildRangeInfoKHR{
+            self.ranges.push_back(::vk::AccelerationStructureBuildRangeInfoKHR{
                 .primitiveCount = triangleCount,
                 .primitiveOffset =
                     static_cast<u32>(geom.indexBufferView ? geom.indexBufferView->view.region.byteOffset : 0),
@@ -203,8 +200,8 @@ const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupBLASBuil
             };
 
             const u32 aabbCount = geom.aabbBufferView->view.GetElementCount(geom.aabbBufferView->buffer->GetDesc());
-            geometryCount.push_back(aabbCount);
-            ranges.push_back(::vk::AccelerationStructureBuildRangeInfoKHR{
+            self.geometryCount.push_back(aabbCount);
+            self.ranges.push_back(::vk::AccelerationStructureBuildRangeInfoKHR{
                 .primitiveCount = aabbCount,
                 .primitiveOffset = static_cast<u32>(geom.aabbBufferView->view.region.byteOffset),
             });
@@ -212,7 +209,7 @@ const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupBLASBuil
 
         geometry.flags = vk::GeometryFlagsToVkGeometryFlags(geom.flags);
 
-        geometries.push_back(geometry);
+        self.geometries.push_back(geometry);
     }
 
     self.BuildAccelerationStructure(::vk::AccelerationStructureTypeKHR::eBottomLevel, allocator);
@@ -224,17 +221,14 @@ const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupTLASBuil
                                                                                   const RHITLASBuildDesc& desc)
 {
     auto& self = Impl();
-    auto& geometries = self.geometries;
-    auto& ranges = self.ranges;
-    auto& geometryCount = self.geometryCount;
 
-    geometries.clear();
-    ranges.clear();
-    geometryCount.clear();
+    self.geometries.clear();
+    self.ranges.clear();
+    self.geometryCount.clear();
 
     VEX_ASSERT(desc.instancesView);
 
-    geometries.push_back(::vk::AccelerationStructureGeometryKHR{
+    self.geometries.push_back(::vk::AccelerationStructureGeometryKHR{
         .geometryType = ::vk::GeometryTypeKHR::eInstances,
         .geometry = {
             .instances = {
@@ -244,11 +238,11 @@ const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupTLASBuil
     });
 
     auto primitiveCount = static_cast<u32>(desc.instances.size());
-    ranges.push_back({
+    self.ranges.push_back({
         .primitiveCount = primitiveCount,
         .primitiveOffset = 0,
     });
-    geometryCount.push_back(primitiveCount);
+    self.geometryCount.push_back(primitiveCount);
 
     self.BuildAccelerationStructure(::vk::AccelerationStructureTypeKHR::eTopLevel, allocator);
 

@@ -25,7 +25,6 @@ struct RHIBufferView;
 struct RHIDrawResources;
 struct RHIIndexBufferView;
 struct RHITextureBarrier;
-struct RHIBLASBuildDesc;
 struct RHITLASBuildDesc;
 struct TraceRaysDesc;
 
@@ -64,6 +63,7 @@ public:
     void SetStencilReference(u8 frontStencilReference, u8 backStencilReference);
     void SetDepthBounds(float minDepthBounds, float maxDepthBounds);
 
+    // TODO: remove from the RHI, clears will always use the render target or depth write access.
     TextureState GetClearTextureBarrierState(const TextureDesc& desc, Span<const TextureClearRect> clearRects);
     void ClearTexture(RHITexture& texture,
                       const TextureSubresource& subresource,
@@ -91,6 +91,7 @@ public:
 
     void TraceRays(const TraceRaysDesc& rayTracingArgs, const RHIRayTracingPipelineState& rayTracingPipelineState);
 
+    // TODO: remove from the RHI, Vex will use its compute mip generation on both backends.
     void GenerateMips(RHITexture& texture, const TextureSubresource& subresource);
 
     QueryHandle BeginTimestampQuery();

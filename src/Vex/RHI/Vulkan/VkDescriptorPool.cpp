@@ -49,40 +49,37 @@ namespace vex
 
 BindlessHandle RHIDescriptorPool::CreateBindlessSampler(const BindlessTextureSampler& textureSampler)
 {
-    auto& ctx = Impl().ctx;
-    auto& bindlessSet = Impl().bindlessSet;
-    auto& samplers = Impl().samplers;
+    auto& self = Impl();
     // In Vk sampler descriptors can be allocated in the same heap as resource descriptors.
     const BindlessHandle handle = AllocateStaticDescriptor(DescriptorType::Resource);
 
     ::vk::SamplerCustomBorderColorCreateInfoEXT customBorder;
     const ::vk::SamplerCreateInfo samplerCI =
         vk::GraphicsPipeline::GetVkSamplerCreateInfoFromBindlessTextureSampler(textureSampler, customBorder);
-    ::vk::UniqueSampler vkSampler = VEX_VK_CHECK <<= ctx->device->createSamplerUnique(samplerCI);
+    ::vk::UniqueSampler vkSampler = VEX_VK_CHECK <<= self.ctx->device->createSamplerUnique(samplerCI);
 
     const ::vk::DescriptorImageInfo imageInfo{ .sampler = *vkSampler };
-    bindlessSet->UpdateDescriptor(handle, imageInfo, ::vk::DescriptorType::eSampler);
+    self.bindlessSet->UpdateDescriptor(handle, imageInfo, ::vk::DescriptorType::eSampler);
 
     // Have to keep the sampler alive.
-    samplers[handle] = std::move(vkSampler);
+    self.samplers[handle] = std::move(vkSampler);
 
     return handle;
 }
 
 void RHIDescriptorPool::FreeBindlessSampler(BindlessHandle handle)
 {
-    auto& samplers = Impl().samplers;
+    auto& self = Impl();
     // TODO(https://trello.com/c/T1DY4QOT): Samplers lifespan has to be correctly managed on the GPU timeline.
-    samplers.erase(handle);
+    self.samplers.erase(handle);
     FreeStaticDescriptor(DescriptorType::Resource, handle);
 }
 
 void RHIDescriptorPool::CopyNullDescriptor(DescriptorType, u32 slotIndex)
 {
-    auto& bindlessSet = Impl().bindlessSet;
-    auto& samplers = Impl().samplers;
+    auto& self = Impl();
     // Vk can ignore descriptorType, since one heap can contain both samplers and resources.
-    bindlessSet->SetDescriptorToNull(slotIndex);
+    self.bindlessSet->SetDescriptorToNull(slotIndex);
 }
 
 } // namespace vex

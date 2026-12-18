@@ -1,4 +1,3 @@
-# Implements VexNative.h. It needs both the Framework and the selected backend.
 if(VEX_ENABLE_DX12)
     set(VEX_NATIVE_BACKEND VexDX12)
 else()

@@ -6,17 +6,11 @@
 #include <Vex/Core/Utility/NonNullPtr.h>
 
 #include <Vex/RHI/RHI.h>
-#include <Vex/RHI/RHIFwd.h>
 
 #include <Vex/RHI/Vulkan/VkCommandQueue.h>
 #include <Vex/RHI/Vulkan/VkFence.h>
 #include <Vex/RHI/Vulkan/VkGPUContext.h>
 #include <Vex/RHI/Vulkan/VkHeaders.h>
-
-namespace vex
-{
-struct PlatformWindowHandle;
-} // namespace vex
 
 namespace vex::vk
 {
@@ -25,7 +19,7 @@ class VkRHI final : public RHI
 {
 public:
     explicit VkRHI(const CreateRHIDesc& desc);
-    ~VkRHI();
+    ~VkRHI() override;
 
     ::vk::Instance GetNativeInstance();
     ::vk::Device GetNativeDevice()

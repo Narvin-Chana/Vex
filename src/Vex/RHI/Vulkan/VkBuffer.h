@@ -4,13 +4,7 @@
 
 #include <Vex/RHI/RHIBuffer.h>
 
-#include <Vex/RHI/Vulkan/VkDescriptorPool.h>
 #include <Vex/RHI/Vulkan/VkHeaders.h>
-
-namespace vex
-{
-struct BufferDesc;
-} // namespace vex
 
 namespace vex::vk
 {

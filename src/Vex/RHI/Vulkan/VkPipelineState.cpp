@@ -178,13 +178,7 @@ namespace vex
 RHIRayTracingPipelineState::ShaderTableBuffers RHIRayTracingPipelineState::Compile(
     const RayTracingShaderCollection& shaderCollection, RHIResourceLayout& resourceLayout, RHIAllocator& allocator)
 {
-    auto& ctx = Impl().ctx;
-    auto& psoCache = Impl().psoCache;
-    auto& rtPipeline = Impl().rtPipeline;
-    auto& rayGenTable = Impl().rayGenTable;
-    auto& rayMissTable = Impl().rayMissTable;
-    auto& groupHitTable = Impl().groupHitTable;
-    auto& rayCallableTable = Impl().rayCallableTable;
+    auto& self = Impl();
     auto CreateShaderModule = [&](const ShaderView& s)
     {
         Span<const byte> shaderCode = s.bytecode;
@@ -193,7 +187,7 @@ RHIRayTracingPipelineState::ShaderTableBuffers RHIRayTracingPipelineState::Compi
             .pCode = reinterpret_cast<const u32*>(&shaderCode[0]),
         };
 
-        return VEX_VK_CHECK <<= ctx->device->createShaderModuleUnique(shaderModuleCreateInfo);
+        return VEX_VK_CHECK <<= self.ctx->device->createShaderModuleUnique(shaderModuleCreateInfo);
     };
 
     std::vector<::vk::UniqueShaderModule> modules;
@@ -280,10 +274,10 @@ RHIRayTracingPipelineState::ShaderTableBuffers RHIRayTracingPipelineState::Compi
         .maxPipelineRayRecursionDepth = key.maxRecursionDepth,
         .layout = resourceLayout.Impl().GetPipelineLayout(),
     };
-    rtPipeline = VEX_VK_CHECK <<= ctx->device->createRayTracingPipelineKHRUnique({}, psoCache, rtPSOCI);
+    self.rtPipeline = VEX_VK_CHECK <<= self.ctx->device->createRayTracingPipelineKHRUnique({}, self.psoCache, rtPSOCI);
 
     auto asProperties =
-        ctx->physicalDevice->physicalDevice
+        self.ctx->physicalDevice->physicalDevice
             .getProperties2<::vk::PhysicalDeviceProperties2, ::vk::PhysicalDeviceRayTracingPipelinePropertiesKHR>()
             .get<::vk::PhysicalDeviceRayTracingPipelinePropertiesKHR>();
 
@@ -293,11 +287,11 @@ RHIRayTracingPipelineState::ShaderTableBuffers RHIRayTracingPipelineState::Compi
     u32 totalHandlesByteSize = handleSize * groups.size();
     groupHandles.resize(totalHandlesByteSize);
     // Buffer containing all handles for groups in pipeline
-    VEX_VK_CHECK << ctx->device->getRayTracingShaderGroupHandlesKHR(*rtPipeline,
-                                                                    0,
-                                                                    groups.size(),
-                                                                    totalHandlesByteSize,
-                                                                    groupHandles.data());
+    VEX_VK_CHECK << self.ctx->device->getRayTracingShaderGroupHandlesKHR(*self.rtPipeline,
+                                                                         0,
+                                                                         groups.size(),
+                                                                         totalHandlesByteSize,
+                                                                         groupHandles.data());
 
     // 0: raygen, 1: raymiss, 2: group (closest hit, any hit and intersect), 3: callable
     std::array<std::vector<void*>, 4> handlesPerShaderType;
@@ -326,69 +320,68 @@ RHIRayTracingPipelineState::ShaderTableBuffers RHIRayTracingPipelineState::Compi
     }
 
     ShaderTableBuffers oldBuffers;
-    if (rayGenTable)
+    if (self.rayGenTable)
     {
-        oldBuffers.push_back(std::move(rayGenTable->shaderTableBuffer));
+        oldBuffers.push_back(std::move(self.rayGenTable->shaderTableBuffer));
     }
-    if (rayMissTable)
+    if (self.rayMissTable)
     {
-        oldBuffers.push_back(std::move(rayMissTable->shaderTableBuffer));
+        oldBuffers.push_back(std::move(self.rayMissTable->shaderTableBuffer));
     }
-    if (groupHitTable)
+    if (self.groupHitTable)
     {
-        oldBuffers.push_back(std::move(groupHitTable->shaderTableBuffer));
+        oldBuffers.push_back(std::move(self.groupHitTable->shaderTableBuffer));
     }
-    if (rayCallableTable)
+    if (self.rayCallableTable)
     {
-        oldBuffers.push_back(std::move(rayCallableTable->shaderTableBuffer));
+        oldBuffers.push_back(std::move(self.rayCallableTable->shaderTableBuffer));
     }
 
-    rayGenTable = vk::VkShaderTable(ctx, allocator, "Ray Gen shader Table", handlesPerShaderType[0]);
+    self.rayGenTable = vk::VkShaderTable(self.ctx, allocator, "Ray Gen shader Table", handlesPerShaderType[0]);
 
     if (!handlesPerShaderType[1].empty())
     {
-        rayMissTable = vk::VkShaderTable(ctx, allocator, "Ray Miss shader Table", handlesPerShaderType[1]);
+        self.rayMissTable = vk::VkShaderTable(self.ctx, allocator, "Ray Miss shader Table", handlesPerShaderType[1]);
     }
 
     if (!handlesPerShaderType[2].empty())
     {
-        groupHitTable = vk::VkShaderTable(ctx, allocator, "Group Hit shader Table", handlesPerShaderType[2]);
+        self.groupHitTable = vk::VkShaderTable(self.ctx, allocator, "Group Hit shader Table", handlesPerShaderType[2]);
     }
 
     if (!handlesPerShaderType[3].empty())
     {
-        rayCallableTable = vk::VkShaderTable(ctx, allocator, "Ray Callable shader Table", handlesPerShaderType[3]);
+        self.rayCallableTable =
+            vk::VkShaderTable(self.ctx, allocator, "Ray Callable shader Table", handlesPerShaderType[3]);
     }
 
     rootSignatureVersion = resourceLayout.version;
 
-    vk::SetDebugName(*ctx, *rtPipeline, name.c_str());
+    vk::SetDebugName(*self.ctx, *self.rtPipeline, name.c_str());
 
     return oldBuffers;
 }
 
 void RHIRayTracingPipelineState::Cleanup(std::vector<std::unique_ptr<RHIObject>>& deferredReleases)
 {
-    auto& rtPipeline = Impl().rtPipeline;
+    auto& self = Impl();
     // Shader tables are kept, Compile() returns their buffers so that their allocations are correctly freed.
-    if (rtPipeline)
+    if (self.rtPipeline)
     {
-        deferredReleases.emplace_back(std::make_unique<vk::VkDeferredRelease>(std::move(rtPipeline)));
+        deferredReleases.emplace_back(std::make_unique<vk::VkDeferredRelease>(std::move(self.rtPipeline)));
     }
 }
 
 void RHIComputePipelineState::Compile(const ShaderView& computeShader, RHIResourceLayout& resourceLayout)
 {
-    auto& ctx = Impl().ctx;
-    auto& psoCache = Impl().psoCache;
-    auto& computePipeline = Impl().computePipeline;
+    auto& self = Impl();
     Span<const byte> shaderCode = computeShader.bytecode;
     ::vk::ShaderModuleCreateInfo shaderModulecreateInfo{
         .codeSize = shaderCode.size(),
         .pCode = reinterpret_cast<const u32*>(&shaderCode[0]),
     };
 
-    auto computeShaderModule = VEX_VK_CHECK <<= ctx->device->createShaderModuleUnique(shaderModulecreateInfo);
+    auto computeShaderModule = VEX_VK_CHECK <<= self.ctx->device->createShaderModuleUnique(shaderModulecreateInfo);
 
     std::string computeShaderEntryPoint{ computeShader.entryPoint };
 
@@ -402,19 +395,20 @@ void RHIComputePipelineState::Compile(const ShaderView& computeShader, RHIResour
         .layout = resourceLayout.Impl().GetPipelineLayout(),
     };
 
-    computePipeline = VEX_VK_CHECK <<= ctx->device->createComputePipelineUnique(psoCache, computePipelineCreateInfo);
+    self.computePipeline = VEX_VK_CHECK <<=
+        self.ctx->device->createComputePipelineUnique(self.psoCache, computePipelineCreateInfo);
 
     rootSignatureVersion = resourceLayout.version;
 
-    vk::SetDebugName(*ctx, *computePipeline, name.c_str());
+    vk::SetDebugName(*self.ctx, *self.computePipeline, name.c_str());
 }
 
 void RHIComputePipelineState::Cleanup(std::vector<std::unique_ptr<RHIObject>>& deferredReleases)
 {
-    auto& computePipeline = Impl().computePipeline;
-    if (computePipeline)
+    auto& self = Impl();
+    if (self.computePipeline)
     {
-        deferredReleases.emplace_back(std::make_unique<vk::VkDeferredRelease>(std::move(computePipeline)));
+        deferredReleases.emplace_back(std::make_unique<vk::VkDeferredRelease>(std::move(self.computePipeline)));
     }
 }
 
@@ -422,7 +416,7 @@ void RHIGraphicsPipelineState::Compile(const ShaderView& vertexShader,
                                        const ShaderView* pixelShader,
                                        RHIResourceLayout& resourceLayout)
 {
-    auto& ctx = Impl().ctx;
+    auto& self = Impl();
     ::vk::ShaderModuleCreateInfo vsShaderModuleCreateInfo = {
         .codeSize = vertexShader.bytecode.size(),
         .pCode = reinterpret_cast<const u32*>(vertexShader.bytecode.data()),
@@ -438,9 +432,9 @@ void RHIGraphicsPipelineState::Compile(const ShaderView& vertexShader,
         };
     }
 
-    auto vsShaderModule = VEX_VK_CHECK <<= ctx->device->createShaderModuleUnique(vsShaderModuleCreateInfo);
+    auto vsShaderModule = VEX_VK_CHECK <<= self.ctx->device->createShaderModuleUnique(vsShaderModuleCreateInfo);
     auto psShaderModule = pixelShader
-                              ? VEX_VK_CHECK <<= ctx->device->createShaderModuleUnique(*psShaderModuleCreateInfo)
+                              ? VEX_VK_CHECK <<= self.ctx->device->createShaderModuleUnique(*psShaderModuleCreateInfo)
                               : ::vk::UniqueShaderModule{};
 
     std::string vertexShaderEntryPoint{ vertexShader.entryPoint };
@@ -465,7 +459,7 @@ void RHIGraphicsPipelineState::Compile(const ShaderView& vertexShader,
         ::vk::DynamicState::eDepthBounds,
     };
 
-    Impl().CreateGraphicsPipeline(resourceLayout, stages, dynamicStates);
+    self.CreateGraphicsPipeline(resourceLayout, stages, dynamicStates);
 }
 
 void RHIGraphicsPipelineState::Compile(const ShaderView& meshShader,
@@ -473,7 +467,7 @@ void RHIGraphicsPipelineState::Compile(const ShaderView& meshShader,
                                        const ShaderView* pixelShader,
                                        RHIResourceLayout& resourceLayout)
 {
-    auto& ctx = Impl().ctx;
+    auto& self = Impl();
     ::vk::ShaderModuleCreateInfo msShaderModuleCreateInfo{
         .codeSize = meshShader.bytecode.size(),
         .pCode = reinterpret_cast<const u32*>(meshShader.bytecode.data()),
@@ -497,12 +491,12 @@ void RHIGraphicsPipelineState::Compile(const ShaderView& meshShader,
         };
     };
 
-    auto msShaderModule = VEX_VK_CHECK <<= ctx->device->createShaderModuleUnique(msShaderModuleCreateInfo);
+    auto msShaderModule = VEX_VK_CHECK <<= self.ctx->device->createShaderModuleUnique(msShaderModuleCreateInfo);
     auto asShaderModule = asShaderModuleCreateInfo
-                              ? VEX_VK_CHECK <<= ctx->device->createShaderModuleUnique(*asShaderModuleCreateInfo)
+                              ? VEX_VK_CHECK <<= self.ctx->device->createShaderModuleUnique(*asShaderModuleCreateInfo)
                               : ::vk::UniqueShaderModule{};
     auto psShaderModule = psShaderModuleCreateInfo
-                              ? VEX_VK_CHECK <<= ctx->device->createShaderModuleUnique(*psShaderModuleCreateInfo)
+                              ? VEX_VK_CHECK <<= self.ctx->device->createShaderModuleUnique(*psShaderModuleCreateInfo)
                               : ::vk::UniqueShaderModule{};
 
     std::string meshShaderEntryPoint{ meshShader.entryPoint };
@@ -538,15 +532,15 @@ void RHIGraphicsPipelineState::Compile(const ShaderView& meshShader,
         ::vk::DynamicState::eDepthBounds,
     };
 
-    Impl().CreateGraphicsPipeline(resourceLayout, stages, dynamicStates);
+    self.CreateGraphicsPipeline(resourceLayout, stages, dynamicStates);
 }
 
 void RHIGraphicsPipelineState::Cleanup(std::vector<std::unique_ptr<RHIObject>>& deferredReleases)
 {
-    auto& graphicsPipeline = Impl().graphicsPipeline;
-    if (graphicsPipeline)
+    auto& self = Impl();
+    if (self.graphicsPipeline)
     {
-        deferredReleases.emplace_back(std::make_unique<vk::VkDeferredRelease>(std::move(graphicsPipeline)));
+        deferredReleases.emplace_back(std::make_unique<vk::VkDeferredRelease>(std::move(self.graphicsPipeline)));
     }
 }
 

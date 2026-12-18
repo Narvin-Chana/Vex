@@ -19,7 +19,6 @@ class RHIObject;
 class RHIPhysicalDevice;
 class RHIRayTracingPipelineState;
 class RHIResourceLayout;
-class RHIScopedGPUEvent;
 class RHISwapChain;
 class RHITexture;
 class RHITimestampQueryPool;

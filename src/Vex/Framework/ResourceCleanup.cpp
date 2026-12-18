@@ -27,7 +27,6 @@ void CleanupResource(CleanupVariant&& resource, RHIDescriptorPool& descriptorPoo
             {
                 val->FreeBindlessHandles(descriptorPool);
                 val->FreeAllocation();
-                // Reset to free the resource, works with both std::unique_ptr and MaybeUninitialized.
                 val.reset();
             }
         },

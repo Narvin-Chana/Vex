@@ -74,33 +74,30 @@ namespace vex
 
 void RHIDescriptorPool::CopyNullDescriptor(DescriptorType descriptorType, u32 slotIndex)
 {
-    auto& ctx = Impl().ctx;
-    auto& gpuHeap = Impl().gpuHeap;
-    auto& samplerHeap = Impl().samplerHeap;
+    auto& self = Impl();
     if (descriptorType == DescriptorType::Resource)
     {
-        ctx->device->CopyDescriptorsSimple(1,
-                                           gpuHeap.GetCPUDescriptorHandle(slotIndex),
-                                           Impl().GetNullResourceDescriptor(),
-                                           D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+        self.ctx->device->CopyDescriptorsSimple(1,
+                                                self.gpuHeap.GetCPUDescriptorHandle(slotIndex),
+                                                self.GetNullResourceDescriptor(),
+                                                D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
     }
     else // if (descriptorType == DescriptorType::Sampler)
     {
-        ctx->device->CopyDescriptorsSimple(1,
-                                           samplerHeap.GetCPUDescriptorHandle(slotIndex),
-                                           Impl().GetNullSamplerDescriptor(),
-                                           D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER);
+        self.ctx->device->CopyDescriptorsSimple(1,
+                                                self.samplerHeap.GetCPUDescriptorHandle(slotIndex),
+                                                self.GetNullSamplerDescriptor(),
+                                                D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER);
     }
 }
 
 BindlessHandle RHIDescriptorPool::CreateBindlessSampler(const BindlessTextureSampler& textureSampler)
 {
-    auto& ctx = Impl().ctx;
-    auto& samplerHeap = Impl().samplerHeap;
+    auto& self = Impl();
     const BindlessHandle bindlessHandle = AllocateStaticDescriptor(DescriptorType::Sampler);
     const D3D12_SAMPLER_DESC samplerDesc =
         dx12::GraphicsPipeline::GetDX12SamplerDescFromBindlessTextureSampler(textureSampler);
-    ctx->device->CreateSampler(&samplerDesc, samplerHeap.GetCPUDescriptorHandle(bindlessHandle.GetIndex()));
+    self.ctx->device->CreateSampler(&samplerDesc, self.samplerHeap.GetCPUDescriptorHandle(bindlessHandle.GetIndex()));
     return bindlessHandle;
 }
 

@@ -9,7 +9,6 @@ add_library(VexRHI OBJECT
         RHIDescriptorPool.cpp
         RHIPhysicalDevice.cpp
         RHIResourceLayout.cpp
-        RHIScopedGPUEvent.cpp
         RHITimestampQueryPool.cpp
         RHIObject.h
 )

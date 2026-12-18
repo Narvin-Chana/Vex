@@ -7,7 +7,6 @@
 #include <Vex/Core/Resource.h>
 #include <Vex/Core/Texture.h>
 
-#include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHITexture.h>
 
 #include <Vex/RHI/DX12/DX12DescriptorHeap.h>

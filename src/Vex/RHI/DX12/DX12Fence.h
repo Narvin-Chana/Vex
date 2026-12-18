@@ -13,7 +13,7 @@ class DX12Fence final : public RHIFence
 {
 public:
     explicit DX12Fence(ComPtr<DX12Device>& device);
-    ~DX12Fence();
+    ~DX12Fence() override;
 
     ComPtr<ID3D12Fence1> fence;
 

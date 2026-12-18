@@ -135,6 +135,6 @@ inline bool IsWriteAccess(BarrierAccess access)
     default:
         return false;
     }
-};
+}
 
 } // namespace vex

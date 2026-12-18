@@ -9,28 +9,35 @@
 namespace vex
 {
 
-bool IsBindingUsageCompatibleWithBufferUsage(Flags<BufferUsage> usages, BufferBindingUsage bindingUsage);
-void ValidateBufferDesc(const BufferDesc& desc);
-void ValidateBufferCopyDesc(const BufferDesc& srcDesc, const BufferDesc& dstDesc, const BufferCopyDesc& copyDesc);
-void ValidateBufferRegion(const BufferDesc& desc, const BufferRegion& region);
-void ValidateSimpleBufferCopy(const BufferDesc& srcDesc, const BufferDesc& dstDesc);
+struct ValidationUtil
+{
+    static bool IsBindingUsageCompatibleWithBufferUsage(Flags<BufferUsage> usages, BufferBindingUsage bindingUsage);
+    static void ValidateBufferDesc(const BufferDesc& desc);
+    static void ValidateBufferCopyDesc(const BufferDesc& srcDesc,
+                                       const BufferDesc& dstDesc,
+                                       const BufferCopyDesc& copyDesc);
+    static void ValidateBufferRegion(const BufferDesc& desc, const BufferRegion& region);
+    static void ValidateSimpleBufferCopy(const BufferDesc& srcDesc, const BufferDesc& dstDesc);
 
-bool IsBindingUsageCompatibleWithUsage(Flags<TextureUsage> usages, TextureBindingUsage bindingUsage);
-void ValidateTextureDescription(const TextureDesc& desc);
-void ValidateSubresource(const TextureDesc& desc, const TextureSubresource& subresource);
-void ValidateRegion(const TextureDesc& desc, const TextureRegion& region);
-void ValidateCopyDesc(const TextureDesc& srcDesc, const TextureDesc& dstDesc, const TextureCopyDesc& copyDesc);
-void ValidateCompatibleTextureDescs(const TextureDesc& srcDesc, const TextureDesc& dstDesc);
-void ValidateTextureClear(const TextureDesc& desc,
-                          const TextureSubresource& subresource,
-                          Span<const TextureClearRect> clearRects);
-void ValidateViewTypeOverride(const TextureDesc& desc,
-                              const TextureSubresource& subresource,
-                              TextureUsage usage,
-                              TextureViewType viewTypeOverride);
+    static bool IsBindingUsageCompatibleWithTextureUsage(Flags<TextureUsage> usages, TextureBindingUsage bindingUsage);
+    static void ValidateTextureDesc(const TextureDesc& desc);
+    static void ValidateTextureSubresource(const TextureDesc& desc, const TextureSubresource& subresource);
+    static void ValidateTextureRegion(const TextureDesc& desc, const TextureRegion& region);
+    static void ValidateTextureCopyDesc(const TextureDesc& srcDesc,
+                                        const TextureDesc& dstDesc,
+                                        const TextureCopyDesc& copyDesc);
+    static void ValidateSimpleTextureCopy(const TextureDesc& srcDesc, const TextureDesc& dstDesc);
+    static void ValidateTextureClear(const TextureDesc& desc,
+                                     const TextureSubresource& subresource,
+                                     Span<const TextureClearRect> clearRects);
+    static void ValidateTextureViewTypeOverride(const TextureDesc& desc,
+                                                const TextureSubresource& subresource,
+                                                TextureUsage usage,
+                                                TextureViewType viewTypeOverride);
 
-void ValidateBufferTextureCopyDesc(const BufferDesc& srcDesc,
-                                   const TextureDesc& dstDesc,
-                                   const BufferTextureCopyDesc& copyDesc);
+    static void ValidateBufferTextureCopyDesc(const BufferDesc& srcDesc,
+                                              const TextureDesc& dstDesc,
+                                              const BufferTextureCopyDesc& copyDesc);
+};
 
 } // namespace vex

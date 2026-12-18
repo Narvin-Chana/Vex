@@ -14,7 +14,7 @@ class DX12ResourceLayout final : public RHIResourceLayout
 {
 public:
     explicit DX12ResourceLayout(NonNullPtr<DX12GPUContext> ctx);
-    ~DX12ResourceLayout();
+    ~DX12ResourceLayout() override;
 
     const ComPtr<ID3D12RootSignature>& GetRootSignature() const;
 

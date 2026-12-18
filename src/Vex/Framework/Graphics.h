@@ -55,7 +55,7 @@ struct GraphicsCreateDesc
     // Enables GPU-based validation. Can be very costly in terms of performance.
     bool enableGPUBasedValidation = VEX_DEBUG;
     // Gives GPU resources debug names, visible in GPU capture tools.
-    bool nameResources = !VEX_SHIPPING;
+    bool enableNamedGPUResources = !VEX_SHIPPING;
 
     // This specifies the device to use when desired. If unset the "best" device according to Vex will be picked
     std::optional<PhysicalDeviceInfo> specifiedDevice;
@@ -188,6 +188,9 @@ public:
 
     // Returns Query or status if query is not yet ready
     [[nodiscard]] std::expected<Query, QueryStatus> GetTimestampValue(QueryHandle handle);
+
+    // Returns the Vex supported physical devices
+    static std::vector<PhysicalDeviceInfo> GetSupportedDevices();
 
 private:
     void EnqueueCPUWork(CPUCallback&& callback, Span<const SyncToken> tokens);

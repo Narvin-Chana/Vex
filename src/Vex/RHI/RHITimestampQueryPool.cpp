@@ -97,14 +97,13 @@ void RHITimestampQueryPool::FetchQueriesTimestamps(RHICommandList& cmdList, Span
               handles.end(),
               [](const QueryHandle& a, const QueryHandle& b) { return a.GetIndex() < b.GetIndex(); });
 
-    std::vector<QueryRange> ranges;
-    u64 lastIndex = handles.begin()->GetIndex();
-    QueryRange& currentRange = ranges.emplace_back(lastIndex, 1);
+    std::vector<QueryRange> ranges{ { .begin = handles.begin()->GetIndex(), .count = 1 } };
     for (auto it = std::next(handles.begin()); it != handles.end(); ++it)
     {
+        QueryRange& currentRange = ranges.back();
         if (it->GetIndex() != currentRange.begin + currentRange.count)
         {
-            currentRange = ranges.emplace_back(it->GetIndex(), 1);
+            ranges.push_back({ .begin = it->GetIndex(), .count = 1 });
         }
         else
         {

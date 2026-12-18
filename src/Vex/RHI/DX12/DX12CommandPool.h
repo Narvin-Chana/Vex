@@ -2,8 +2,6 @@
 
 #include <Vex/RHI/RHICommandPool.h>
 
-#include <Vex/RHI/DX12/DX12CommandList.h>
-
 namespace vex::dx12
 {
 struct DX12GPUContext;

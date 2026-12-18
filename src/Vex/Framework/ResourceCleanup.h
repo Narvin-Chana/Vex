@@ -3,7 +3,6 @@
 #include <memory>
 #include <variant>
 
-#include <Vex/Core/Utility/MaybeUninitialized.h>
 
 #include <Vex/RHI/RHIFwd.h>
 
