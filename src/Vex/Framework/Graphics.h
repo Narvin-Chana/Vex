@@ -209,8 +209,9 @@ private:
     RHIView& GetRHIView(TextureHandle textureHandle, const TextureViewDesc& viewDesc);
     RHIView& GetRHIView(BufferHandle bufferHandle, const BufferViewDesc& viewDesc);
     RHIView& GetRHIView(AccelerationStructureHandle asHandle, const BufferViewDesc& viewDesc);
-    // Must be called when the acceleration structure recreates its buffer.
-    void ReleaseViews(AccelerationStructureHandle asHandle);
+    // Returns an acceleration structure that has not been set up. A previous build is destroyed with its views once
+    // the GPU is done with it.
+    RHIAccelerationStructure& PrepareAccelerationStructureBuild(AccelerationStructureHandle asHandle);
 
     void RecreatePresentTextures();
 
@@ -243,11 +244,11 @@ private:
 
     // Converts from the Handle to the actual underlying RHI resource.
     // Views are declared after their resource so they are destroyed first.
-    template <class ResourceT, class ViewDescT>
+    template <class Resource, class ViewDesc>
     struct ResourceEntry
     {
-        std::unique_ptr<ResourceT> resource;
-        std::unordered_map<ViewDescT, std::unique_ptr<RHIView>> views;
+        std::unique_ptr<Resource> resource;
+        std::unordered_map<ViewDesc, std::unique_ptr<RHIView>> views;
     };
 
     FreeList<ResourceEntry<RHITexture, TextureViewDesc>, TextureHandle> textureRegistry;

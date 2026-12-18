@@ -127,8 +127,7 @@ u32 ASInstanceFlagsToDX12InstanceFlags(Flags<ASInstance> flags)
 namespace vex
 {
 
-const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupBLASBuild(RHIAllocator& allocator,
-                                                                                  const RHIBLASBuildDesc& blasBuildDesc)
+const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupBLASBuild(const RHIBLASBuildDesc& blasBuildDesc)
 {
     auto& self = Impl();
     VEX_ASSERT(!accelerationStructure, "Cannot call setup when the acceleration structure is already setup!");
@@ -158,13 +157,12 @@ const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupBLASBuil
         .usage = BufferUsage::AccelerationStructure,
         .memoryLocality = ResourceMemoryLocality::GPUOnly,
     };
-    accelerationStructure = std::make_unique<dx12::DX12Buffer>(self.ctx, allocator, asDesc);
+    accelerationStructure = std::make_unique<dx12::DX12Buffer>(self.ctx, *self.ctx->allocator, asDesc);
 
     return prebuildInfo;
 }
 
-const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupTLASBuild(RHIAllocator& allocator,
-                                                                                  const RHITLASBuildDesc& tlasBuildDesc)
+const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupTLASBuild(const RHITLASBuildDesc& tlasBuildDesc)
 {
     auto& self = Impl();
     VEX_ASSERT(!accelerationStructure, "Cannot call setup when the acceleration structure is already setup!");
@@ -191,7 +189,7 @@ const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupTLASBuil
         .usage = BufferUsage::AccelerationStructure,
         .memoryLocality = ResourceMemoryLocality::GPUOnly,
     };
-    accelerationStructure = std::make_unique<dx12::DX12Buffer>(self.ctx, allocator, asDesc);
+    accelerationStructure = std::make_unique<dx12::DX12Buffer>(self.ctx, *self.ctx->allocator, asDesc);
 
     return prebuildInfo;
 }
