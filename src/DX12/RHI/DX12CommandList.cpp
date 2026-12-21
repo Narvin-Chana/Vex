@@ -478,12 +478,32 @@ void DX12CommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
         .AccessAfter = D3D12_BARRIER_ACCESS_COMMON,
     };
 
+    bool allowsAnyAccessAfter = false;
     for (const auto& gb : globalBarriers)
     {
+        const D3D12_BARRIER_ACCESS accessAfter = RHIBarrierAccessToDX12(gb.dstAccess, type, false, true);
         dx12GlobalBarrier.SyncBefore |= RHIBarrierSyncToDX12(gb.srcSync);
         dx12GlobalBarrier.SyncAfter |= RHIBarrierSyncToDX12(gb.dstSync);
         dx12GlobalBarrier.AccessBefore |= RHIBarrierAccessToDX12(gb.srcAccess, type, false, true);
-        dx12GlobalBarrier.AccessAfter |= RHIBarrierAccessToDX12(gb.dstAccess, type, false, true);
+        dx12GlobalBarrier.AccessAfter |= accessAfter;
+        allowsAnyAccessAfter |= accessAfter == D3D12_BARRIER_ACCESS_COMMON;
+    }
+
+    // D3D12_BARRIER_ACCESS_COMMON is 0, so merging it with other accesses loses it.
+    if (allowsAnyAccessAfter)
+    {
+        static constexpr D3D12_BARRIER_ACCESS AccelerationStructureAccess =
+            D3D12_BARRIER_ACCESS_RAYTRACING_ACCELERATION_STRUCTURE_READ |
+            D3D12_BARRIER_ACCESS_RAYTRACING_ACCELERATION_STRUCTURE_WRITE;
+        if (!!(dx12GlobalBarrier.AccessAfter & AccelerationStructureAccess))
+        {
+            // The common access does not include acceleration structures, so the shader reads have to be explicit.
+            dx12GlobalBarrier.AccessAfter |= D3D12_BARRIER_ACCESS_SHADER_RESOURCE;
+        }
+        else
+        {
+            dx12GlobalBarrier.AccessAfter = D3D12_BARRIER_ACCESS_COMMON;
+        }
     }
 
     // DX12 limitation with global barriers.
