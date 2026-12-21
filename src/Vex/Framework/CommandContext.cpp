@@ -847,6 +847,9 @@ void CommandContext::BuildBLAS(const AccelerationStructure& accelerationStructur
     VEX_CHECK(accelerationStructure.handle.IsValid(), "Provided acceleration structure must be valid!");
     VEX_CHECK(accelerationStructure.desc.type == ASType::BottomLevel,
               "BuildBLAS only accepts bottom level acceleration structures...");
+    VEX_CHECK(!graphics->GetRHIAccelerationStructure(accelerationStructure.handle).IsSetup(),
+              "Acceleration structure \"{}\" was already built, rebuilding a BLAS is not supported yet.",
+              accelerationStructure.desc.name);
     VEX_CHECK(!desc.geometry.empty(), "Cannot build an empty BLAS...");
 
     std::vector<RHIBLASGeometryDesc> rhiBLASGeometryDescs;
@@ -987,7 +990,7 @@ void CommandContext::BuildBLAS(const AccelerationStructure& accelerationStructur
     }
 
     const RHIAccelerationStructureBuildInfo& buildInfo =
-        graphics->PrepareAccelerationStructureBuild(accelerationStructure.handle)
+        graphics->GetRHIAccelerationStructure(accelerationStructure.handle)
             .SetupBLASBuild(RHIBLASBuildDesc{ .type = desc.type, .geometries = rhiBLASGeometryDescs });
 
     BufferDesc scratchBufferDesc{
@@ -1011,6 +1014,9 @@ void CommandContext::BuildTLAS(const AccelerationStructure& accelerationStructur
     VEX_CHECK(accelerationStructure.handle.IsValid(), "Provided acceleration structure must be valid!");
     VEX_CHECK(accelerationStructure.desc.type == ASType::TopLevel,
               "BuildTLAS only accepts top level acceleration structures...");
+    VEX_CHECK(!graphics->GetRHIAccelerationStructure(accelerationStructure.handle).IsSetup(),
+              "Acceleration structure \"{}\" was already built, rebuilding a TLAS is not supported yet.",
+              accelerationStructure.desc.name);
     VEX_CHECK(!desc.instances.empty(), "Cannot build an empty TLAS...");
 
     std::vector<RHITLASInstanceDesc> rhiInstances;
@@ -1025,7 +1031,7 @@ void CommandContext::BuildTLAS(const AccelerationStructure& accelerationStructur
 
     RHITLASBuildDesc rhiTLASDesc{ .instances = rhiInstances };
 
-    RHIAccelerationStructure& accelStruct = graphics->PrepareAccelerationStructureBuild(accelerationStructure.handle);
+    RHIAccelerationStructure& accelStruct = graphics->GetRHIAccelerationStructure(accelerationStructure.handle);
     std::vector<std::byte> instanceData = accelStruct.GetInstanceBufferData(rhiTLASDesc);
 
     Buffer instanceBuffer = CreateTemporaryBuffer({
