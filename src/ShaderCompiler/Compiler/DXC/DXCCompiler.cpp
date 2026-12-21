@@ -1,6 +1,7 @@
 #include "DXCCompiler.h"
 
 #include <algorithm>
+#include <cstring>
 
 #include <Vex/Logger.h>
 #include <Vex/ShaderView.h>
