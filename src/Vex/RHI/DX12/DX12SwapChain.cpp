@@ -307,7 +307,7 @@ std::unique_ptr<RHITexture> RHISwapChain::AcquireBackBuffer(u8 frameIndex)
 SyncToken RHISwapChain::Present(u8 frameIndex,
                                 RHI& rhi,
                                 NonNullPtr<RHICommandList> commandList,
-                                Span<const QueueWait> waits)
+                                Span<const SyncToken> waits)
 {
     auto& self = Impl();
     // Ignore the SyncToken of this function.
