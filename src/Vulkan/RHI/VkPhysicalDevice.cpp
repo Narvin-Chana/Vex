@@ -3,6 +3,7 @@
 #include <Vex/Logger.h>
 
 #include <Vulkan/VkFormats.h>
+#include <Vulkan/VkRHIFwd.h>
 
 namespace vex::vk
 {
@@ -12,13 +13,14 @@ VkPhysicalDevice::VkPhysicalDevice(const ::vk::PhysicalDevice& dev)
 {
     info.deviceName = dev.getProperties().deviceName.data();
     info.videoMemoryMB = GetDeviceVRAMSize(dev);
-    info.deviceType = GetDeviceType();
 
     deviceProperties = physicalDevice.getProperties();
     deviceFeatures = physicalDevice.getFeatures();
+    info.deviceType = GetDeviceType();
 
     // Get vk 1.2 features
     ::vk::PhysicalDeviceFeatures2 features2_vk12;
+    features2_vk12.setPNext(&vulkan12Features);
     physicalDevice.getFeatures2(&features2_vk12);
 
     // Get vk 1.3 features
@@ -40,6 +42,11 @@ VkPhysicalDevice::VkPhysicalDevice(const ::vk::PhysicalDevice& dev)
     ::vk::PhysicalDeviceFeatures2 descriptorIndexingFeatures2;
     descriptorIndexingFeatures2.setPNext(&descriptorIndexingFeatures);
     physicalDevice.getFeatures2(&descriptorIndexingFeatures2);
+
+    // Get acceleration structure properties
+    ::vk::PhysicalDeviceProperties2 accelerationStructureProperties2;
+    accelerationStructureProperties2.pNext = &accelerationStructureProperties;
+    physicalDevice.getProperties2(&accelerationStructureProperties2);
 }
 
 double VkPhysicalDevice::GetDeviceVRAMSize(const ::vk::PhysicalDevice& physicalDevice)
@@ -111,14 +118,11 @@ FeatureLevel VkPhysicalDevice::GetFeatureLevel() const
     {
         return FeatureLevel::Level_12_2;
     }
-    else if (supportsLevel12_1)
+    if (supportsLevel12_1)
     {
         return FeatureLevel::Level_12_1;
     }
-    else
-    {
-        return FeatureLevel::Level_12_0;
-    }
+    return FeatureLevel::Level_12_0;
 }
 
 ResourceBindingTier VkPhysicalDevice::GetResourceBindingTier() const
@@ -136,17 +140,14 @@ ResourceBindingTier VkPhysicalDevice::GetResourceBindingTier() const
         return ResourceBindingTier::ResourceTier3;
     }
     // Tier 2: Mid-range hardware
-    else if (limits.maxPerStageDescriptorSamplers >= 16 && limits.maxPerStageDescriptorUniformBuffers >= 12 &&
-             limits.maxPerStageDescriptorStorageBuffers >= 16 && limits.maxPerStageDescriptorSampledImages >= 64 &&
-             limits.maxPerStageDescriptorStorageImages >= 8)
+    if (limits.maxPerStageDescriptorSamplers >= 16 && limits.maxPerStageDescriptorUniformBuffers >= 12 &&
+        limits.maxPerStageDescriptorStorageBuffers >= 16 && limits.maxPerStageDescriptorSampledImages >= 64 &&
+        limits.maxPerStageDescriptorStorageImages >= 8)
     {
         return ResourceBindingTier::ResourceTier2;
     }
     // Tier 1: Basic hardware
-    else
-    {
-        return ResourceBindingTier::ResourceTier1;
-    }
+    return ResourceBindingTier::ResourceTier1;
 }
 
 ShaderModel VkPhysicalDevice::GetShaderModel() const
@@ -205,7 +206,7 @@ ShaderModel VkPhysicalDevice::GetShaderModel() const
 
 u32 VkPhysicalDevice::GetMaxLocalConstantsByteSize() const
 {
-    return deviceProperties.limits.maxPushConstantsSize;
+    return std::min<u32>(deviceProperties.limits.maxPushConstantsSize, GMaxTheoreticalLocalConstantsByteSize);
 }
 
 std::string_view VkPhysicalDevice::GetMaxSupportedSpirVVersion() const
@@ -215,11 +216,11 @@ std::string_view VkPhysicalDevice::GetMaxSupportedSpirVVersion() const
     {
         return "spirv_1_6";
     }
-    else if (deviceProperties.apiVersion >= VK_API_VERSION_1_2)
+    if (deviceProperties.apiVersion >= VK_API_VERSION_1_2)
     {
         return "spirv_1_5";
     }
-    else if (deviceProperties.apiVersion >= VK_API_VERSION_1_1)
+    if (deviceProperties.apiVersion >= VK_API_VERSION_1_1)
     {
         return "spirv_1_3";
     }
@@ -232,11 +233,11 @@ std::string_view VkPhysicalDevice::GetMaxSupportedVulkanVersion() const
     {
         return "vulkan1.3";
     }
-    else if (deviceProperties.apiVersion >= VK_API_VERSION_1_2)
+    if (deviceProperties.apiVersion >= VK_API_VERSION_1_2)
     {
         return "vulkan1.2";
     }
-    else if (deviceProperties.apiVersion >= VK_API_VERSION_1_1)
+    if (deviceProperties.apiVersion >= VK_API_VERSION_1_1)
     {
         return "vulkan1.1";
     }
@@ -266,6 +267,11 @@ bool VkPhysicalDevice::SupportsMinimalRequirements() const
 u32 VkPhysicalDevice::GetVulkanInstanceVersion() const
 {
     return deviceProperties.apiVersion;
+}
+
+u64 VkPhysicalDevice::GetMinASScratchAlignment() const
+{
+    return accelerationStructureProperties.minAccelerationStructureScratchOffsetAlignment;
 }
 
 bool VkPhysicalDevice::FormatSupportsLinearFiltering(TextureFormat format, bool isSRGB) const

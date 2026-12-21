@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <expected>
 #include <functional>
 #include <memory>
@@ -73,7 +74,8 @@ public:
     // Presents the current presentTexture to the swapchain. Will stall if the GPU's next backbuffer is not yet ready
     // (depends on your FrameBuffering). If you use an HDR swapchain, this will apply HDR conversions, if necessary,
     // before copying the present texture to the swapChain.
-    void Present();
+    // Pass in the tokens of work done on other queues which wrote to the present texture (eg: async compute).
+    void Present(Span<const SyncToken> dependencies = {});
 
     // Create a CommandContext in which GPU commands can be recorded. The command context must later on be submitted to
     // the GPU by calling vex::Graphics::Submit().
@@ -188,6 +190,11 @@ public:
 private:
     void EnqueueCPUWork(CPUCallback&& callback, Span<const SyncToken> tokens);
     void ExecuteCPUWork();
+    template <class... Ts>
+    void DeferDestruction(Ts&&... objects)
+    {
+        EnqueueCPUWork([... held = std::forward<Ts>(objects)]() mutable {}, rhi.GetMostRecentSyncTokenPerQueue());
+    }
 
     std::optional<SyncToken> FlushPendingInitializations();
     void PrepareCommandContextForSubmission(CommandContext& ctx);
@@ -200,6 +207,9 @@ private:
     RHIAccelerationStructure& GetRHIAccelerationStructure(AccelerationStructureHandle asHandle);
 
     void RecreatePresentTextures();
+
+#define VEX_TRACK_COMMAND_CONTEXT_COUNTS !VEX_SHIPPING
+    std::atomic_uint32_t openCommandContextCount;
 
     // Index of the current frame, possible values depends on buffering:
     //  {0} if single buffering
@@ -266,7 +276,6 @@ struct RHIAccessor
     explicit RHIAccessor(Graphics& graphics);
 
     RHI& GetRHI() const;
-
 
     RHIDescriptorPool& GetDescriptorPool() const;
     RHITexture& GetTexture(const Texture& texture) const;

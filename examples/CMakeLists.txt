@@ -12,6 +12,7 @@ FetchContent_Declare(
     glfw
     GIT_REPOSITORY https://github.com/glfw/glfw.git
     GIT_TAG 3.4
+    FIND_PACKAGE_ARGS 3.4 NAMES glfw3
 )
 
 if (LINUX)
@@ -75,7 +76,6 @@ set(RENDER_DOC_SOURCE_DIR ${render_doc_SOURCE_DIR})
 
 set(EXAMPLES_COMMON_LIBS Vex imguiLib glfw)
 
-include(VexDX12)
 set(WINDOWS_ONLY_EXAMPLES "pix_events")
 set(DX12_ONLY_EXAMPLES "pix_events")
 
@@ -116,7 +116,7 @@ foreach(EXAMPLE_DIR ${EXAMPLE_DIRS})
         vex_setup_runtime(${EXAMPLE_NAME})
 
         if(EXAMPLE_NAME STREQUAL "pix_events")
-            setup_pix_3(${EXAMPLE_NAME})
+            target_link_libraries(${EXAMPLE_NAME} PRIVATE Microsoft::WinPixEventRuntime)
         endif()
 
         if(EXAMPLE_NAME STREQUAL "render_doc")

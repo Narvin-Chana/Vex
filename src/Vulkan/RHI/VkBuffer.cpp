@@ -2,6 +2,7 @@
 
 #include <Vex/Bindings.h>
 #include <Vex/Buffer.h>
+#include <Vex/PhysicalDevice.h>
 #include <Vex/Utility/Formattable.h>
 
 #include <Vulkan/RHI/VkAllocator.h>
@@ -74,7 +75,12 @@ VkBuffer::VkBuffer(NonNullPtr<VkGPUContext> ctx, VkAllocator& allocator, const B
         .pQueueFamilyIndices = needsConcurrent ? ctx->queueFamilyIndices.data() : nullptr,
     });
 
-    const ::vk::MemoryRequirements reqs = ctx->device.getBufferMemoryRequirements(*buffer);
+    ::vk::MemoryRequirements reqs = ctx->device.getBufferMemoryRequirements(*buffer);
+    if (desc.usage & BufferUsage::Scratch)
+    {
+        // RT scratch buffers have a higher alignment requirement, which the memory requirements do not include.
+        reqs.alignment = std::max<u64>(reqs.alignment, GPhysicalDevice->GetMinASScratchAlignment());
+    }
 
 #if VEX_USE_CUSTOM_RESOURCE_ALLOCATOR
     auto [memory, newAllocation] = allocator.AllocateResource(desc.memoryLocality, reqs);

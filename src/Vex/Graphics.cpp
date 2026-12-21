@@ -1,5 +1,6 @@
 #include "Graphics.h"
 
+#include <algorithm>
 #include <array>
 #include <functional>
 #include <utility>
@@ -140,7 +141,7 @@ Graphics::~Graphics()
     GEnableGPUScopedEvents = false;
 }
 
-void Graphics::Present()
+void Graphics::Present(Span<const SyncToken> dependencies)
 {
     if (!desc.useSwapChain)
     {
@@ -225,7 +226,7 @@ void Graphics::Present()
         cmdList->EmitBarriers({}, { backBufferBarrier, presentTextureBarrier }, {});
         cmdList->Close();
 
-        presentTokens[currentFrameIndex] = swapChain->Present(currentFrameIndex, rhi, cmdList);
+        presentTokens[currentFrameIndex] = swapChain->Present(currentFrameIndex, rhi, cmdList, dependencies);
         commandPool->OnCommandListsSubmitted({ &cmdList, 1 }, { &presentTokens[currentFrameIndex], 1 });
 
         // Certain swapchains reset the state of the backbuffer to Undefined after presenting.
@@ -262,6 +263,9 @@ void Graphics::Present()
 
 CommandContext Graphics::CreateCommandContext(QueueType queueType)
 {
+#if VEX_TRACK_COMMAND_CONTEXT_COUNTS
+    ++openCommandContextCount;
+#endif
     return CommandContext{ *this, commandPool->GetOrCreateCommandList(queueType), *queryPool };
 }
 
@@ -411,7 +415,12 @@ BindlessHandle Graphics::GetBindlessSampler(const BindlessTextureSampler& sample
 
 void Graphics::SetStaticSamplers(Span<const StaticTextureSampler> staticSamplers)
 {
-    psCache->resourceLayout->SetStaticSamplers(staticSamplers);
+#if VEX_TRACK_COMMAND_CONTEXT_COUNTS
+    VEX_CHECK(openCommandContextCount == 0, "SetStaticSamplers must be called while no CommandContext is open.");
+#endif
+    std::vector<RHIDeferredRelease> deferredReleases;
+    psCache->resourceLayout->SetStaticSamplers(staticSamplers, deferredReleases);
+    DeferDestruction(std::move(deferredReleases));
 }
 
 SyncToken Graphics::Submit(CommandContext& ctx, Span<const SyncToken> dependencies)
@@ -423,6 +432,11 @@ SyncToken Graphics::Submit(CommandContext& ctx, Span<const SyncToken> dependenci
 
 std::vector<SyncToken> Graphics::Submit(Span<CommandContext> commandContexts, Span<const SyncToken> dependencies)
 {
+    for (const SyncToken& dependency : dependencies)
+    {
+        VEX_CHECK(dependency.IsValid(), "Submit dependencies must be valid sync tokens.");
+    }
+
     // Process any pending textures.
     std::optional<SyncToken> pendingInitializationToken = FlushPendingInitializations();
 
@@ -450,6 +464,13 @@ std::vector<SyncToken> Graphics::Submit(Span<CommandContext> commandContexts, Sp
     std::vector<CleanupVariant> phaseTemporaryResources;
     for (auto& ctx : commandContexts)
     {
+        const auto ctxToken = std::ranges::find(tokens, ctx.GetQueue(), &SyncToken::queueType);
+        VEX_ASSERT(ctxToken != tokens.end(), "Missing submission token for the command context's queue.");
+        for (const ReadbackSubmissionToken& readbackToken : ctx.readbackSubmissionTokens)
+        {
+            *readbackToken = *ctxToken;
+        }
+
         for (const Buffer& buffer : ctx.temporaryBuffers)
         {
             if (!buffer.handle.IsValid())
@@ -471,6 +492,10 @@ std::vector<SyncToken> Graphics::Submit(Span<CommandContext> commandContexts, Sp
         for (CleanupVariant& resource : ctx.temporaryResources)
         {
             phaseTemporaryResources.push_back(std::move(resource));
+        }
+        for (RHIDeferredRelease& deferredRelease : ctx.deferredReleases)
+        {
+            phaseTemporaryResources.push_back(std::move(deferredRelease));
         }
     }
 
@@ -497,6 +522,7 @@ std::vector<SyncToken> Graphics::Submit(Span<CommandContext> commandContexts, Sp
 
 bool Graphics::IsTokenComplete(const SyncToken& token) const
 {
+    VEX_CHECK(token.IsValid(), "Cannot check the completion of an invalid sync token.");
     return rhi.IsTokenComplete(token);
 }
 
@@ -504,7 +530,7 @@ bool Graphics::AreTokensComplete(Span<const SyncToken> tokens) const
 {
     for (const auto& token : tokens)
     {
-        if (!rhi.IsTokenComplete(token))
+        if (!IsTokenComplete(token))
         {
             return false;
         }
@@ -514,6 +540,7 @@ bool Graphics::AreTokensComplete(Span<const SyncToken> tokens) const
 
 void Graphics::WaitForTokenOnCPU(const SyncToken& syncToken)
 {
+    VEX_CHECK(syncToken.IsValid(), "Cannot wait on an invalid sync token.");
     rhi.WaitForTokenOnCPU(syncToken);
 
     Cleanup();
@@ -690,6 +717,9 @@ std::optional<SyncToken> Graphics::FlushPendingInitializations()
 
     ctx.FlushBarriers();
     ctx.cmdList->Close();
+#if VEX_TRACK_COMMAND_CONTEXT_COUNTS
+    --openCommandContextCount;
+#endif
 
     pendingInitializations.clear();
 
@@ -731,6 +761,9 @@ void Graphics::PrepareCommandContextForSubmission(CommandContext& ctx)
 
     // We want to close a command list asap, to allow for driver optimizations.
     ctx.cmdList->Close();
+#if VEX_TRACK_COMMAND_CONTEXT_COUNTS
+    --openCommandContextCount;
+#endif
 }
 
 void Graphics::Cleanup()
