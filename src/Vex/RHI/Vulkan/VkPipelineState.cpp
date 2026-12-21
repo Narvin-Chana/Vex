@@ -331,6 +331,8 @@ VkRayTracingPipelineState::VkRayTracingPipelineState(NonNullPtr<VkGPUContext> ct
 
     // 0: raygen, 1: raymiss, 2: group (closest hit, any hit and intersect), 3: callable
     std::array<std::vector<void*>, 4> handlesPerShaderType;
+    // TODO: handles are per group, not per stage. Hit groups with an any hit or intersection shader have several
+    // stages, which makes this read the wrong handles (or out of bounds).
     for (int i = 0; i < stages.size(); ++i)
     {
         void* handlePtr = groupHandles.data() + i * handleSize;
