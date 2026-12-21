@@ -102,7 +102,24 @@ VkRHI::VkRHI(const PlatformWindowHandle& windowHandle, bool enableGPUDebugLayer,
     std::vector<const char*> layers;
     if (enableGPUBasedValidation)
     {
-        layers.push_back("VK_LAYER_KHRONOS_validation");
+        u32 layerPropertiesCount;
+        VEX_VK_CHECK << ::vk::enumerateInstanceLayerProperties(&layerPropertiesCount, nullptr);
+        std::vector<::vk::LayerProperties> layerProperties(layerPropertiesCount);
+        VEX_VK_CHECK << ::vk::enumerateInstanceLayerProperties(&layerPropertiesCount, layerProperties.data());
+
+        // Instance creation fails on a missing layer, which is common without the Vulkan SDK (eg: Wine/Proton).
+        static constexpr std::string_view validationLayer = "VK_LAYER_KHRONOS_validation";
+        enableGPUBasedValidation = std::ranges::any_of(layerProperties,
+                                                       [](const ::vk::LayerProperties& layer)
+                                                       { return layer.layerName.data() == validationLayer; });
+        if (enableGPUBasedValidation)
+        {
+            layers.push_back(validationLayer.data());
+        }
+        else
+        {
+            VEX_LOG(Warning, "{} is not installed, GPU validation is disabled.", validationLayer);
+        }
     }
 
     // Enumerate available extensions
