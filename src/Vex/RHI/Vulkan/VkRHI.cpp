@@ -44,18 +44,9 @@ VULKAN_HPP_DEFAULT_DISPATCH_LOADER_DYNAMIC_STORAGE
 namespace vex::vk
 {
 
-namespace VkRHI_Internal
-{
-static bool GDefaultDispatcherInUse = false;
-} // namespace VkRHI_Internal
-
 VkRHI::VkRHI(const CreateRHIDesc& desc)
     : RHI(desc)
 {
-    VEX_ASSERT(!VkRHI_Internal::GDefaultDispatcherInUse,
-               "Only one Vulkan RHI can exist at a time, Vulkan-Hpp's default dispatcher is global.");
-    VkRHI_Internal::GDefaultDispatcherInUse = true;
-
     const PlatformWindowHandle& windowHandle = desc.windowHandle;
     const bool enableGPUDebugLayer = desc.creation.enableGPUDebugLayer;
     const bool enableGPUBasedValidation = desc.creation.enableGPUBasedValidation;
@@ -188,8 +179,6 @@ VkRHI::VkRHI(const CreateRHIDesc& desc)
 
 VkRHI::~VkRHI()
 {
-    VkRHI_Internal::GDefaultDispatcherInUse = false;
-
     for (std::unique_ptr<RHIFence>& fence : fences)
     {
         fence.reset();

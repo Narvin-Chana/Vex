@@ -11,6 +11,11 @@
 namespace vex
 {
 
+namespace RHI_Internal
+{
+static bool GRHIExists = false;
+} // namespace RHI_Internal
+
 RHI::RHI(const CreateRHIDesc& desc)
     : settings{ desc.creation, desc.runtime }
     , staticSamplers{ desc.staticSamplers }
@@ -18,10 +23,16 @@ RHI::RHI(const CreateRHIDesc& desc)
 {
 }
 
-RHI::~RHI() = default;
+RHI::~RHI()
+{
+    RHI_Internal::GRHIExists = false;
+}
 
 std::unique_ptr<RHI> CreateRHI(const CreateRHIDesc& desc)
 {
+    VEX_CHECK(!RHI_Internal::GRHIExists, "Only one RHI can exist at a time.");
+    RHI_Internal::GRHIExists = true;
+
     std::unique_ptr<RHI> rhi = RHI::CreateBackend(desc);
 
     std::vector<std::unique_ptr<RHIPhysicalDevice>> physicalDevices = rhi->EnumeratePhysicalDevices();
