@@ -841,24 +841,6 @@ RHIBufferView& Graphics::GetRHIView(AccelerationStructureHandle asHandle, const 
     return Graphics_Internal::GetOrCreateView(*rhi, views, accelerationStructure->GetRHIBuffer(), viewDesc);
 }
 
-RHIAccelerationStructure& Graphics::PrepareAccelerationStructureBuild(AccelerationStructureHandle asHandle)
-{
-    auto& entry = accelerationStructureRegistry[asHandle];
-    if (entry.resource->IsSetup())
-    {
-        ResourceEntry<RHIAccelerationStructure, BufferViewDesc, RHIBufferView> previous{ std::move(entry.resource),
-                                                                                         std::move(entry.views) };
-        entry.resource = rhi->CreateAS(previous.resource->GetDesc());
-        entry.views.clear();
-
-        std::vector<std::unique_ptr<RHIObject>> objects;
-        AppendForDestruction(std::move(previous), objects);
-        EnqueueCPUWork([objects = std::move(objects)]() mutable { DestroyInOrder(objects); },
-                       rhi->GetMostRecentSyncTokenPerQueue());
-    }
-    return *entry.resource;
-}
-
 void Graphics::RecreatePresentTextures()
 {
     if (!presentTextures.empty())

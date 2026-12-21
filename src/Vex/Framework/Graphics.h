@@ -212,9 +212,6 @@ private:
     RHITextureView& GetRHIView(TextureHandle textureHandle, const TextureViewDesc& viewDesc);
     RHIBufferView& GetRHIView(BufferHandle bufferHandle, const BufferViewDesc& viewDesc);
     RHIBufferView& GetRHIView(AccelerationStructureHandle asHandle, const BufferViewDesc& viewDesc);
-    // Returns an acceleration structure that has not been set up. A previous build is destroyed with its views once
-    // the GPU is done with it.
-    RHIAccelerationStructure& PrepareAccelerationStructureBuild(AccelerationStructureHandle asHandle);
 
     void RecreatePresentTextures();
 
