@@ -213,6 +213,7 @@ Flags<TextureAspect> TextureUtil::PlaneStartCountToTextureAspect(TextureFormat f
 u64 TextureUtil::ComputeAlignedUploadBufferByteSize(const TextureDesc& desc, Span<const TextureRegion> uploadRegions)
 {
     const float pixelByteSize = GetPixelByteSizeFromFormat(desc.format);
+    // TODO: a float cannot represent every byte size above 16MB, accumulate in a u64 instead.
     float totalSize = 0;
 
     for (const TextureRegion& region : uploadRegions)
@@ -245,6 +246,7 @@ u64 TextureUtil::ComputeAlignedUploadBufferByteSize(const TextureDesc& desc, Spa
 u64 TextureUtil::ComputePackedTextureDataByteSize(const TextureDesc& desc, Span<const TextureRegion> uploadRegions)
 {
     // Pixel byte size could be less than 1 (BlockCompressed formats).
+    // TODO: a float cannot represent every byte size above 16MB, this makes large uploads fail the size validation.
     float totalSize = 0;
 
     for (const TextureRegion& region : uploadRegions)
@@ -518,6 +520,8 @@ TextureRegion TextureRegion::SingleMip(u16 mipIndex, Flags<TextureAspect> aspect
     return TextureRegion{ .subresource = { .startMip = mipIndex, .mipCount = 1, .aspect = aspect } };
 }
 
+// TODO: an explicit extent is already in the mip's space (see ValidationUtil::ValidateTextureRegion), only
+// GTextureExtentMax should be shifted by the mip. Copies with an explicit extent are too small for mips above 0.
 u32 TextureExtent3D::GetWidth(const TextureDesc& desc, u16 mipIndex) const
 {
     VEX_CHECK(mipIndex < desc.mips, "Cannot obtain the size of a mip that this texture does not possess.");

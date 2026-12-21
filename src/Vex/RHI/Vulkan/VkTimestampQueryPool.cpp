@@ -27,6 +27,7 @@ double RHITimestampQueryPool::GetTimestampPeriod(QueueType type)
 {
     auto& self = Impl();
     // timestampPeriod is in ns/tick
+    // TODO: this should be 1e9 / timestampPeriod to be in ticks/second, the result is only correct for a period of 1.
     return self.ctx->physicalDevice->physicalDevice.getProperties().limits.timestampPeriod * 1000000000;
 }
 

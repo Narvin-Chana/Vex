@@ -44,6 +44,7 @@ VkShaderTable::VkShaderTable(NonNullPtr<VkGPUContext> ctx,
     return {
         .deviceAddress = shaderTableBuffer->Impl().GetDeviceAddress() + tableIndex * entrySize,
         .stride = entrySize,
+        // TODO: miss, hit group and callable regions must cover all the records after tableIndex, not only one.
         .size = entrySize,
     };
 }
