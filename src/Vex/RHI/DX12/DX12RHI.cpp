@@ -280,18 +280,18 @@ std::unique_ptr<RHIAccelerationStructure> RHI::CreateAS(const AccelerationStruct
     return std::make_unique<dx12::DX12AccelerationStructure>(Impl().ctx, desc);
 }
 
-SyncToken RHI::Submit(QueueType queue, Span<const NonNullPtr<RHICommandList>> commandLists, Span<const QueueWait> waits)
+SyncToken RHI::Submit(QueueType queue, Span<const NonNullPtr<RHICommandList>> commandLists, Span<const SyncToken> waits)
 {
     ID3D12CommandQueue* nativeQueue = Impl().GetNativeQueue(queue).Get();
 
     // Only the highest value per queue matters.
     std::array<u64, QueueTypes::Count> waitValues{};
-    for (const QueueWait& wait : waits)
+    for (const SyncToken& wait : waits)
     {
         // ExecuteCommandLists calls on the same queue are already ordered.
-        if (wait.token.queueType != queue)
+        if (wait.queueType != queue)
         {
-            waitValues[wait.token.queueType] = std::max(waitValues[wait.token.queueType], wait.token.value);
+            waitValues[wait.queueType] = std::max(waitValues[wait.queueType], wait.value);
         }
     }
     for (u32 i = 0; i < QueueTypes::Count; ++i)

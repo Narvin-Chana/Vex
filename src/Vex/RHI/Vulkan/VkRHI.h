@@ -38,7 +38,7 @@ public:
 
     void InitWindow(const PlatformWindowHandle& windowHandle);
 
-    void AddWait(std::vector<::vk::SemaphoreSubmitInfo>& waitSemaphores, const QueueWait& wait);
+    void AddWait(std::vector<::vk::SemaphoreSubmitInfo>& waitSemaphores, const SyncToken& wait);
     SyncToken SubmitToQueue(QueueType queueType,
                             Span<const ::vk::CommandBufferSubmitInfo> commandBuffers,
                             Span<const ::vk::SemaphoreSubmitInfo> waitSemaphores,

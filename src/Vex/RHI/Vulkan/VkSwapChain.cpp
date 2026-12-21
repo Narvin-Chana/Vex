@@ -332,7 +332,7 @@ std::unique_ptr<RHITexture> RHISwapChain::AcquireBackBuffer(u8 frameIndex)
 SyncToken RHISwapChain::Present(u8 frameIndex,
                                 RHI& rhi,
                                 NonNullPtr<RHICommandList> commandList,
-                                Span<const QueueWait> waits)
+                                Span<const SyncToken> waits)
 {
     auto& self = Impl();
     ::vk::CommandBufferSubmitInfo cmdBufferSubmitInfo{ .commandBuffer = commandList->Impl().GetNativeCommandList() };
@@ -344,7 +344,7 @@ SyncToken RHISwapChain::Present(u8 frameIndex,
         .stageMask = ::vk::PipelineStageFlagBits2::eColorAttachmentOutput,
     } };
     // Also wait for work on other queues which wrote to the present texture.
-    for (const QueueWait& wait : waits)
+    for (const SyncToken& wait : waits)
     {
         rhi.Impl().AddWait(waitSemaphores, wait);
     }

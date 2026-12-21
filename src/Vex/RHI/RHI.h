@@ -25,7 +25,6 @@ namespace vex
 struct BufferDesc;
 struct TextureDesc;
 struct SwapChainDesc;
-struct QueueWait;
 struct SyncToken;
 struct AccelerationStructureDesc;
 
@@ -99,7 +98,7 @@ public:
     // The returned token is complete once all of the command lists are done.
     SyncToken Submit(QueueType queue,
                      Span<const NonNullPtr<RHICommandList>> commandLists,
-                     Span<const QueueWait> waits = {});
+                     Span<const SyncToken> waits = {});
 
     void FlushGPU();
 

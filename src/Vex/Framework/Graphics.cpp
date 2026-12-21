@@ -70,17 +70,6 @@ static ViewT& GetOrCreateView(RHI& rhi,
     return *view;
 }
 
-std::vector<QueueWait> MakeQueueWaits(Span<const SyncToken> tokens)
-{
-    std::vector<QueueWait> waits;
-    waits.reserve(tokens.size());
-    for (const SyncToken& token : tokens)
-    {
-        waits.push_back({ .token = token });
-    }
-    return waits;
-}
-
 static CreateRHIDesc MakeRHIDesc(const GraphicsCreateDesc& desc)
 {
     ValidationUtil::ValidateStaticSamplers(desc.staticSamplers);
@@ -236,8 +225,7 @@ void Graphics::Present(Span<const SyncToken> dependencies)
         cmdList->EmitBarriers({}, { backBufferBarrier, presentTextureBarrier }, {});
         cmdList->Close();
 
-        presentTokens[currentFrameIndex] =
-            swapChain->Present(currentFrameIndex, *rhi, cmdList, MakeQueueWaits(dependencies));
+        presentTokens[currentFrameIndex] = swapChain->Present(currentFrameIndex, *rhi, cmdList, dependencies);
         commandPool->OnCommandListsSubmitted({ &cmdList, 1 }, presentTokens[currentFrameIndex]);
 
         // Certain swapchains reset the state of the backbuffer to Undefined after presenting.
@@ -438,16 +426,11 @@ SyncToken Graphics::Submit(CommandContext& ctx, Span<const SyncToken> dependenci
 
 std::vector<SyncToken> Graphics::Submit(Span<CommandContext> commandContexts, Span<const SyncToken> dependencies)
 {
-    return Submit(commandContexts, MakeQueueWaits(dependencies));
-}
-
-std::vector<SyncToken> Graphics::Submit(Span<CommandContext> commandContexts, Span<const QueueWait> waits)
-{
     using namespace Graphics_Internal;
 
-    for (const QueueWait& wait : waits)
+    for (const SyncToken& dependency : dependencies)
     {
-        VEX_CHECK(wait.token.IsValid(), "Submit dependencies must be valid sync tokens.");
+        VEX_CHECK(dependency.IsValid(), "Submit dependencies must be valid sync tokens.");
     }
 
     // Process any pending textures.
@@ -462,10 +445,10 @@ std::vector<SyncToken> Graphics::Submit(Span<CommandContext> commandContexts, Sp
         cmdListsPerQueue[ctx.GetQueue()].push_back(*ctx.cmdList);
     }
 
-    std::vector<QueueWait> finalWaits{ waits.begin(), waits.end() };
+    std::vector<SyncToken> finalDependencies{ dependencies.begin(), dependencies.end() };
     if (pendingInitializationToken)
     {
-        finalWaits.push_back({ .token = *pendingInitializationToken });
+        finalDependencies.push_back(*pendingInitializationToken);
     }
 
     std::vector<SyncToken> tokens;
@@ -477,7 +460,7 @@ std::vector<SyncToken> Graphics::Submit(Span<CommandContext> commandContexts, Sp
         {
             continue;
         }
-        const SyncToken token = rhi->Submit(static_cast<QueueType>(i), cmdLists, finalWaits);
+        const SyncToken token = rhi->Submit(static_cast<QueueType>(i), cmdLists, finalDependencies);
         commandPool->OnCommandListsSubmitted(cmdLists, token);
         tokens.push_back(token);
     }

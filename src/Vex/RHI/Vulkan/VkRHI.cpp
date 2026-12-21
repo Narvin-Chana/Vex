@@ -21,7 +21,6 @@
 
 #include <Vex/RHI/Vulkan/VkAccelerationStructure.h>
 #include <Vex/RHI/Vulkan/VkAllocator.h>
-#include <Vex/RHI/Vulkan/VkBarrier.h>
 #include <Vex/RHI/Vulkan/VkBuffer.h>
 #include <Vex/RHI/Vulkan/VkBufferView.h>
 #include <Vex/RHI/Vulkan/VkCommandList.h>
@@ -242,21 +241,21 @@ void VkRHI::InitWindow(const PlatformWindowHandle& platformWindowHandle)
     return physicalDevice->Impl().physicalDevice;
 }
 
-void VkRHI::AddWait(std::vector<::vk::SemaphoreSubmitInfo>& waitSemaphores, const QueueWait& wait)
+void VkRHI::AddWait(std::vector<::vk::SemaphoreSubmitInfo>& waitSemaphores, const SyncToken& wait)
 {
-    const ::vk::Semaphore semaphore = *fences[wait.token.queueType]->Impl().timelineSemaphore;
-    const ::vk::PipelineStageFlags2 stages = BarrierSyncToVulkan(wait.stages);
+    const ::vk::Semaphore semaphore = *fences[wait.queueType]->Impl().timelineSemaphore;
 
     // A semaphore can only be waited on once per submit.
     const auto existing = std::ranges::find(waitSemaphores, semaphore, &::vk::SemaphoreSubmitInfo::semaphore);
     if (existing != waitSemaphores.end())
     {
-        existing->value = std::max(existing->value, wait.token.value);
-        existing->stageMask |= stages;
+        existing->value = std::max(existing->value, wait.value);
         return;
     }
 
-    waitSemaphores.push_back({ .semaphore = semaphore, .value = wait.token.value, .stageMask = stages });
+    waitSemaphores.push_back({ .semaphore = semaphore,
+                               .value = wait.value,
+                               .stageMask = ::vk::PipelineStageFlagBits2::eAllCommands });
 }
 
 SyncToken VkRHI::SubmitToQueue(QueueType queueType,
@@ -672,7 +671,7 @@ std::unique_ptr<RHIAccelerationStructure> RHI::CreateAS(const AccelerationStruct
     return std::make_unique<vk::VkAccelerationStructure>(Impl().ctx, desc);
 }
 
-SyncToken RHI::Submit(QueueType queue, Span<const NonNullPtr<RHICommandList>> commandLists, Span<const QueueWait> waits)
+SyncToken RHI::Submit(QueueType queue, Span<const NonNullPtr<RHICommandList>> commandLists, Span<const SyncToken> waits)
 {
     auto& self = Impl();
 
@@ -686,7 +685,7 @@ SyncToken RHI::Submit(QueueType queue, Span<const NonNullPtr<RHICommandList>> co
     }
 
     std::vector<::vk::SemaphoreSubmitInfo> waitSemaphores;
-    for (const QueueWait& wait : waits)
+    for (const SyncToken& wait : waits)
     {
         self.AddWait(waitSemaphores, wait);
     }
