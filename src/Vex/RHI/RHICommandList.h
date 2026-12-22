@@ -5,6 +5,7 @@
 
 #include <Vex/Core/Barrier.h>
 #include <Vex/Core/Containers/Span.h>
+#include <Vex/Core/GraphicsPipeline.h>
 #include <Vex/Core/Query.h>
 #include <Vex/Core/QueueType.h>
 #include <Vex/Core/ResourceCopy.h>
@@ -21,19 +22,11 @@ namespace vex
 
 struct InputAssembly;
 struct RHIBufferBarrier;
-struct RHIBufferView;
+struct RHIBufferRange;
 struct RHIDrawResources;
-struct RHIIndexBufferView;
 struct RHITextureBarrier;
 struct RHITLASBuildDesc;
 struct TraceRaysDesc;
-
-enum class RHICommandListState : u8
-{
-    Available, // Ready to be acquired.
-    Recording, // Currently being recorded to.
-    Submitted  // Submitted to GPU, waiting for completion.
-};
 
 class RHICommandList : public RHIObject
 {
@@ -46,6 +39,31 @@ public:
     void Open();
     void Close();
 
+    // Copies the whole contents of src to dst. Buffers need to have the same byte size.
+    void Copy(RHIBuffer& src, RHIBuffer& dst);
+    // Copies the complete contents of the buffer to the dst texture.
+    // This assumes the texture regions are contiguously arranged in the buffer. The whole content of the texture must
+    // be in the buffer.
+    void Copy(RHIBuffer& src, RHITexture& dst);
+    // Copies a texture into a buffer.
+    void Copy(RHITexture& src, RHIBuffer& dst);
+
+    void BeginEvent(const char* label, std::array<float, 3> color);
+    void EndEvent();
+
+    QueueType GetQueue() const
+    {
+        return type;
+    }
+
+    bool IsOpen() const
+    {
+        return isOpen;
+    }
+
+    [[nodiscard]] bool SupportsBindPoint(CommandListBindPoint bindPoint) const;
+
+#pragma region API-Specific
     void SetViewport(float x, float y, float width, float height, float minDepth = 0.0f, float maxDepth = 1.0f);
     void SetScissor(i32 x, i32 y, u32 width, u32 height);
 
@@ -68,6 +86,7 @@ public:
     void ClearTexture(RHITexture& texture,
                       const TextureSubresource& subresource,
                       TextureUsage usage,
+                      Span<const NonNullPtr<RHITextureView>> mipViews,
                       const TextureClearValue& clearValue,
                       Span<const TextureClearRect> clearRects);
 
@@ -83,8 +102,8 @@ public:
     void DrawIndexed(
         u32 indexCount, u32 instanceCount = 1, u32 indexOffset = 0, i32 vertexOffset = 0, u32 instanceOffset = 0);
 
-    void SetVertexBuffers(u32 startSlot, Span<const RHIBufferView> vertexBuffers);
-    void SetIndexBuffer(const RHIIndexBufferView& indexBuffer);
+    void SetVertexBuffers(u32 startSlot, Span<const RHIBufferRange> vertexBuffers);
+    void SetIndexBuffer(const RHIBufferRange& indexBuffer, IndexFormat format);
 
     void Dispatch(const std::array<u32, 3>& groupCount);
     void DispatchMesh(const std::array<u32, 3>& groupCount);
@@ -94,9 +113,9 @@ public:
     // TODO: remove from the RHI, Vex will use its compute mip generation on both backends.
     void GenerateMips(RHITexture& texture, const TextureSubresource& subresource);
 
-    QueryHandle BeginTimestampQuery();
-    void EndTimestampQuery(QueryHandle handle);
-    void ResolveTimestampQueries(u32 firstQuery, u32 queryCount);
+    void BeginTimestampQuery(RHITimestampQueryPool& queryPool, u32 queryIndex);
+    void EndTimestampQuery(RHITimestampQueryPool& queryPool, u32 queryIndex);
+    void ResolveTimestampQueries(RHITimestampQueryPool& queryPool, u32 firstQuery, u32 queryCount);
 
     void BuildBLAS(RHIAccelerationStructure& as, RHIBuffer& scratchBuffer);
     void BuildTLAS(RHIAccelerationStructure& as,
@@ -109,58 +128,13 @@ public:
     void Copy(RHITexture& src, RHITexture& dst);
     // Copies from src to dst the various copy descriptions.
     void Copy(RHITexture& src, RHITexture& dst, Span<const TextureCopyDesc> textureCopyDescriptions);
-    // Copies the whole contents of src to dst. Buffers need to have the same byte size.
-    void Copy(RHIBuffer& src, RHIBuffer& dst);
     // Copies the buffer from src to dst.
     void Copy(RHIBuffer& src, RHIBuffer& dst, const BufferCopyDesc& bufferCopyDescription);
-    // Copies the complete contents of the buffer to the dst texture.
-    // This assumes the texture regions are contiguously arranged in the buffer. The whole content of the texture must
-    // be in the buffer.
-    void Copy(RHIBuffer& src, RHITexture& dst);
     // Copies the different regions of buffers to dst texture regions.
     void Copy(RHIBuffer& src, RHITexture& dst, Span<const BufferTextureCopyDesc> copyDescs);
-
-    // Copies a texture into a buffer.
-    void Copy(RHITexture& src, RHIBuffer& dst);
     // Copies a texture into a buffer using copyDescs.
     void Copy(RHITexture& src, RHIBuffer& dst, Span<const BufferTextureCopyDesc> copyDescs);
-
-    void BeginEvent(const char* label, std::array<float, 3> color);
-    void EndEvent();
-
-    QueueType GetQueue() const
-    {
-        return type;
-    }
-
-    RHICommandListState GetState() const
-    {
-        return state;
-    }
-    void SetState(RHICommandListState newState)
-    {
-        state = newState;
-    }
-
-    Span<const SyncToken> GetSyncTokens() const
-    {
-        return syncTokens;
-    }
-    void SetSyncTokens(Span<const SyncToken> tokens);
-
-    bool IsOpen() const
-    {
-        return isOpen;
-    }
-
-    void UpdateTimestampQueryTokens(SyncToken token);
-
-    void SetTimestampQueryPool(NonNullPtr<RHITimestampQueryPool> inQueryPool)
-    {
-        queryPool = inQueryPool;
-    }
-
-    [[nodiscard]] bool SupportsBindPoint(CommandListBindPoint bindPoint) const;
+#pragma endregion
 
 protected:
     explicit RHICommandList(QueueType type)
@@ -170,21 +144,16 @@ protected:
 
     QueueType type;
 
-    RHICommandListState state = RHICommandListState::Available;
-    std::vector<SyncToken> syncTokens;
-    SyncToken submissionToken;
-
-    RHITimestampQueryPool* queryPool = nullptr;
-    std::vector<QueryHandle> queries;
-
     bool isOpen = false;
     bool emitGPUScopedEvents = false;
 
 private:
+#pragma region API-Specific
     void BeginRecording();
     void EndRecording();
     void EmitBeginEvent(const char* label, std::array<float, 3> color);
     void EmitEndEvent();
+#pragma endregion
 };
 
 } // namespace vex

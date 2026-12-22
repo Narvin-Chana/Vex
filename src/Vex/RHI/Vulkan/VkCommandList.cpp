@@ -16,11 +16,13 @@
 #include <Vex/RHI/Vulkan/VkBuffer.h>
 #include <Vex/RHI/Vulkan/VkDescriptorPool.h>
 #include <Vex/RHI/Vulkan/VkErrorHandler.h>
+#include <Vex/RHI/Vulkan/VkFormats.h>
 #include <Vex/RHI/Vulkan/VkGPUContext.h>
 #include <Vex/RHI/Vulkan/VkGraphicsPipeline.h>
 #include <Vex/RHI/Vulkan/VkPipelineState.h>
 #include <Vex/RHI/Vulkan/VkResourceLayout.h>
 #include <Vex/RHI/Vulkan/VkTexture.h>
+#include <Vex/RHI/Vulkan/VkTextureView.h>
 #include <Vex/RHI/Vulkan/VkTimestampQueryPool.h>
 
 namespace vex::vk
@@ -287,6 +289,7 @@ TextureState RHICommandList::GetClearTextureBarrierState(const TextureDesc& desc
 void RHICommandList::ClearTexture(RHITexture& texture,
                                   const TextureSubresource& subresource,
                                   TextureUsage usage,
+                                  Span<const NonNullPtr<RHITextureView>> mipViews,
                                   const TextureClearValue& clearValue,
                                   Span<const TextureClearRect> clearRects)
 {
@@ -341,13 +344,6 @@ void RHICommandList::ClearTexture(RHITexture& texture,
         // Validation guarantees rects imply a single mip (startMip).
         const u16 startMip = subresource.startMip;
         const TextureDesc& desc = texture.GetDesc();
-        const bool is3D = desc.type == TextureType::Texture3D;
-        TextureSubresource viewSubresource{
-            .startMip = startMip,
-            .mipCount = 1,
-            .startSlice = is3D ? 0u : subresource.startSlice,
-            .sliceCount = is3D ? std::get<2>(TextureUtil::GetMipSize(desc, startMip)) : subresource.GetSliceCount(desc),
-        };
 
         RHIDrawResources resources;
 
@@ -362,7 +358,7 @@ void RHICommandList::ClearTexture(RHITexture& texture,
                                                   .height = rect.GetExtentY(texture.GetDesc(), startMip) },
                     },
                 .baseArrayLayer = 0,
-                .layerCount = viewSubresource.sliceCount,
+                .layerCount = mipViews[0]->GetDesc().subresource.sliceCount,
             });
         }
 
@@ -371,10 +367,7 @@ void RHICommandList::ClearTexture(RHITexture& texture,
 
         if (isDepthStencilClear)
         {
-            resources.depthStencil = RHIDepthStencilView{
-                .texture = texture,
-                .view = TextureViewDesc::Create(desc, viewSubresource, TextureUsage::DepthStencil),
-            };
+            resources.depthStencil = mipViews[0];
             clearAttachment.clearValue.depthStencil = ::vk::ClearDepthStencilValue{
                 .depth = clearValue.depth,
                 .stencil = clearValue.stencil,
@@ -382,10 +375,7 @@ void RHICommandList::ClearTexture(RHITexture& texture,
         }
         else
         {
-            resources.renderTargets.push_back(RHIRenderTargetView{
-                .texture = texture,
-                .view = TextureViewDesc::Create(desc, viewSubresource, TextureUsage::RenderTarget),
-            });
+            resources.renderTargets.push_back(mipViews[0]);
             clearAttachment.clearValue.color = ::vk::ClearColorValue{ .float32 = clearValue.color };
         }
 
@@ -490,18 +480,26 @@ void RHICommandList::BeginRendering(const RHIDrawResources& resources)
                "Cannot call BeginRendering when already rendering, you must have forgotten to call EndRendering!");
 
     ::vk::Rect2D maxArea{ { 0, 0 }, { std::numeric_limits<u32>::max(), std::numeric_limits<u32>::max() } };
-    for (const auto& [texture, view] : resources.renderTargets)
+    const auto ClampToView = [&maxArea](const RHITextureView& view)
     {
-        const auto [w, h, d] = TextureUtil::GetMipSize(texture->GetDesc(), view.subresource.startMip);
+        const auto [w, h, d] =
+            TextureUtil::GetMipSize(view.GetTexture().GetDesc(), view.GetDesc().subresource.startMip);
         maxArea.extent.width = std::min(w, maxArea.extent.width);
         maxArea.extent.height = std::min(h, maxArea.extent.height);
+    };
+    for (const NonNullPtr<RHITextureView> renderTarget : resources.renderTargets)
+    {
+        VEX_ASSERT(renderTarget->GetDesc().usage == TextureUsage::RenderTarget,
+                   "The view of texture \"{}\" bound as a render target was not created with the RenderTarget usage.",
+                   renderTarget->GetTexture().GetDesc().name);
+        ClampToView(*renderTarget);
     }
     if (resources.depthStencil)
     {
-        const auto [w, h, d] = TextureUtil::GetMipSize(resources.depthStencil->texture->GetDesc(),
-                                                       resources.depthStencil->view.subresource.startMip);
-        maxArea.extent.width = std::min(w, maxArea.extent.width);
-        maxArea.extent.height = std::min(h, maxArea.extent.height);
+        VEX_ASSERT(resources.depthStencil->GetDesc().usage == TextureUsage::DepthStencil,
+                   "The view of texture \"{}\" bound as a depth stencil was not created with the DepthStencil usage.",
+                   resources.depthStencil->GetTexture().GetDesc().name);
+        ClampToView(*resources.depthStencil);
     }
 
     InlineVector<::vk::RenderingAttachmentInfo, GMaxSimultaneousRenderTargetCount> colorAttachmentsInfo(
@@ -509,19 +507,21 @@ void RHICommandList::BeginRendering(const RHIDrawResources& resources)
 
     std::ranges::transform(resources.renderTargets,
                            colorAttachmentsInfo.begin(),
-                           [](const RHIRenderTargetView& rtViews)
+                           [](const NonNullPtr<RHITextureView> renderTarget)
                            {
                                return ::vk::RenderingAttachmentInfo{
-                                   .imageView = rtViews.texture->Impl().GetOrCreateImageView(rtViews.view),
+                                   .imageView = renderTarget->Impl().GetNativeImageView(),
                                    .imageLayout = ::vk::ImageLayout::eGeneral,
+                                   .loadOp = ::vk::AttachmentLoadOp::eLoad,
+                                   .storeOp = ::vk::AttachmentStoreOp::eStore,
                                };
                            });
 
     std::optional<::vk::RenderingAttachmentInfo> depthInfo;
-    if (resources.depthStencil && resources.depthStencil->texture->GetDesc().usage.IsSet(TextureUsage::DepthStencil))
+    if (resources.depthStencil)
     {
         depthInfo = ::vk::RenderingAttachmentInfo{
-            .imageView = resources.depthStencil->texture->Impl().GetOrCreateImageView(resources.depthStencil->view),
+            .imageView = resources.depthStencil->Impl().GetNativeImageView(),
             .imageLayout = ::vk::ImageLayout::eGeneral,
         };
     }
@@ -529,11 +529,11 @@ void RHICommandList::BeginRendering(const RHIDrawResources& resources)
     u32 layerCount = 1;
     if (!resources.renderTargets.empty())
     {
-        layerCount = resources.renderTargets[0].view.subresource.sliceCount;
+        layerCount = resources.renderTargets[0]->GetDesc().subresource.sliceCount;
     }
     else if (resources.depthStencil)
     {
-        layerCount = resources.depthStencil->view.subresource.sliceCount;
+        layerCount = resources.depthStencil->GetDesc().subresource.sliceCount;
     }
 
     const ::vk::RenderingInfo info{
@@ -543,10 +543,9 @@ void RHICommandList::BeginRendering(const RHIDrawResources& resources)
         .colorAttachmentCount = static_cast<u32>(colorAttachmentsInfo.size()),
         .pColorAttachments = colorAttachmentsInfo.data(),
         .pDepthAttachment = depthInfo ? &*depthInfo : nullptr,
-        .pStencilAttachment =
-            depthInfo && FormatUtil::IsDepthAndStencilFormat(resources.depthStencil->texture->GetDesc().format)
-                ? &*depthInfo
-                : nullptr,
+        .pStencilAttachment = depthInfo && FormatUtil::IsDepthAndStencilFormat(resources.depthStencil->GetDesc().format)
+                                  ? &*depthInfo
+                                  : nullptr,
     };
 
     self.commandBuffer->beginRendering(info);
@@ -598,17 +597,17 @@ void RHICommandList::DrawIndexed(
     self.commandBuffer->drawIndexed(indexCount, instanceCount, indexOffset, vertexOffset, instanceOffset);
 }
 
-void RHICommandList::SetVertexBuffers(u32 startSlot, Span<const RHIBufferView> vertexBuffers)
+void RHICommandList::SetVertexBuffers(u32 startSlot, Span<const RHIBufferRange> vertexBuffers)
 {
     auto& self = Impl();
     std::vector<::vk::Buffer> vkBuffers;
     vkBuffers.reserve(vertexBuffers.size());
     std::vector<::vk::DeviceSize> vkOffsets;
     vkOffsets.reserve(vkBuffers.size());
-    for (auto& [buffer, view] : vertexBuffers)
+    for (const RHIBufferRange& vertexBuffer : vertexBuffers)
     {
-        vkBuffers.emplace_back(buffer->Impl().GetNativeBuffer());
-        vkOffsets.push_back(view.region.byteOffset);
+        vkBuffers.emplace_back(vertexBuffer.buffer->Impl().GetNativeBuffer());
+        vkOffsets.push_back(vertexBuffer.byteOffset);
     }
 
     self.commandBuffer->bindVertexBuffers(startSlot,
@@ -617,28 +616,12 @@ void RHICommandList::SetVertexBuffers(u32 startSlot, Span<const RHIBufferView> v
                                           vkOffsets.data());
 }
 
-void RHICommandList::SetIndexBuffer(const RHIIndexBufferView& indexBuffer)
+void RHICommandList::SetIndexBuffer(const RHIBufferRange& indexBuffer, IndexFormat format)
 {
     auto& self = Impl();
-    ::vk::IndexType indexType;
-    switch (indexBuffer.view.format)
-    {
-    case IndexFormat::U16:
-        indexType = ::vk::IndexType::eUint16;
-        break;
-    case IndexFormat::U32:
-        indexType = ::vk::IndexType::eUint32;
-        break;
-    default:
-        VEX_LOG(Fatal,
-                "Unsupported index buffer format: {}. Vex only supports u16 and u32 index formats.",
-                indexBuffer.view.format);
-        std::unreachable();
-    }
-
     self.commandBuffer->bindIndexBuffer(indexBuffer.buffer->Impl().GetNativeBuffer(),
-                                        indexBuffer.view.region.byteOffset,
-                                        indexType);
+                                        indexBuffer.byteOffset,
+                                        vk::IndexFormatToVulkan(format));
 }
 
 void RHICommandList::Dispatch(const std::array<u32, 3>& groupCount)
@@ -757,39 +740,31 @@ void RHICommandList::GenerateMips(RHITexture& texture, const TextureSubresource&
                  } });
 }
 
-QueryHandle RHICommandList::BeginTimestampQuery()
+void RHICommandList::BeginTimestampQuery(RHITimestampQueryPool& queryPool, u32 queryIndex)
 {
     auto& self = Impl();
-    VEX_ASSERT(queryPool);
-
-    QueryHandle handle = queryPool->AllocateQuery(GetQueue());
-
-    self.commandBuffer->resetQueryPool(queryPool->Impl().GetNativeQueryPool(), handle.GetIndex() * 2, 2);
+    self.commandBuffer->resetQueryPool(queryPool.Impl().GetNativeQueryPool(), queryIndex * 2, 2);
     self.commandBuffer->writeTimestamp(::vk::PipelineStageFlagBits::eTopOfPipe,
-                                       queryPool->Impl().GetNativeQueryPool(),
-                                       handle.GetIndex() * 2);
-    queries.push_back(handle);
-    return handle;
+                                       queryPool.Impl().GetNativeQueryPool(),
+                                       queryIndex * 2);
 }
 
-void RHICommandList::EndTimestampQuery(QueryHandle handle)
+void RHICommandList::EndTimestampQuery(RHITimestampQueryPool& queryPool, u32 queryIndex)
 {
     auto& self = Impl();
-    VEX_ASSERT(queryPool);
     self.commandBuffer->writeTimestamp(::vk::PipelineStageFlagBits::eBottomOfPipe,
-                                       queryPool->Impl().GetNativeQueryPool(),
-                                       (handle.GetIndex() * 2) + 1);
+                                       queryPool.Impl().GetNativeQueryPool(),
+                                       queryIndex * 2 + 1);
 }
 
-void RHICommandList::ResolveTimestampQueries(u32 firstQuery, u32 queryCount)
+void RHICommandList::ResolveTimestampQueries(RHITimestampQueryPool& queryPool, u32 firstQuery, u32 queryCount)
 {
     auto& self = Impl();
-    VEX_ASSERT(queryPool);
-    self.commandBuffer->copyQueryPoolResults(queryPool->Impl().GetNativeQueryPool(),
-                                             firstQuery,
-                                             queryCount,
-                                             queryPool->GetTimestampBuffer().Impl().GetNativeBuffer(),
-                                             firstQuery * sizeof(u64),
+    self.commandBuffer->copyQueryPoolResults(queryPool.Impl().GetNativeQueryPool(),
+                                             firstQuery * 2,
+                                             queryCount * 2,
+                                             queryPool.GetTimestampBuffer().Impl().GetNativeBuffer(),
+                                             firstQuery * 2 * sizeof(u64),
                                              sizeof(u64),
                                              ::vk::QueryResultFlagBits::e64 | ::vk::QueryResultFlagBits::eWait);
 }

@@ -5,6 +5,8 @@
 #include <vector>
 
 #include <Vex/Core/AccelerationStructure.h>
+#include <Vex/Core/Containers/Span.h>
+#include <Vex/Core/GraphicsPipeline.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 
 #include <Vex/RHI/RHIBindings.h>
@@ -18,13 +20,14 @@ namespace vex
 struct RHIBLASGeometryDesc
 {
     // For Triangles:
-    std::optional<RHIBufferView> vertexBufferView;
-    std::optional<RHIIndexBufferView> indexBufferView;
-    std::optional<RHIBufferView> transformBufferView;
+    std::optional<RHIBufferRange> vertexBuffer;
+    std::optional<RHIBufferRange> indexBuffer;
+    IndexFormat indexFormat = IndexFormat::U32;
+    std::optional<RHIBufferRange> transformBuffer;
 
     // For AABBs:
     // Buffer containing D3D12_RAYTRACING_AABB or VkAabbPositionsKHR
-    std::optional<RHIBufferView> aabbBufferView;
+    std::optional<RHIBufferRange> aabbBuffer;
 
     Flags<ASGeometry> flags = ASGeometry::None;
 };
@@ -45,7 +48,7 @@ struct RHITLASInstanceDesc
 // RHI version of TLASBuildDesc
 struct RHITLASBuildDesc
 {
-    std::optional<RHIBufferView> instancesView;
+    RHIBuffer* instanceBuffer = nullptr;
     Span<const RHITLASInstanceDesc> instances;
 };
 
@@ -83,13 +86,18 @@ public:
         return *accelerationStructure;
     }
 
-    const RHIAccelerationStructureBuildInfo& SetupBLASBuild(RHIAllocator& allocator,
-                                                            const RHIBLASBuildDesc& blasBuildDesc);
-    const RHIAccelerationStructureBuildInfo& SetupTLASBuild(RHIAllocator& allocator,
-                                                            const RHITLASBuildDesc& tlasBuildDesc);
+    // Setup can only be called once, a rebuild needs a new acceleration structure.
+    [[nodiscard]] bool IsSetup() const
+    {
+        return accelerationStructure != nullptr;
+    }
+
+#pragma region API-Specific
+    const RHIAccelerationStructureBuildInfo& SetupBLASBuild(const RHIBLASBuildDesc& blasBuildDesc);
+    const RHIAccelerationStructureBuildInfo& SetupTLASBuild(const RHITLASBuildDesc& tlasBuildDesc);
 
     std::vector<std::byte> GetInstanceBufferData(const RHITLASBuildDesc& tlasBuildDesc);
-    u32 GetInstanceBufferStride();
+#pragma endregion
 
 protected:
     explicit RHIAccelerationStructure(const AccelerationStructureDesc& desc);

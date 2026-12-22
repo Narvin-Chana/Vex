@@ -4,9 +4,12 @@
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Platform/Windows/HRChecker.h>
 #include <Vex/Core/ShaderView.h>
+#include <Vex/Core/Utility/WString.h>
 
 #include <Vex/RHI/DX12/DX12AccelerationStructure.h>
+#include <Vex/RHI/DX12/DX12Debug.h>
 #include <Vex/RHI/DX12/DX12Formats.h>
+#include <Vex/RHI/DX12/DX12GPUContext.h>
 #include <Vex/RHI/DX12/DX12GraphicsPipeline.h>
 #include <Vex/RHI/DX12/DX12PipelineState.h>
 #include <Vex/RHI/DX12/DX12ResourceLayout.h>
@@ -199,10 +202,7 @@ DX12GraphicsPipelineState::DX12GraphicsPipelineState(NonNullPtr<DX12GPUContext> 
     };
     chk << ctx->device->CreatePipelineState(&streamDesc, IID_PPV_ARGS(&graphicsPSO));
 
-    if (ctx->settings->creation.enableNamedGPUResources)
-    {
-        chk << graphicsPSO->SetName(PlatformUtil::StringToWString(desc.name).c_str());
-    }
+    SetDebugName(*ctx, graphicsPSO.Get(), desc.name);
 }
 
 DX12ComputePipelineState::DX12ComputePipelineState(NonNullPtr<DX12GPUContext> ctx, const RHIComputePipelineDesc& desc)
@@ -216,10 +216,7 @@ DX12ComputePipelineState::DX12ComputePipelineState(NonNullPtr<DX12GPUContext> ct
     };
     chk << ctx->device->CreateComputePipelineState(&pipelineDesc, IID_PPV_ARGS(&computePSO));
 
-    if (ctx->settings->creation.enableNamedGPUResources)
-    {
-        chk << computePSO->SetName(PlatformUtil::StringToWString(desc.name).c_str());
-    }
+    SetDebugName(*ctx, computePSO.Get(), desc.name);
 }
 
 DX12RayTracingPipelineState::DX12RayTracingPipelineState(NonNullPtr<DX12GPUContext> ctx,
@@ -350,10 +347,7 @@ DX12RayTracingPipelineState::DX12RayTracingPipelineState(NonNullPtr<DX12GPUConte
 
     CreateShaderTables(desc.allocator);
 
-    if (ctx->settings->creation.enableNamedGPUResources)
-    {
-        chk << stateObject->SetName(PlatformUtil::StringToWString(desc.name).c_str());
-    }
+    SetDebugName(*ctx, stateObject.Get(), desc.name);
 }
 
 void DX12RayTracingPipelineState::PrepareDispatchRays(D3D12_DISPATCH_RAYS_DESC& dispatchRaysDesc,

@@ -22,8 +22,8 @@
 #include <Vex/RHI/Vulkan/VkAccelerationStructure.h>
 #include <Vex/RHI/Vulkan/VkAllocator.h>
 #include <Vex/RHI/Vulkan/VkBuffer.h>
+#include <Vex/RHI/Vulkan/VkBufferView.h>
 #include <Vex/RHI/Vulkan/VkCommandList.h>
-#include <Vex/RHI/Vulkan/VkCommandPool.h>
 #include <Vex/RHI/Vulkan/VkCommandQueue.h>
 #include <Vex/RHI/Vulkan/VkDebug.h>
 #include <Vex/RHI/Vulkan/VkDescriptorPool.h>
@@ -36,6 +36,7 @@
 #include <Vex/RHI/Vulkan/VkResourceLayout.h>
 #include <Vex/RHI/Vulkan/VkSwapChain.h>
 #include <Vex/RHI/Vulkan/VkTexture.h>
+#include <Vex/RHI/Vulkan/VkTextureView.h>
 #include <Vex/RHI/Vulkan/VkTimestampQueryPool.h>
 
 VULKAN_HPP_DEFAULT_DISPATCH_LOADER_DYNAMIC_STORAGE
@@ -43,18 +44,9 @@ VULKAN_HPP_DEFAULT_DISPATCH_LOADER_DYNAMIC_STORAGE
 namespace vex::vk
 {
 
-namespace VkRHI_Internal
-{
-static bool GDefaultDispatcherInUse = false;
-} // namespace VkRHI_Internal
-
 VkRHI::VkRHI(const CreateRHIDesc& desc)
     : RHI(desc)
 {
-    VEX_ASSERT(!VkRHI_Internal::GDefaultDispatcherInUse,
-               "Only one Vulkan RHI can exist at a time, Vulkan-Hpp's default dispatcher is global.");
-    VkRHI_Internal::GDefaultDispatcherInUse = true;
-
     const PlatformWindowHandle& windowHandle = desc.windowHandle;
     const bool enableGPUDebugLayer = desc.creation.enableGPUDebugLayer;
     const bool enableGPUBasedValidation = desc.creation.enableGPUBasedValidation;
@@ -117,14 +109,10 @@ VkRHI::VkRHI(const CreateRHIDesc& desc)
 #endif
     }
 
-    if (enableGPUDebugLayer)
+    if (enableGPUDebugLayer || SupportsExtension(extensionProperties, VK_EXT_DEBUG_UTILS_EXTENSION_NAME))
     {
         // Required for both resource debug names and debug message callbacks
         ValidateAndAddExtension(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
-    }
-    else if (SupportsExtension(extensionProperties, VK_EXT_DEBUG_UTILS_EXTENSION_NAME))
-    {
-        extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
     }
 
     static constexpr std::array enabledValidationFeature = {
@@ -187,8 +175,6 @@ VkRHI::VkRHI(const CreateRHIDesc& desc)
 
 VkRHI::~VkRHI()
 {
-    VkRHI_Internal::GDefaultDispatcherInUse = false;
-
     for (std::unique_ptr<RHIFence>& fence : fences)
     {
         fence.reset();
@@ -240,22 +226,20 @@ void VkRHI::InitWindow(const PlatformWindowHandle& platformWindowHandle)
     return physicalDevice->Impl().physicalDevice;
 }
 
-void VkRHI::AddDependencyWait(std::vector<::vk::SemaphoreSubmitInfo>& waitSemaphores, SyncToken syncToken)
+void VkRHI::AddWait(std::vector<::vk::SemaphoreSubmitInfo>& waitSemaphores, const SyncToken& wait)
 {
-    auto& signalingFence = *fences[syncToken.queueType];
+    const ::vk::Semaphore semaphore = *fences[wait.queueType]->Impl().timelineSemaphore;
 
-    // Avoid duplicate semaphore entries — keep highest value for this semaphore
-    for (auto& existing : waitSemaphores)
+    // A semaphore can only be waited on once per submit.
+    const auto existing = std::ranges::find(waitSemaphores, semaphore, &::vk::SemaphoreSubmitInfo::semaphore);
+    if (existing != waitSemaphores.end())
     {
-        if (existing.semaphore == *signalingFence.Impl().timelineSemaphore)
-        {
-            existing.value = std::max(existing.value, syncToken.value);
-            return;
-        }
+        existing->value = std::max(existing->value, wait.value);
+        return;
     }
 
-    waitSemaphores.push_back({ .semaphore = *signalingFence.Impl().timelineSemaphore,
-                               .value = syncToken.value,
+    waitSemaphores.push_back({ .semaphore = semaphore,
+                               .value = wait.value,
                                .stageMask = ::vk::PipelineStageFlagBits2::eAllCommands });
 }
 
@@ -588,10 +572,23 @@ std::unique_ptr<RHISwapChain> RHI::CreateSwapChain(SwapChainDesc& desc, const Pl
     return std::make_unique<vk::VkSwapChain>(Impl().ctx, desc, platformWindow);
 }
 
-std::unique_ptr<RHICommandPool> RHI::CreateCommandPool()
+std::unique_ptr<RHICommandList> RHI::CreateCommandList(QueueType queueType, std::string_view name)
 {
     auto& self = Impl();
-    return std::make_unique<vk::VkCommandPool>(*this, self.ctx, self.queues);
+    ::vk::UniqueCommandPool commandPool = VEX_VK_CHECK <<= self.ctx->device->createCommandPoolUnique({
+        .flags = ::vk::CommandPoolCreateFlagBits::eResetCommandBuffer,
+        .queueFamilyIndex = self.queues[queueType].family,
+    });
+
+    auto allocatedBuffers = VEX_VK_CHECK <<= self.ctx->device->allocateCommandBuffersUnique({
+        .commandPool = *commandPool,
+        .level = ::vk::CommandBufferLevel::ePrimary,
+        .commandBufferCount = 1,
+    });
+    ::vk::UniqueCommandBuffer commandBuffer = std::move(allocatedBuffers[0]);
+    vk::SetDebugName(*self.ctx, *commandBuffer, std::string(name).c_str());
+
+    return std::make_unique<vk::VkCommandList>(self.ctx, std::move(commandPool), std::move(commandBuffer), queueType);
 }
 
 std::unique_ptr<RHIGraphicsPipelineState> RHI::CreateGraphicsPipelineState(const RHIGraphicsPipelineDesc& desc)
@@ -639,10 +636,19 @@ std::unique_ptr<RHIBuffer> RHI::CreateBuffer(const BufferDesc& desc)
     return std::make_unique<vk::VkBuffer>(self.ctx, *self.ctx->allocator, desc);
 }
 
+std::unique_ptr<RHITextureView> RHI::CreateView(RHITexture& texture, const TextureViewDesc& desc)
+{
+    return std::make_unique<vk::VkTextureView>(Impl().ctx, texture.Impl(), desc);
+}
+
+std::unique_ptr<RHIBufferView> RHI::CreateView(RHIBuffer& buffer, const BufferViewDesc& desc)
+{
+    return std::make_unique<vk::VkBufferView>(Impl().ctx, buffer.Impl(), desc);
+}
+
 std::unique_ptr<RHITimestampQueryPool> RHI::CreateTimestampQueryPool()
 {
-    auto& self = Impl();
-    return std::make_unique<vk::VkTimestampQueryPool>(self.ctx, *this, *self.ctx->allocator);
+    return std::make_unique<vk::VkTimestampQueryPool>(Impl().ctx, *this);
 }
 
 std::unique_ptr<RHIAccelerationStructure> RHI::CreateAS(const AccelerationStructureDesc& desc)
@@ -650,68 +656,26 @@ std::unique_ptr<RHIAccelerationStructure> RHI::CreateAS(const AccelerationStruct
     return std::make_unique<vk::VkAccelerationStructure>(Impl().ctx, desc);
 }
 
-void RHI::WaitForTokenOnGPU(QueueType waitingQueue, const SyncToken& waitFor)
-{
-    Impl().pendingWaits[waitingQueue].push_back(waitFor);
-}
-
-std::vector<SyncToken> RHI::Submit(Span<const NonNullPtr<RHICommandList>> commandLists,
-                                   Span<const SyncToken> dependencies)
+SyncToken RHI::Submit(QueueType queue, Span<const NonNullPtr<RHICommandList>> commandLists, Span<const SyncToken> waits)
 {
     auto& self = Impl();
 
-    // Group by queue type
-    std::array<std::vector<::vk::CommandBufferSubmitInfo>, QueueTypes::Count> commandListsPerQueue;
-    for (NonNullPtr<RHICommandList> cmdList : commandLists)
+    std::vector<::vk::CommandBufferSubmitInfo> commandBuffers;
+    commandBuffers.reserve(commandLists.size());
+    for (const NonNullPtr<RHICommandList> commandList : commandLists)
     {
-        commandListsPerQueue[cmdList->GetQueue()].push_back(
-            ::vk::CommandBufferSubmitInfo{ .commandBuffer = cmdList->Impl().GetNativeCommandList() });
+        VEX_ASSERT(commandList->GetQueue() == queue,
+                   "The command list was not created for the queue it is submitted to.");
+        commandBuffers.push_back({ .commandBuffer = commandList->Impl().GetNativeCommandList() });
     }
 
-    std::vector<SyncToken> syncTokens;
-    syncTokens.reserve(QueueTypes::Count);
-
-    // Submit each queue separately
-    for (u8 i = 0; i < QueueTypes::Count; ++i)
+    std::vector<::vk::SemaphoreSubmitInfo> waitSemaphores;
+    for (const SyncToken& wait : waits)
     {
-        auto& cmdLists = commandListsPerQueue[i];
-        if (cmdLists.empty())
-            continue;
-
-        QueueType queueType = static_cast<QueueType>(i);
-
-        // Collect all waits for this queue
-        std::vector<::vk::SemaphoreSubmitInfo> waitSemaphores;
-
-        // Add explicit dependencies
-        for (auto& dep : dependencies)
-        {
-            self.AddDependencyWait(waitSemaphores, dep);
-        }
-
-        // Add pending waits for this queue
-        auto& pending = self.pendingWaits[i];
-        for (auto& pendingWait : pending)
-        {
-            self.AddDependencyWait(waitSemaphores, pendingWait);
-        }
-        pending.clear();
-
-        // Submit this queue's work
-        SyncToken cmdListToken = self.SubmitToQueue(queueType, cmdLists, waitSemaphores);
-
-        for (auto& cmdList : commandLists)
-        {
-            if (cmdList->GetQueue() == i)
-            {
-                cmdList->UpdateTimestampQueryTokens(cmdListToken);
-            }
-        }
-
-        syncTokens.push_back(cmdListToken);
+        self.AddWait(waitSemaphores, wait);
     }
 
-    return syncTokens;
+    return self.SubmitToQueue(queue, commandBuffers, waitSemaphores);
 }
 
 void RHI::FlushGPU()

@@ -13,9 +13,9 @@ struct NativeAccess
         return *graphics.rhi;
     }
 
-    static RHITexture& GetTexture(Graphics& graphics, const Texture& texture)
+    static RHITextureView& GetView(Graphics& graphics, const Texture& texture, const TextureViewDesc& viewDesc)
     {
-        return graphics.GetRHITexture(texture.handle);
+        return graphics.GetRHIView(texture.handle, viewDesc);
     }
 
     static RHICommandList& GetCommandList(CommandContext& ctx)

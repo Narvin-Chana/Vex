@@ -9,7 +9,7 @@ namespace vex::dx12
 class DX12TimestampQueryPool final : public RHITimestampQueryPool
 {
 public:
-    DX12TimestampQueryPool(RHI& rhi, RHIAllocator& allocator);
+    explicit DX12TimestampQueryPool(RHI& rhi);
 
     ID3D12QueryHeap* GetNativeQueryHeap()
     {

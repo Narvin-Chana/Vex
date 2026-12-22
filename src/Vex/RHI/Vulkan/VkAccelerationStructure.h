@@ -21,7 +21,7 @@ public:
 
     ::vk::DeviceAddress GetNativeAddress();
 
-    void BuildAccelerationStructure(::vk::AccelerationStructureTypeKHR type, RHIAllocator& allocator);
+    void BuildAccelerationStructure(::vk::AccelerationStructureTypeKHR type);
 };
 
 ::vk::GeometryInstanceFlagsKHR ASInstanceFlagsToVkGeometryInstanceFlags(Flags<ASInstance> flags);
