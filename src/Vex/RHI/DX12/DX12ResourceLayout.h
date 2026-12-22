@@ -1,12 +1,16 @@
 #pragma once
 
 #include <Vex/Core/Containers/Span.h>
-#include <Vex/Core/TextureSampler.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 
 #include <Vex/RHI/RHIResourceLayout.h>
 
 #include <Vex/RHI/DX12/DX12Headers.h>
+
+namespace vex
+{
+struct StaticTextureSampler;
+} // namespace vex
 
 namespace vex::dx12
 {

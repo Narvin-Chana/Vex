@@ -1,7 +1,6 @@
 #pragma once
 
 #include <Vex/Core/Containers/Span.h>
-#include <Vex/Core/TextureSampler.h>
 #include <Vex/Core/Utility/MaybeUninitialized.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 
@@ -9,6 +8,11 @@
 
 #include <Vex/RHI/Vulkan/VkDescriptorSet.h>
 #include <Vex/RHI/Vulkan/VkHeaders.h>
+
+namespace vex
+{
+struct StaticTextureSampler;
+} // namespace vex
 
 namespace vex::vk
 {

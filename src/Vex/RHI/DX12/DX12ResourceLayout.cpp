@@ -5,6 +5,7 @@
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Platform/Windows/HRChecker.h>
 #include <Vex/Core/Platform/Windows/HResult.h>
+#include <Vex/Core/TextureSampler.h>
 
 #include <Vex/RHI/DX12/DX12GPUContext.h>
 #include <Vex/RHI/DX12/DX12PhysicalDevice.h>
