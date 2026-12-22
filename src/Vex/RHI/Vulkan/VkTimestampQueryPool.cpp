@@ -23,12 +23,11 @@ VkTimestampQueryPool::VkTimestampQueryPool(NonNullPtr<VkGPUContext> ctx, RHI& rh
 namespace vex
 {
 
-double RHITimestampQueryPool::GetTimestampPeriod(QueueType type)
+double RHITimestampQueryPool::GetTimestampFrequency(QueueType type)
 {
     auto& self = Impl();
     // timestampPeriod is in ns/tick
-    // TODO: this should be 1e9 / timestampPeriod to be in ticks/second, the result is only correct for a period of 1.
-    return self.ctx->physicalDevice->physicalDevice.getProperties().limits.timestampPeriod * 1000000000;
+    return 1e9 / self.ctx->physicalDevice->physicalDevice.getProperties().limits.timestampPeriod;
 }
 
 } // namespace vex

@@ -155,7 +155,7 @@ void TimestampQueryPool::ResolveQueries()
             const u64 deltaTimestamp = data[1] - data[0];
 
             VEX_ASSERT(!resolvedQueries.contains(handle));
-            const double milliseconds = (deltaTimestamp / rhiPool->GetTimestampPeriod(it->token.queueType)) * 1000.0;
+            const double milliseconds = (deltaTimestamp / rhiPool->GetTimestampFrequency(it->token.queueType)) * 1000.0;
             resolvedQueries.emplace(handle, RegisteredQuery{ Query{ milliseconds, deltaTimestamp }, generation });
         }
     }

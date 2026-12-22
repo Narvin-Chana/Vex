@@ -31,7 +31,7 @@ public:
 
 #pragma region API-Specific
     // Returns the tick rate in ticks/seconds.
-    double GetTimestampPeriod(QueueType queueType);
+    double GetTimestampFrequency(QueueType queueType);
 #pragma endregion
 
 protected:
