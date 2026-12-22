@@ -186,28 +186,16 @@ void HelloMeshCubeApplication::Run()
                 .indexBufferHandle = indexBufferHandle,
                 .currentTime = static_cast<float>(currentTime),
             };
+            ctx.BeginRendering({ .renderTargets = renderTargets, .depthStencil = &depthStencilBinding });
             {
                 VEX_GPU_SCOPED_EVENT(ctx, "HLSL Cube");
-                ctx.DispatchMesh(hlslDrawDesc,
-                                 {
-                                     .renderTargets = renderTargets,
-                                     .depthStencil = &depthStencilBinding,
-                                 },
-                                 { 2, 1, 1 },
-                                 vex::ConstantBinding(data),
-                                 {});
+                ctx.DispatchMesh(hlslDrawDesc, { 2, 1, 1 }, vex::ConstantBinding(data));
             }
             {
                 VEX_GPU_SCOPED_EVENT(ctx, "Slang Cube");
-                ctx.DispatchMesh(slangDrawDesc,
-                                 {
-                                     .renderTargets = renderTargets,
-                                     .depthStencil = &depthStencilBinding,
-                                 },
-                                 { 2, 1, 1 },
-                                 vex::ConstantBinding(data),
-                                 {});
+                ctx.DispatchMesh(slangDrawDesc, { 2, 1, 1 }, vex::ConstantBinding(data));
             }
+            ctx.EndRendering();
             graphics->Submit(ctx);
         }
         graphics->Present();

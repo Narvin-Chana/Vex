@@ -70,11 +70,9 @@ public:
     // Ends a rendering scope.
     void EndRendering();
 
-    // Performs a draw call.
+    // Performs a draw call, must be called in a rendering scope.
     void Draw(const DrawDesc& drawDesc,
-              const RenderingDesc& drawBindings,
               ConstantBinding constants,
-              Span<const ResourceBinding> trackedResources,
               u32 vertexCount,
               u32 instanceCount = 1,
               u32 vertexOffset = 0,
@@ -105,12 +103,10 @@ public:
     // Not yet implemented
     void DispatchIndirect();
 
-    // Dispatches a mesh shader draw call.
+    // Dispatches a mesh shader draw call, must be called in a rendering scope.
     void DispatchMesh(const DispatchMeshDesc& drawDesc,
-                      const RenderingDesc& drawBindings,
                       const std::array<u32, 3>& groupCount,
-                      ConstantBinding constants,
-                      Span<const ResourceBinding> trackedResources);
+                      ConstantBinding constants);
 
     // Dispatches a ray tracing pass.
     void TraceRays(const RayTracingShaderCollection& rayTracingShaderCollection,
@@ -206,11 +202,8 @@ public:
 
     // ---------------------------------------------------------------------------------------------------------------
 
-    // Useful for calling native API draws when wanting to render to a specific Render Target. Allows the passed in
-    // lambda to be executed in a draw scope.
-    void ExecuteInDrawContext(const RenderingDesc& drawBindings,
-                              Span<const ResourceBinding> trackedResources,
-                              const std::function<void()>& callback);
+    // Restores the state set by Vex, must be called after recording native API commands into this command context.
+    void RestoreState();
 
     QueryHandle BeginTimestampQuery();
     void EndTimestampQuery(QueryHandle handle);

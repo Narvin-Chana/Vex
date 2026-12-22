@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <functional>
 #include <iterator>
 #include <ranges>
 
@@ -225,9 +224,7 @@ void CommandContext::EndRendering()
 }
 
 void CommandContext::Draw(const DrawDesc& drawDesc,
-                          const RenderingDesc& drawBindings,
                           ConstantBinding constants,
-                          Span<const ResourceBinding> trackedResources,
                           u32 vertexCount,
                           u32 instanceCount,
                           u32 vertexOffset,
@@ -235,14 +232,14 @@ void CommandContext::Draw(const DrawDesc& drawDesc,
 {
     CheckViewportAndScissor();
 
-    BeginRendering(drawBindings, trackedResources);
-    if (PrepareDrawCall(drawDesc, constants))
+    if (!PrepareDrawCall(drawDesc, constants))
     {
-        // TODO(https://trello.com/c/IGxuLci9): Validate draw vertex count (eg: versus the currently used vertex buffer
-        // size)
-        cmdList->Draw(vertexCount, instanceCount, vertexOffset, instanceOffset);
+        return;
     }
-    EndRendering();
+
+    // TODO(https://trello.com/c/IGxuLci9): Validate draw vertex count (eg: versus the currently used vertex buffer
+    // size)
+    cmdList->Draw(vertexCount, instanceCount, vertexOffset, instanceOffset);
 }
 
 void CommandContext::DrawIndexed(const DrawDesc& drawDesc,
@@ -319,19 +316,17 @@ void CommandContext::DispatchIndirect()
     VEX_NOT_YET_IMPLEMENTED();
 }
 void CommandContext::DispatchMesh(const DispatchMeshDesc& drawDesc,
-                                  const RenderingDesc& drawBindings,
                                   const std::array<u32, 3>& groupCount,
-                                  ConstantBinding constants,
-                                  Span<const ResourceBinding> trackedResources)
+                                  ConstantBinding constants)
 {
     CheckViewportAndScissor();
 
-    BeginRendering(drawBindings, trackedResources);
-    if (PrepareDispatchMeshCall(drawDesc, constants))
+    if (!PrepareDispatchMeshCall(drawDesc, constants))
     {
-        cmdList->DispatchMesh(groupCount);
+        return;
     }
-    EndRendering();
+
+    cmdList->DispatchMesh(groupCount);
 }
 
 void CommandContext::TraceRays(const RayTracingShaderCollection& rayTracingShaderCollection,
@@ -1079,21 +1074,13 @@ void CommandContext::BuildTLAS(const AccelerationStructure& accelerationStructur
                        rhiTLASDesc);
 }
 
-void CommandContext::ExecuteInDrawContext(const RenderingDesc& drawBindings,
-                                          Span<const ResourceBinding> trackedResources,
-                                          const std::function<void()>& callback)
+void CommandContext::RestoreState()
 {
-    BeginRendering(drawBindings, trackedResources);
-    callback();
-    EndRendering();
-
-    // Reset cached states as the callback could have changed the pipeline.
     cmdList->InvalidatePipelineState();
     cachedInputAssembly = {};
     cachedLayoutBound = {};
     SetDescriptorPool();
 
-    // The callback could also have changed the viewport and scissor.
     if (currentViewport)
     {
         const auto [x, y, width, height, minDepth, maxDepth] = *currentViewport;

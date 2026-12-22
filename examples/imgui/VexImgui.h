@@ -126,6 +126,7 @@ inline void ImGui_ImplVex_RenderDrawData(ImDrawData* drawData, vex::CommandConte
 #elif VEX_DX12
     ImGui_ImplDX12_RenderDrawData(drawData, vex::GetNativeCommandList(ctx));
 #endif
+    ctx.RestoreState();
 }
 
 inline void ImGui_ImplVex_NewFrame()
