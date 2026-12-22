@@ -276,6 +276,10 @@ private:
     friend class TextureReadbackContext;
     friend class BufferReadbackContext;
 
+    friend struct Texture;
+    friend struct Buffer;
+    friend struct AccelerationStructure;
+
     friend struct NativeAccess;
 };
 
