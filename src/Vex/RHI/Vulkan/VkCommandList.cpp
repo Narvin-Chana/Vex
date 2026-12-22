@@ -480,7 +480,7 @@ void RHICommandList::BeginRendering(const RHIDrawResources& resources)
                "Cannot call BeginRendering when already rendering, you must have forgotten to call EndRendering!");
 
     ::vk::Rect2D maxArea{ { 0, 0 }, { std::numeric_limits<u32>::max(), std::numeric_limits<u32>::max() } };
-    const auto clampToView = [&maxArea](const RHITextureView& view)
+    const auto ClampToView = [&maxArea](const RHITextureView& view)
     {
         const auto [w, h, d] =
             TextureUtil::GetMipSize(view.GetTexture().GetDesc(), view.GetDesc().subresource.startMip);
@@ -492,14 +492,14 @@ void RHICommandList::BeginRendering(const RHIDrawResources& resources)
         VEX_ASSERT(renderTarget->GetDesc().usage == TextureUsage::RenderTarget,
                    "The view of texture \"{}\" bound as a render target was not created with the RenderTarget usage.",
                    renderTarget->GetTexture().GetDesc().name);
-        clampToView(*renderTarget);
+        ClampToView(*renderTarget);
     }
     if (resources.depthStencil)
     {
         VEX_ASSERT(resources.depthStencil->GetDesc().usage == TextureUsage::DepthStencil,
                    "The view of texture \"{}\" bound as a depth stencil was not created with the DepthStencil usage.",
                    resources.depthStencil->GetTexture().GetDesc().name);
-        clampToView(*resources.depthStencil);
+        ClampToView(*resources.depthStencil);
     }
 
     InlineVector<::vk::RenderingAttachmentInfo, GMaxSimultaneousRenderTargetCount> colorAttachmentsInfo(

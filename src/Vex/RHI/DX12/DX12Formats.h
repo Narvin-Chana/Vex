@@ -133,12 +133,12 @@ constexpr DXGI_FORMAT TextureFormatToDXGI(TextureFormat format, bool isSRGB)
     }
 }
 
-// Convert from DXGI_FORMAT to TextureFormat
 constexpr DXGI_FORMAT IndexFormatToDXGI(IndexFormat format)
 {
     return format == IndexFormat::U16 ? DXGI_FORMAT_R16_UINT : DXGI_FORMAT_R32_UINT;
 }
 
+// Convert from DXGI_FORMAT to TextureFormat
 constexpr TextureFormat DXGIToTextureFormat(DXGI_FORMAT format)
 {
     switch (format)
