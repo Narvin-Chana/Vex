@@ -8,7 +8,7 @@ namespace vex
 {
 
 #if !VEX_SHIPPING
-void RHIPhysicalDevice::DumpPhysicalDeviceInfo()
+void RHIPhysicalDevice::DumpPhysicalDeviceInfo() const
 {
     VEX_LOG(Info,
             "Dumping feature support for physical device:\n\tDevice name: {}\n\tVideo memory (MB): {}\n"

@@ -69,11 +69,12 @@ std::unique_ptr<RHI> CreateRHI(const CreateRHIDesc& desc)
         physicalDevice = std::move(physicalDevices[0]);
     }
 
-#if !VEX_SHIPPING
-    physicalDevice->DumpPhysicalDeviceInfo();
-#endif
-
     rhi->InitDevice(std::move(physicalDevice));
+
+#if !VEX_SHIPPING
+    // Device creation can disable features that the driver does not fully support.
+    rhi->GetPhysicalDevice().DumpPhysicalDeviceInfo();
+#endif
 
     return rhi;
 }

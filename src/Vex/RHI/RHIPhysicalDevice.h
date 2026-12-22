@@ -21,7 +21,7 @@ public:
     bool operator>(const RHIPhysicalDevice& other) const;
 
 #if !VEX_SHIPPING
-    void DumpPhysicalDeviceInfo();
+    void DumpPhysicalDeviceInfo() const;
 #endif
 
     PhysicalDeviceInfo info;
