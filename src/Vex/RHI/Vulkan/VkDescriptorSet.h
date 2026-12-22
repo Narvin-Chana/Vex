@@ -32,7 +32,7 @@ public:
 class VkBindlessDescriptorSet final
 {
 public:
-    VkBindlessDescriptorSet(NonNullPtr<VkGPUContext> ctx, const ::vk::DescriptorPool& descriptorPool);
+    VkBindlessDescriptorSet(NonNullPtr<VkGPUContext> ctx, const ::vk::DescriptorPool& descriptorPool, u32 size);
     void UpdateDescriptor(BindlessHandle targetDescriptor, ::vk::DescriptorImageInfo createInfo, bool writeAccess);
     void UpdateDescriptor(BindlessHandle targetDescriptor,
                           ::vk::DescriptorType descType,

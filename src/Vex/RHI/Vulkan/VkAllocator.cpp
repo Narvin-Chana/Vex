@@ -70,14 +70,14 @@ VkAllocator::VkAllocator(NonNullPtr<VkGPUContext> ctx)
     : RHIAllocator(ctx->physicalDevice->physicalDevice.getMemoryProperties().memoryTypeCount)
     , ctx{ ctx }
 {
-    memoryPagesByType.resize(pageInfos.size());
+    memoryPagesByType.resize(ctx->physicalDevice->physicalDevice.getMemoryProperties().memoryTypeCount);
 }
 
 VkAllocator::~VkAllocator()
 {
-    for (u32 i = 0; i < pageInfos.size(); ++i)
+    for (auto& memoryPages : memoryPagesByType)
     {
-        for (auto& [_, value] : memoryPagesByType[i])
+        for (auto& [_, value] : memoryPages)
         {
             ctx->device->freeMemory(value.first);
         }
@@ -93,9 +93,12 @@ std::pair<::vk::DeviceMemory, Allocation> VkAllocator::AllocateResource(Resource
                                                                        memReq.memoryTypeBits,
                                                                        memPropFlags);
 
-    Allocation alloc = Allocate(memReq.size, memReq.alignment, memoryTypeIndex);
-    ::vk::DeviceMemory memory = memoryPagesByType[memoryTypeIndex].at(alloc.pageHandle).first;
-    return { memory, alloc };
+    const auto [allocation, isNewPage] = pageAllocator.Allocate(memReq.size, memReq.alignment, memoryTypeIndex);
+    if (isNewPage)
+    {
+        CreatePage(allocation);
+    }
+    return { GetMemoryFromAllocation(allocation), allocation };
 }
 
 ::vk::DeviceMemory VkAllocator::GetMemoryFromAllocation(const Allocation& allocation)
@@ -109,48 +112,49 @@ Span<byte> VkAllocator::GetMappedDataFromAllocation(const Allocation& allocation
     return { fullRange.data() + allocation.memoryRange.offset, allocation.memoryRange.size };
 }
 
+void VkAllocator::CreatePage(const Allocation& allocation)
+{
+    const u32 memoryTypeIndex = allocation.memoryTypeIndex;
+    u64 pageByteSize = pageAllocator.GetPageByteSize(allocation);
+
+    ::vk::MemoryAllocateFlagsInfo allocInfo;
+    allocInfo.flags = ::vk::MemoryAllocateFlagBits::eDeviceAddress;
+
+    ::vk::DeviceMemory allocatedMemory = VEX_VK_CHECK <<= ctx->device->allocateMemory(
+        { .pNext = &allocInfo, .allocationSize = pageByteSize, .memoryTypeIndex = memoryTypeIndex });
+
+    void* ptr = nullptr;
+    if (AllocatorUtils::IsMemoryTypeIndexMappable(ctx->physicalDevice->physicalDevice, memoryTypeIndex))
+    {
+        ptr = VEX_VK_CHECK <<= ctx->device->mapMemory(allocatedMemory, 0, VK_WHOLE_SIZE);
+    }
+
+    SetDebugName(*ctx,
+                 allocatedMemory,
+                 std::format("Allocated Memory Page (type: {}, handle: {})",
+                             memoryTypeIndex,
+                             allocation.pageHandle.GetIndex())
+                     .c_str());
+
+    memoryPagesByType[memoryTypeIndex].insert_or_assign(
+        allocation.pageHandle,
+        std::make_pair(allocatedMemory, Span<byte>(static_cast<byte*>(ptr), pageByteSize)));
+}
+
 } // namespace vex::vk
 
 namespace vex
 {
 
-void RHIAllocator::FreeResource(const Allocation& alloc)
+void RHIAllocator::FreeResource(const Allocation& allocation)
 {
-    Free(alloc);
-}
-
-void RHIAllocator::OnPageAllocated(PageHandle handle, u32 memoryTypeIndex)
-{
-    auto& self = Impl();
-    auto& heapList = self.memoryPagesByType[memoryTypeIndex];
-    u64 pageByteSize = pageInfos[memoryTypeIndex][handle].GetByteSize();
-
-    ::vk::MemoryAllocateFlagsInfo allocInfo;
-    allocInfo.flags = ::vk::MemoryAllocateFlagBits::eDeviceAddress;
-
-    ::vk::DeviceMemory allocatedMemory = VEX_VK_CHECK <<= self.ctx->device->allocateMemory(
-        { .pNext = &allocInfo, .allocationSize = pageByteSize, .memoryTypeIndex = memoryTypeIndex });
-
-    void* ptr = nullptr;
-    if (vk::AllocatorUtils::IsMemoryTypeIndexMappable(self.ctx->physicalDevice->physicalDevice, memoryTypeIndex))
+    if (pageAllocator.Free(allocation))
     {
-        ptr = VEX_VK_CHECK <<= self.ctx->device->mapMemory(allocatedMemory, 0, VK_WHOLE_SIZE);
+        auto& self = Impl();
+        auto& memoryPages = self.memoryPagesByType[allocation.memoryTypeIndex];
+        self.ctx->device->freeMemory(memoryPages.at(allocation.pageHandle).first);
+        memoryPages.erase(allocation.pageHandle);
     }
-
-    vk::SetDebugName(
-        *self.ctx,
-        allocatedMemory,
-        std::format("Allocated Memory Page (type: {}, handle: {})", memoryTypeIndex, handle.GetIndex()).c_str());
-
-    heapList.insert_or_assign(handle,
-                              std::make_pair(allocatedMemory, Span<byte>(static_cast<byte*>(ptr), pageByteSize)));
-}
-
-void RHIAllocator::OnPageFreed(PageHandle handle, u32 memoryTypeIndex)
-{
-    auto& self = Impl();
-    self.ctx->device->freeMemory(self.memoryPagesByType[memoryTypeIndex].at(handle).first);
-    self.memoryPagesByType[memoryTypeIndex].erase(handle);
 }
 
 } // namespace vex

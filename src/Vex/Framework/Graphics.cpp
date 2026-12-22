@@ -11,7 +11,6 @@
 #include <Vex/Framework/CommandContext.h>
 #include <Vex/Framework/PipelineStateCache.h>
 #include <Vex/Framework/ResourceBindingUtils.h>
-#include <Vex/Framework/ResourceCleanup.h>
 #include <Vex/Framework/Validation.h>
 #include <VexMacros.h>
 
@@ -34,15 +33,27 @@
 namespace vex
 {
 
+namespace Graphics_Internal
+{
+
+static CreateRHIDesc MakeRHIDesc(const GraphicsCreateDesc& desc)
+{
+    ValidationUtil::ValidateStaticSamplers(desc.staticSamplers);
+    return {
+        .windowHandle = desc.platformWindow.windowHandle,
+        .creation = { .enableGPUDebugLayer = desc.enableGPUDebugLayer,
+                      .enableGPUBasedValidation = desc.enableGPUBasedValidation,
+                      .enableNamedGPUResources = desc.enableNamedGPUResources },
+        .specifiedDevice = desc.specifiedDevice,
+        .staticSamplers = desc.staticSamplers,
+    };
+}
+
+} // namespace Graphics_Internal
+
 Graphics::Graphics(const GraphicsCreateDesc& desc)
     : desc(desc)
-    , rhi(CreateRHI({
-          .windowHandle = desc.platformWindow.windowHandle,
-          .creation = { .enableGPUDebugLayer = desc.enableGPUDebugLayer,
-                        .enableGPUBasedValidation = desc.enableGPUBasedValidation,
-                        .enableNamedGPUResources = desc.enableNamedGPUResources },
-          .specifiedDevice = desc.specifiedDevice,
-      }))
+    , rhi(CreateRHI(Graphics_Internal::MakeRHIDesc(desc)))
     , textureRegistry(DefaultRegistrySize)
     , bufferRegistry(DefaultRegistrySize)
 {
@@ -77,13 +88,9 @@ Graphics::Graphics(const GraphicsCreateDesc& desc)
 
     commandPool = rhi->CreateCommandPool();
 
-    descriptorPool = rhi->CreateDescriptorPool();
+    psCache = std::make_unique<PipelineStateCache>(*rhi);
 
-    psCache = std::make_unique<PipelineStateCache>(*rhi, *descriptorPool);
-
-    allocator = rhi->CreateAllocator();
-
-    queryPool = rhi->CreateTimestampQueryPool(*allocator);
+    queryPool = rhi->CreateTimestampQueryPool();
 
     if (desc.useSwapChain)
     {
@@ -97,8 +104,6 @@ Graphics::~Graphics()
 {
     // Wait for work to be done before starting the deletion of resources.
     FlushGPU();
-
-    allocator.reset();
 }
 
 void Graphics::Present(Span<const SyncToken> dependencies)
@@ -239,7 +244,7 @@ Texture Graphics::CreateTexture(const TextureDesc& textureDesc)
     }
 
     Texture texture{
-        .handle = textureRegistry.AllocateElement(rhi->CreateTexture(*allocator, texDesc)),
+        .handle = textureRegistry.AllocateElement(rhi->CreateTexture(texDesc)),
         .desc = std::move(texDesc),
     };
     pendingInitializations.push_back(texture);
@@ -252,8 +257,7 @@ void Graphics::DestroyTexture(const Texture& texture)
     {
         return;
     }
-    EnqueueCPUWork([&, rhiTexture = *textureRegistry.ExtractElement(texture.handle)]() mutable
-                   { CleanupResource(std::move(rhiTexture), *descriptorPool); },
+    EnqueueCPUWork([rhiTexture = *textureRegistry.ExtractElement(texture.handle)]() mutable { rhiTexture.reset(); },
                    rhi->GetMostRecentSyncTokenPerQueue());
 }
 
@@ -261,7 +265,7 @@ Buffer Graphics::CreateBuffer(const BufferDesc& bufferDesc)
 {
     ValidationUtil::ValidateBufferDesc(bufferDesc);
 
-    return Buffer{ .handle = bufferRegistry.AllocateElement(rhi->CreateBuffer(*allocator, bufferDesc)),
+    return Buffer{ .handle = bufferRegistry.AllocateElement(rhi->CreateBuffer(bufferDesc)),
                    .desc = std::move(bufferDesc) };
 }
 
@@ -271,8 +275,7 @@ void Graphics::DestroyBuffer(const Buffer& buffer)
     {
         return;
     }
-    EnqueueCPUWork([&, rhiBuffer = *bufferRegistry.ExtractElement(buffer.handle)]() mutable
-                   { CleanupResource(std::move(rhiBuffer), *descriptorPool); },
+    EnqueueCPUWork([rhiBuffer = *bufferRegistry.ExtractElement(buffer.handle)]() mutable { rhiBuffer.reset(); },
                    rhi->GetMostRecentSyncTokenPerQueue());
 }
 
@@ -292,8 +295,8 @@ void Graphics::DestroyAccelerationStructure(const AccelerationStructure& acceler
     {
         return;
     }
-    EnqueueCPUWork([&, rhiAS = *accelerationStructureRegistry.ExtractElement(accelerationStructure.handle)]() mutable
-                   { CleanupResource(std::move(rhiAS), *descriptorPool); },
+    EnqueueCPUWork([rhiAS = *accelerationStructureRegistry.ExtractElement(accelerationStructure.handle)]() mutable
+                   { rhiAS.reset(); },
                    rhi->GetMostRecentSyncTokenPerQueue());
 }
 
@@ -315,7 +318,7 @@ BindlessHandle Graphics::GetBindlessHandle(const TextureBinding& bindlessResourc
     BindingUtil::ValidateTextureBinding(bindlessResource, TextureUsage::ShaderRead | TextureUsage::ShaderReadWrite);
 
     const auto [texture, view] = ResourceBindingUtils::GetRHITextureView(*this, bindlessResource);
-    return texture->GetOrCreateBindlessView(view, *descriptorPool);
+    return texture->GetOrCreateBindlessView(view, rhi->GetDescriptorPool());
 }
 
 BindlessHandle Graphics::GetBindlessHandle(const BufferBinding& bindlessResource)
@@ -325,7 +328,7 @@ BindlessHandle Graphics::GetBindlessHandle(const BufferBinding& bindlessResource
         BufferUsage::ShaderRead | BufferUsage::ShaderReadUniform | BufferUsage::ShaderReadWrite);
 
     const auto [buffer, view] = ResourceBindingUtils::GetRHIBufferView(*this, bindlessResource);
-    return buffer->GetOrCreateBindlessView(view, *descriptorPool);
+    return buffer->GetOrCreateBindlessView(view, rhi->GetDescriptorPool());
 }
 
 BindlessHandle Graphics::GetBindlessHandle(const AccelerationStructure& accelerationStructure)
@@ -333,7 +336,7 @@ BindlessHandle Graphics::GetBindlessHandle(const AccelerationStructure& accelera
     // (No specific validation required for acceleration structures)
 
     const auto [buffer, view] = ResourceBindingUtils::GetRHIBufferView(*this, accelerationStructure);
-    return buffer->GetOrCreateBindlessView(view, *descriptorPool);
+    return buffer->GetOrCreateBindlessView(view, rhi->GetDescriptorPool());
 }
 
 void Graphics::GetBindlessHandles(Span<const ResourceBinding> bindlessResources, Span<BindlessHandle> out)
@@ -365,18 +368,8 @@ BindlessHandle Graphics::GetBindlessSampler(const BindlessTextureSampler& sample
             "Max number of different bindless samplers reached (2048). You must reduce the number of variations used.");
     }
 
-    handle = descriptorPool->CreateBindlessSampler(sampler);
+    handle = rhi->GetDescriptorPool().CreateBindlessSampler(sampler);
     return handle;
-}
-
-void Graphics::SetStaticSamplers(Span<const StaticTextureSampler> staticSamplers)
-{
-#if VEX_TRACK_COMMAND_CONTEXT_COUNTS
-    VEX_CHECK(openCommandContextCount == 0, "SetStaticSamplers must be called while no CommandContext is open.");
-#endif
-    std::vector<std::unique_ptr<RHIObject>> deferredReleases;
-    psCache->resourceLayout->SetStaticSamplers(staticSamplers, deferredReleases);
-    DeferDestruction(std::move(deferredReleases));
 }
 
 SyncToken Graphics::Submit(CommandContext& ctx, Span<const SyncToken> dependencies)
@@ -418,7 +411,7 @@ std::vector<SyncToken> Graphics::Submit(Span<CommandContext> commandContexts, Sp
     }
 
     // Collect the temporary resources of all command contexts in this phase.
-    std::vector<CleanupVariant> phaseTemporaryResources;
+    std::vector<std::unique_ptr<RHIObject>> phaseTemporaryResources;
     for (auto& ctx : commandContexts)
     {
         const auto ctxToken = std::ranges::find(tokens, ctx.GetQueue(), &SyncToken::queueType);
@@ -446,28 +439,12 @@ std::vector<SyncToken> Graphics::Submit(Span<CommandContext> commandContexts, Sp
                 continue;
             phaseTemporaryResources.push_back(*accelerationStructureRegistry.ExtractElement(as.handle));
         }
-        for (CleanupVariant& resource : ctx.temporaryResources)
-        {
-            phaseTemporaryResources.push_back(std::move(resource));
-        }
-        for (std::unique_ptr<RHIObject>& deferredRelease : ctx.deferredReleases)
-        {
-            phaseTemporaryResources.push_back(std::move(deferredRelease));
-        }
     }
 
     // Send them to be cleaned-up once the GPU has done executing.
     if (!phaseTemporaryResources.empty())
     {
-        EnqueueCPUWork(
-            [this, resources = std::move(phaseTemporaryResources)]() mutable
-            {
-                for (auto& resource : resources)
-                {
-                    CleanupResource(std::move(resource), *descriptorPool);
-                }
-            },
-            tokens);
+        EnqueueCPUWork([resources = std::move(phaseTemporaryResources)]() mutable { resources.clear(); }, tokens);
     }
 
     commandPool->OnCommandListsSubmitted(cmdLists, tokens);
@@ -751,11 +728,6 @@ void Graphics::Cleanup()
     ExecuteCPUWork();
     // Reclaim all finished command lists.
     commandPool->ReclaimCommandLists();
-}
-
-PipelineStateCache& Graphics::GetPipelineStateCache()
-{
-    return *psCache;
 }
 
 RHITexture& Graphics::GetRHITexture(TextureHandle textureHandle)

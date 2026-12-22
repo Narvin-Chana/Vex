@@ -74,8 +74,7 @@ void RHITimestampQueryPool::CleanupQueries()
 RHITimestampQueryPool::~RHITimestampQueryPool() = default;
 
 RHITimestampQueryPool::RHITimestampQueryPool(RHI& rhi, RHIAllocator& allocator)
-    : timestampBuffer{ rhi.CreateBuffer(allocator,
-                                        { .name = "TimestampQueryReadback",
+    : timestampBuffer{ rhi.CreateBuffer({ .name = "TimestampQueryReadback",
                                           .byteSize = sizeof(u64) * MaxInFlightTimestampCount,
                                           .usage = BufferUsage::ShaderRead,
                                           .memoryLocality = ResourceMemoryLocality::CPURead }) }

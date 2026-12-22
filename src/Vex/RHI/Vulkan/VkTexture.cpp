@@ -194,6 +194,17 @@ VkTexture::VkTexture(NonNullPtr<VkGPUContext> ctx, RHIAllocator& allocator, Text
     CreateImage(allocator);
 }
 
+VkTexture::~VkTexture()
+{
+    for (const CacheEntry& entry : bindlessCache | std::views::values)
+    {
+        if (entry.handle != GInvalidBindlessHandle)
+        {
+            bindlessPool->FreeStaticDescriptor(DescriptorType::Resource, entry.handle);
+        }
+    }
+}
+
 ::vk::Image VkTexture::GetNativeTexture() const
 {
     ::vk::Image returnVal;
@@ -363,6 +374,7 @@ namespace vex
 
 BindlessHandle RHITexture::GetOrCreateBindlessView(const TextureViewDesc& view, RHIDescriptorPool& descriptorPool)
 {
+    bindlessPool = &descriptorPool;
     auto& self = Impl();
 
     if (auto it = self.bindlessCache.find(view);
@@ -400,32 +412,6 @@ BindlessHandle RHITexture::GetOrCreateBindlessView(const TextureViewDesc& view, 
     self.bindlessCache[view] = { .handle = handle, .view = std::move(imageView) };
 
     return handle;
-}
-
-void RHITexture::FreeBindlessHandles(RHIDescriptorPool& descriptorPool)
-{
-    auto& self = Impl();
-    for (const auto& entry : self.bindlessCache | std::views::values)
-    {
-        if (entry.handle != GInvalidBindlessHandle)
-        {
-            descriptorPool.FreeStaticDescriptor(DescriptorType::Resource, entry.handle);
-        }
-    }
-    self.bindlessCache.clear();
-}
-
-void RHITexture::FreeAllocation()
-{
-#if VEX_USE_CUSTOM_RESOURCE_ALLOCATOR
-    if (allocator)
-    {
-        allocator->FreeResource(allocation);
-        allocation = {};
-    }
-#else
-    Impl().memory.release();
-#endif
 }
 
 } // namespace vex

@@ -2,9 +2,11 @@
 
 #include <unordered_map>
 
+#include <Vex/Core/Utility/NonNullPtr.h>
+#include <Vex/Framework/PipelineStateKey.h>
+
 #include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHIPipelineState.h>
-#include <Vex/RHI/RHIResourceLayout.h>
 
 namespace vex
 {
@@ -13,7 +15,7 @@ namespace vex
 class PipelineStateCache
 {
 public:
-    PipelineStateCache(NonNullPtr<RHI> rhi, RHIDescriptorPool& descriptorPool);
+    explicit PipelineStateCache(NonNullPtr<RHI> rhi);
     ~PipelineStateCache();
 
     PipelineStateCache(PipelineStateCache&&) = default;
@@ -21,28 +23,17 @@ public:
 
     RHIGraphicsPipelineState* GetGraphicsPipelineState(const DrawDesc& drawDesc,
                                                        const RenderTargetState& renderTargetState,
-                                                       std::optional<IndexFormat> indexFormat,
-                                                       std::vector<std::unique_ptr<RHIObject>>& deferredReleases);
+                                                       std::optional<IndexFormat> indexFormat);
     RHIGraphicsPipelineState* GetGraphicsPipelineState(const DispatchMeshDesc& drawDesc,
-                                                       const RenderTargetState& renderTargetState,
-                                                       std::vector<std::unique_ptr<RHIObject>>& deferredReleases);
-    RHIComputePipelineState* GetComputePipelineState(const ShaderView& computeShader,
-                                                     std::vector<std::unique_ptr<RHIObject>>& deferredReleases);
-    RHIRayTracingPipelineState* GetRayTracingPipelineState(const RayTracingShaderCollection& shaderCollection,
-                                                           RHIAllocator& allocator,
-                                                           std::vector<std::unique_ptr<RHIObject>>& deferredReleases,
-                                                           RHIRayTracingPipelineState::ShaderTableBuffers& oldBuffers);
-
-    std::unique_ptr<RHIResourceLayout> resourceLayout;
+                                                       const RenderTargetState& renderTargetState);
+    RHIComputePipelineState* GetComputePipelineState(const ShaderView& computeShader);
+    RHIRayTracingPipelineState* GetRayTracingPipelineState(const RayTracingShaderCollection& shaderCollection);
 
 private:
     RHI* rhi;
 
-    std::unordered_map<RHIGraphicsPipelineState::Key,
-                       std::unique_ptr<RHIGraphicsPipelineState>,
-                       RHIGraphicsPipelineState::Hasher>
-        graphicsPSCache;
-    std::unordered_map<RHIComputePipelineState::Key, std::unique_ptr<RHIComputePipelineState>> computePSCache;
+    std::unordered_map<GraphicsPSOKey, std::unique_ptr<RHIGraphicsPipelineState>> graphicsPSCache;
+    std::unordered_map<ComputePSOKey, std::unique_ptr<RHIComputePipelineState>> computePSCache;
     std::unordered_map<RayTracingPSOKey, std::unique_ptr<RHIRayTracingPipelineState>> rayTracingPSCache;
 };
 

@@ -14,6 +14,8 @@ enum class Feature : u8
     RayTracing,
     DepthBounds,
     LogicOp,
+    AlphaBlendFactor,
+    IndependentFrontAndBackStencilRef,
 };
 
 // Graphics API implementation differences, depends on what the API allows for.
@@ -21,6 +23,7 @@ enum class Capability : u8
 {
     MipGeneration,
     PresentResetsBackBufferToUndefined,
+    LogicOpWithIndependentColorWriteMasks,
 };
 
 enum class GPUDeviceType : u8

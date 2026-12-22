@@ -18,37 +18,30 @@ struct DX12GPUContext;
 class DX12GraphicsPipelineState final : public RHIGraphicsPipelineState
 {
 public:
-    DX12GraphicsPipelineState(NonNullPtr<DX12GPUContext> ctx, std::string name, const Key& key);
+    DX12GraphicsPipelineState(NonNullPtr<DX12GPUContext> ctx, const RHIGraphicsPipelineDesc& desc);
 
     ComPtr<ID3D12PipelineState> graphicsPSO;
-
-    CD3DX12_PIPELINE_STATE_STREAM6 CreatePipelineStateStream(const RHIResourceLayout& resourceLayout) const;
-    void CreatePipelineState(CD3DX12_PIPELINE_STATE_STREAM6& stream, const RHIResourceLayout& resourceLayout);
-
-    NonNullPtr<DX12GPUContext> ctx;
 };
 
 class DX12ComputePipelineState final : public RHIComputePipelineState
 {
 public:
-    DX12ComputePipelineState(NonNullPtr<DX12GPUContext> ctx, std::string name, const Key& key);
+    DX12ComputePipelineState(NonNullPtr<DX12GPUContext> ctx, const RHIComputePipelineDesc& desc);
 
     ComPtr<ID3D12PipelineState> computePSO;
-
-    NonNullPtr<DX12GPUContext> ctx;
 };
 
 class DX12RayTracingPipelineState final : public RHIRayTracingPipelineState
 {
 public:
-    DX12RayTracingPipelineState(NonNullPtr<DX12GPUContext> ctx, std::string name, const Key& key);
+    DX12RayTracingPipelineState(NonNullPtr<DX12GPUContext> ctx, const RHIRayTracingPipelineDesc& desc);
 
     void PrepareDispatchRays(D3D12_DISPATCH_RAYS_DESC& dispatchRaysDesc, const TraceRaysDesc& rayTracingArgs) const;
 
     ComPtr<ID3D12StateObject> stateObject;
 
     void GenerateIdentifiers(const RayTracingShaderCollection& shaderCollection);
-    ShaderTableBuffers CreateShaderTables(RHIAllocator& allocator);
+    void CreateShaderTables(RHIAllocator& allocator);
 
     NonNullPtr<DX12GPUContext> ctx;
 

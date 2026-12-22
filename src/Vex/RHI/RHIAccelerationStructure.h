@@ -91,9 +91,6 @@ public:
     std::vector<std::byte> GetInstanceBufferData(const RHITLASBuildDesc& tlasBuildDesc);
     u32 GetInstanceBufferStride();
 
-    void FreeBindlessHandles(RHIDescriptorPool& descriptorPool);
-    void FreeAllocation();
-
 protected:
     explicit RHIAccelerationStructure(const AccelerationStructureDesc& desc);
 

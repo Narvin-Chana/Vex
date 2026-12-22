@@ -3,12 +3,13 @@ add_library(VexFramework OBJECT
     CommandContext.cpp
     Graphics.cpp
     PipelineStateCache.cpp
+    PipelineStateKey.cpp
     ResourceBindingUtils.cpp
-    ResourceCleanup.cpp
     ResourceReadbackContext.cpp
     TextureStateMap.cpp
     Validation.cpp
 )
 vex_setup_module(VexFramework
     MODULES VexCore VexRHI
+    INSTALL_EXCLUDE PipelineStateCache.h ResourceBindingUtils.h
 )

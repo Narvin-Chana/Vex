@@ -144,6 +144,10 @@ bool RHIPhysicalDevice::IsFeatureSupported(Feature feature) const
         return self.featureSupport.DepthBoundsTestSupported();
     case Feature::LogicOp:
         return self.featureSupport.OutputMergerLogicOp();
+    case Feature::AlphaBlendFactor:
+        return self.SupportsAlphaBlendFactor();
+    case Feature::IndependentFrontAndBackStencilRef:
+        return self.SupportsIndependentFrontAndBackStencilRef();
     default:
         VEX_LOG(Fatal, "Unable to determine feature support for {}", feature);
         return false;
@@ -159,6 +163,9 @@ bool RHIPhysicalDevice::HasCapability(Capability capability) const
         return false;
     case Capability::PresentResetsBackBufferToUndefined:
         // DXGI and Enhanced Barriers guarantee that calling Present does not affect the backBuffer's state.
+        return false;
+    case Capability::LogicOpWithIndependentColorWriteMasks:
+        // DX12 logic operations disable independent blending, so every render target uses the first one's mask.
         return false;
     default:
         VEX_LOG(Fatal, "Unable to determine capbility support for {}", capability);

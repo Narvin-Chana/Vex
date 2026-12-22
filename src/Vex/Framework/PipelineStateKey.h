@@ -8,8 +8,6 @@
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/Hash.h>
 
-#include <Vex/RHI/RHIFwd.h>
-
 namespace vex
 {
 
@@ -34,11 +32,8 @@ struct GraphicsPSOKey
 {
     GraphicsPSOKey(const DrawDesc& drawDesc,
                    const RenderTargetState& renderTargetState,
-                   std::optional<IndexFormat> indexFormat,
-                   const RHIPhysicalDevice& physicalDevice);
-    GraphicsPSOKey(const DispatchMeshDesc& drawDesc,
-                   const RenderTargetState& renderTargetState,
-                   const RHIPhysicalDevice& physicalDevice);
+                   std::optional<IndexFormat> indexFormat);
+    GraphicsPSOKey(const DispatchMeshDesc& drawDesc, const RenderTargetState& renderTargetState);
 
     SHA1HashDigest vertexShader;
     SHA1HashDigest meshShader;
@@ -57,7 +52,7 @@ struct GraphicsPSOKey
 
 struct ComputePSOKey
 {
-    ComputePSOKey(const ShaderView& computeShader);
+    explicit ComputePSOKey(const ShaderView& computeShader);
 
     SHA1HashDigest computeShader;
     constexpr bool operator==(const ComputePSOKey& other) const = default;
@@ -65,7 +60,7 @@ struct ComputePSOKey
 
 struct RayTracingPSOKey
 {
-    RayTracingPSOKey(const RayTracingShaderCollection& shaderCollection);
+    explicit RayTracingPSOKey(const RayTracingShaderCollection& shaderCollection);
 
     // Max recursion of traced rays.
     // 31 is the API defined max.
@@ -101,6 +96,19 @@ struct RayTracingPSOKey
 } // namespace vex
 
 // clang-format off
+
+VEX_MAKE_HASHABLE(vex::GraphicsPSOKey,
+    VEX_HASH_COMBINE(seed, obj.vertexShader);
+    VEX_HASH_COMBINE(seed, obj.meshShader);
+    VEX_HASH_COMBINE(seed, obj.amplificationShader);
+    VEX_HASH_COMBINE(seed, obj.pixelShader);
+    VEX_HASH_COMBINE(seed, obj.inputAssembly);
+    VEX_HASH_COMBINE(seed, obj.restartIndexFormat);
+    VEX_HASH_COMBINE(seed, obj.rasterizerState);
+    VEX_HASH_COMBINE(seed, obj.depthStencilState);
+    VEX_HASH_COMBINE(seed, obj.colorBlendState);
+    VEX_HASH_COMBINE(seed, obj.renderTargetState);
+);
 
 VEX_MAKE_HASHABLE(vex::ComputePSOKey,
     VEX_HASH_COMBINE(seed, obj.computeShader);

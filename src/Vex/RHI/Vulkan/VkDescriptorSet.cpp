@@ -162,7 +162,8 @@ void VkDescriptorSet::UpdateDescriptors(u32 startIndex, Span<const ::vk::Descrip
 }
 
 VkBindlessDescriptorSet::VkBindlessDescriptorSet(NonNullPtr<VkGPUContext> ctx,
-                                                 const ::vk::DescriptorPool& descriptorPool)
+                                                 const ::vk::DescriptorPool& descriptorPool,
+                                                 u32 size)
     : ctx{ ctx }
 {
     // Create a mutable descriptor binding set, this allows us to use the ResourceDescriptorHeap in HLSL shaders
@@ -204,7 +205,7 @@ VkBindlessDescriptorSet::VkBindlessDescriptorSet(NonNullPtr<VkGPUContext> ctx,
     ::vk::DescriptorSetLayoutBinding descriptorSetLayoutBinding = {
         .binding = 0,
         .descriptorType = eMutableEXT,
-        .descriptorCount = GDefaultDescriptorPoolSize,
+        .descriptorCount = size,
         .stageFlags = ::vk::ShaderStageFlagBits::eAll,
         .pImmutableSamplers = nullptr,
     };

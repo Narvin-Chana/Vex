@@ -133,6 +133,9 @@ bool RHIPhysicalDevice::IsFeatureSupported(Feature feature) const
         return self.deviceFeatures.depthBounds;
     case Feature::LogicOp:
         return self.deviceFeatures.logicOp;
+    case Feature::AlphaBlendFactor:
+    case Feature::IndependentFrontAndBackStencilRef:
+        return true;
     default:
         VEX_LOG(Fatal, "Unable to determine feature support for {}", feature);
         return false;
@@ -148,6 +151,8 @@ bool RHIPhysicalDevice::HasCapability(Capability capability) const
         return true;
     case Capability::PresentResetsBackBufferToUndefined:
         // Vk swapchain present will reset the backbuffer to the undefined state.
+        return true;
+    case Capability::LogicOpWithIndependentColorWriteMasks:
         return true;
     default:
         VEX_LOG(Fatal, "Unable to determine capbility support for {}", capability);

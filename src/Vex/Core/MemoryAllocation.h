@@ -3,6 +3,7 @@
 #include <optional>
 #include <vector>
 
+#include <Vex/Core/Containers/FreeList.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/Handle.h>
 
@@ -79,6 +80,30 @@ struct Allocation
     u32 memoryTypeIndex = 0;
     PageHandle pageHandle = GInvalidPageHandle;
     MemoryRange memoryRange = {};
+};
+
+// Provides simple CPU-side tracking logic for allocating memory ranges inside memory pages (default size of 256MB per
+// page). The caller owns the native memory of each page.
+class PageAllocator
+{
+public:
+    struct Result
+    {
+        Allocation allocation;
+        // The native memory of the page has to be created before using the allocation.
+        bool isNewPage = false;
+    };
+
+    explicit PageAllocator(u32 memoryTypeCount);
+
+    [[nodiscard]] Result Allocate(u64 size, u64 alignment, u32 memoryTypeIndex);
+    // Returns true if the page was removed, its native memory then has to be freed.
+    [[nodiscard]] bool Free(const Allocation& allocation);
+
+    [[nodiscard]] u64 GetPageByteSize(const Allocation& allocation) const;
+
+private:
+    std::vector<FreeList<MemoryPageInfo, PageHandle>> pageInfos;
 };
 
 } // namespace vex
