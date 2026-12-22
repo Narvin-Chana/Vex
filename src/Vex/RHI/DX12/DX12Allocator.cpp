@@ -37,7 +37,12 @@ Allocation DX12Allocator::AllocateResource(ComPtr<ID3D12Resource>& resource,
 
     // Allocates and handles finding an optimal place to allocate the memory.
     // No api calls will be made if a valid MemoryRange is already available, making this super fast!
-    Allocation allocation = Allocate(allocInfo.SizeInBytes, allocInfo.Alignment, std::to_underlying(heapType));
+    const auto [allocation, isNewPage] =
+        pageAllocator.Allocate(allocInfo.SizeInBytes, allocInfo.Alignment, std::to_underlying(heapType));
+    if (isNewPage)
+    {
+        CreatePage(allocation);
+    }
 
 #define VEX_DX12_ALLOCATOR_DEBUG_OVERLAPS 0
 #define VEX_DX12_ALLOCATOR_DEBUG_ALLOCATIONS 0
@@ -94,6 +99,41 @@ Allocation DX12Allocator::AllocateResource(ComPtr<ID3D12Resource>& resource,
     return allocation;
 }
 
+void DX12Allocator::CreatePage(const Allocation& allocation)
+{
+    const HeapType heapType = static_cast<HeapType>(allocation.memoryTypeIndex);
+    ComPtr<ID3D12Heap>& heap = heaps[allocation.memoryTypeIndex][allocation.pageHandle];
+    u64 pageByteSize = pageAllocator.GetPageByteSize(allocation);
+
+    // Using D3D12_DEFAULT_RESOURCE_PLACEMENT_ALIGNMENT will default to 64KB, which is valid for all resources APART
+    // from MSAA textures.
+    u64 heapAlignment = D3D12_DEFAULT_RESOURCE_PLACEMENT_ALIGNMENT;
+    D3D12_HEAP_FLAGS heapFlags = D3D12_HEAP_FLAG_CREATE_NOT_ZEROED | D3D12_HEAP_FLAG_ALLOW_ALL_BUFFERS_AND_TEXTURES;
+
+    CD3DX12_HEAP_DESC heapDesc;
+    switch (heapType)
+    {
+    case HeapType::GPUOnly:
+        heapDesc = CD3DX12_HEAP_DESC(pageByteSize, D3D12_HEAP_TYPE_DEFAULT, heapAlignment, heapFlags);
+        break;
+    case HeapType::CPURead:
+        heapDesc = CD3DX12_HEAP_DESC(pageByteSize, D3D12_HEAP_TYPE_READBACK, heapAlignment, heapFlags);
+        break;
+    case HeapType::CPUWrite:
+        heapDesc = CD3DX12_HEAP_DESC(pageByteSize, D3D12_HEAP_TYPE_UPLOAD, heapAlignment, heapFlags);
+        break;
+    default:
+        VEX_LOG(Fatal, "Unsupported HeapType!");
+    }
+
+    chk << ctx->device->CreateHeap(&heapDesc, IID_PPV_ARGS(&heap));
+    if (ctx->settings->creation.enableNamedGPUResources)
+    {
+        chk << heap->SetName(
+            PlatformUtil::StringToWString(std::format("AllocatorHeap: {}", magic_enum::enum_name(heapType))).c_str());
+    }
+}
+
 } // namespace vex::dx12
 
 namespace vex
@@ -107,52 +147,12 @@ void RHIAllocator::FreeResource(const Allocation& allocation)
 #endif
 
     // Frees the underlying range, no api calls will be made if no page needs destroying, making this super fast!
-    Free(allocation);
-}
-
-void RHIAllocator::OnPageAllocated(PageHandle pageHandle, u32 heapIndex)
-{
-    auto& self = Impl();
-    auto& heapList = self.heaps[heapIndex];
-    u64 pageByteSize = pageInfos[heapIndex][pageHandle].GetByteSize();
-
-    // Using D3D12_DEFAULT_RESOURCE_PLACEMENT_ALIGNMENT will default to 64KB, which is valid for all resources APART
-    // from MSAA textures.
-    u64 heapAlignment = D3D12_DEFAULT_RESOURCE_PLACEMENT_ALIGNMENT;
-    D3D12_HEAP_FLAGS heapFlags = D3D12_HEAP_FLAG_CREATE_NOT_ZEROED | D3D12_HEAP_FLAG_ALLOW_ALL_BUFFERS_AND_TEXTURES;
-
-    CD3DX12_HEAP_DESC heapDesc;
-    switch (static_cast<dx12::HeapType>(heapIndex))
+    if (pageAllocator.Free(allocation))
     {
-    case dx12::HeapType::GPUOnly:
-        heapDesc = CD3DX12_HEAP_DESC(pageByteSize, D3D12_HEAP_TYPE_DEFAULT, heapAlignment, heapFlags);
-        break;
-    case dx12::HeapType::CPURead:
-        heapDesc = CD3DX12_HEAP_DESC(pageByteSize, D3D12_HEAP_TYPE_READBACK, heapAlignment, heapFlags);
-        break;
-    case dx12::HeapType::CPUWrite:
-        heapDesc = CD3DX12_HEAP_DESC(pageByteSize, D3D12_HEAP_TYPE_UPLOAD, heapAlignment, heapFlags);
-        break;
-    default:
-        VEX_LOG(Fatal, "Unsupported dx12::HeapType!");
+        // A page is only freed when a resource is freed and its the last occupying the page. Since resource clearing is
+        // handled by deferred destruction, we can be certain that immediately deleting the heap is safe.
+        Impl().heaps[allocation.memoryTypeIndex].erase(allocation.pageHandle);
     }
-
-    chk << self.ctx->device->CreateHeap(&heapDesc, IID_PPV_ARGS(&heapList[pageHandle]));
-    if (self.ctx->settings->creation.enableNamedGPUResources)
-    {
-        chk << heapList[pageHandle]->SetName(
-            PlatformUtil::StringToWString(
-                std::format("AllocatorHeap: {}", magic_enum::enum_name(static_cast<dx12::HeapType>(heapIndex))))
-                .c_str());
-    }
-}
-
-void RHIAllocator::OnPageFreed(PageHandle pageHandle, u32 heapIndex)
-{
-    auto& self = Impl();
-    // A page is only freed when a resource is freed and its the last occupying the page. Since resource clearing is
-    // handled by deferred destruction, we can be certain that immediately deleting the heap is safe.
-    self.heaps[heapIndex].erase(pageHandle);
 }
 
 } // namespace vex

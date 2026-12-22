@@ -1,4 +1,4 @@
-#include "RHIAllocator.h"
+#include "MemoryAllocation.h"
 
 #include <algorithm>
 
@@ -77,12 +77,12 @@ std::optional<MemoryRange> MemoryPageInfo::FindFreeSpace(u64 size, u64 alignment
     return std::nullopt;
 }
 
-RHIAllocator::RHIAllocator(u32 memoryTypeCount)
+PageAllocator::PageAllocator(u32 memoryTypeCount)
+    : pageInfos(memoryTypeCount)
 {
-    pageInfos.resize(memoryTypeCount);
 }
 
-Allocation RHIAllocator::Allocate(u64 size, u64 alignment, u32 memoryTypeIndex)
+PageAllocator::Result PageAllocator::Allocate(u64 size, u64 alignment, u32 memoryTypeIndex)
 {
     u64 alignedSize = ByteUtil::AlignUp(size, alignment);
 
@@ -101,10 +101,13 @@ Allocation RHIAllocator::Allocate(u64 size, u64 alignment, u32 memoryTypeIndex)
             VEX_LOG(Verbose, "Allocated subresource: size {} offset {}", res.value().size, res.value().offset);
 #endif
 
-            return Allocation{
-                .memoryTypeIndex = memoryTypeIndex,
-                .pageHandle = it.GetHandle(),
-                .memoryRange = res.value(),
+            return {
+                .allocation = {
+                    .memoryTypeIndex = memoryTypeIndex,
+                    .pageHandle = it.GetHandle(),
+                    .memoryRange = res.value(),
+                },
+                .isNewPage = false,
             };
         }
     }
@@ -124,11 +127,13 @@ Allocation RHIAllocator::Allocate(u64 size, u64 alignment, u32 memoryTypeIndex)
 #if !VEX_SHIPPING
         VEX_LOG(Verbose, "Allocated subresource: size {} offset {}", res.value().size, res.value().offset);
 #endif
-        OnPageAllocated(pageHandle, memoryTypeIndex);
-        return Allocation{
-            .memoryTypeIndex = memoryTypeIndex,
-            .pageHandle = pageHandle,
-            .memoryRange = res.value(),
+        return {
+            .allocation = {
+                .memoryTypeIndex = memoryTypeIndex,
+                .pageHandle = pageHandle,
+                .memoryRange = res.value(),
+            },
+            .isNewPage = true,
         };
     }
 
@@ -141,11 +146,11 @@ Allocation RHIAllocator::Allocate(u64 size, u64 alignment, u32 memoryTypeIndex)
     std::unreachable();
 }
 
-void RHIAllocator::Free(const Allocation& allocation)
+bool PageAllocator::Free(const Allocation& allocation)
 {
     if (allocation.pageHandle == GInvalidPageHandle)
     {
-        VEX_LOG(Fatal, "Invalid page handle was passed to RHIAllocator::Free()");
+        VEX_LOG(Fatal, "Invalid page handle was passed to PageAllocator::Free()");
     }
 
     auto& memoryPages = pageInfos[allocation.memoryTypeIndex];
@@ -167,13 +172,19 @@ void RHIAllocator::Free(const Allocation& allocation)
         VEX_LOG(Verbose, "Freed page: size {}", page.GetByteSize());
 #endif
 
-        OnPageFreed(allocation.pageHandle, allocation.memoryTypeIndex);
         memoryPages.FreeElement(allocation.pageHandle);
+        return true;
     }
 
     // Default sized pages persist, even when empty, as they will be the place where most memory gets stored.
     // TBD if we want to have some tracking to also free those, right now its good enough to just keep expanding on
     // demand.
+    return false;
+}
+
+u64 PageAllocator::GetPageByteSize(const Allocation& allocation) const
+{
+    return pageInfos[allocation.memoryTypeIndex][allocation.pageHandle].GetByteSize();
 }
 
 } // namespace vex
