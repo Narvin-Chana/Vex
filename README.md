@@ -94,8 +94,8 @@ the Vulkan SDK and SPIRV-Reflect), otherwise the pinned version is downloaded:
 
 | Dependency         | Version        | Notes                                   |
 |--------------------|----------------|-----------------------------------------|
-| DXC                | 1.9.2602+      | Requires `VEX_ENABLE_DXC`.              |
-| Slang              | 2026.18+       | Requires `VEX_ENABLE_SLANG`.            |
+| DXC                | 1.10.2611+     | Requires `VEX_ENABLE_DXC`.              |
+| Slang              | 2026.24.2+     | Requires `VEX_ENABLE_SLANG`.            |
 | WinPixEventRuntime | 1.0.240308001+ | DX12 backend only.                      |
 | D3D12 Agility SDK  | 1.618.4+       | DX12 backend only.                      |
 | SPIRV-Reflect      | 1.4.321.0+     | Vulkan backend only.                    |

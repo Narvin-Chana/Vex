@@ -1,15 +1,15 @@
 include(FetchContent)
 
 
-set(SLANG_VERSION 2026.18)
+set(SLANG_VERSION 2026.24.2)
 set(SLANG_MAX_VERSION 2027)
 set(SLANG_RELEASE_URL "https://github.com/shader-slang/slang/releases/download/v${SLANG_VERSION}/slang-${SLANG_VERSION}")
 if(WIN32)
     set(SLANG_URL "${SLANG_RELEASE_URL}-windows-x86_64.zip")
-    set(SLANG_SHA256 6ffa4827b519fd0a85b38407049d87ab0c1f045fe2289cb1e6831f965169f8a1)
+    set(SLANG_SHA256 fb138ece3d9d67ecd34006a19cd08e60e089e3bbe2fab6949f6ae7f09bada757)
 elseif(LINUX)
     set(SLANG_URL "${SLANG_RELEASE_URL}-linux-x86_64.tar.gz")
-    set(SLANG_SHA256 03acde8d19ad17f7b94312078ed945bed554a220feff084898a1bc94a9c998f5)
+    set(SLANG_SHA256 3f44ec49175057f46ec4391d632c0ee32088e44c84b621694f744684cf39bafc)
 else()
     message(FATAL_ERROR "Unsupported platform for Slang binaries")
 endif()
