@@ -1,5 +1,6 @@
 #include "Logger.h"
 
+#include <chrono>
 #include <cstdlib>
 #include <ctime>
 #include <iostream>
