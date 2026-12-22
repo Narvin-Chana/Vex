@@ -27,6 +27,8 @@ public:
                                 D3D12_BARRIER_LAYOUT initialLayout = D3D12_BARRIER_LAYOUT_UNDEFINED,
                                 const std::optional<D3D12_CLEAR_VALUE>& optionalClearValue = std::nullopt);
 
+    void CreatePage(const Allocation& allocation);
+
     NonNullPtr<DX12GPUContext> ctx;
 
     // Contains all API-specific data for a specific freeList handle.

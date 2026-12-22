@@ -1,7 +1,6 @@
 add_library(VexRHI OBJECT
         RHI.cpp
         RHIAccelerationStructure.cpp
-        RHIAllocator.cpp
         RHIBuffer.cpp
         RHICommandList.cpp
         RHICommandPool.cpp
