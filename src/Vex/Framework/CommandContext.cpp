@@ -714,13 +714,6 @@ void CommandContext::EnqueueDataUpload(const Buffer& buffer, Span<const byte> da
                   "data passed in has a different size to the actual buffer's byteSize.");
     }
 
-    if (buffer.GetDesc().memoryLocality == ResourceMemoryLocality::CPUWrite)
-    {
-        RHIBuffer& rhiDestBuffer = graphics->GetRHIBuffer(buffer.handle);
-        MappedMemory(rhiDestBuffer.GetMappedData()).WriteData(data, region.byteOffset);
-        return;
-    }
-
     ValidationUtil::ValidateBufferRegion(buffer.GetDesc(), region);
 
     const u64 uploadByteSize = region.GetByteSize(buffer.GetDesc());
@@ -730,11 +723,19 @@ void CommandContext::EnqueueDataUpload(const Buffer& buffer, Span<const byte> da
               buffer.GetDesc().name,
               data.size_bytes(),
               uploadByteSize);
+    const Span<const byte> uploadData{ data.begin(), data.begin() + uploadByteSize };
+
+    if (buffer.GetDesc().memoryLocality == ResourceMemoryLocality::CPUWrite)
+    {
+        RHIBuffer& rhiDestBuffer = graphics->GetRHIBuffer(buffer.handle);
+        MappedMemory(rhiDestBuffer.GetMappedData()).WriteData(uploadData, region.byteOffset);
+        return;
+    }
 
     Buffer stagingBuffer = CreateTemporaryStagingBuffer(buffer.GetDesc().name, uploadByteSize);
 
     RHIBuffer& rhiStagingBuffer = graphics->GetRHIBuffer(stagingBuffer.handle);
-    MappedMemory(rhiStagingBuffer.GetMappedData()).WriteData({ data.begin(), data.begin() + uploadByteSize });
+    MappedMemory(rhiStagingBuffer.GetMappedData()).WriteData(uploadData);
 
     Copy(stagingBuffer,
          buffer,
