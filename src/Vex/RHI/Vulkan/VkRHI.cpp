@@ -109,14 +109,10 @@ VkRHI::VkRHI(const CreateRHIDesc& desc)
 #endif
     }
 
-    if (enableGPUDebugLayer)
+    if (enableGPUDebugLayer || SupportsExtension(extensionProperties, VK_EXT_DEBUG_UTILS_EXTENSION_NAME))
     {
         // Required for both resource debug names and debug message callbacks
         ValidateAndAddExtension(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
-    }
-    else if (SupportsExtension(extensionProperties, VK_EXT_DEBUG_UTILS_EXTENSION_NAME))
-    {
-        extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
     }
 
     static constexpr std::array enabledValidationFeature = {

@@ -512,6 +512,8 @@ void RHICommandList::BeginRendering(const RHIDrawResources& resources)
                                return ::vk::RenderingAttachmentInfo{
                                    .imageView = renderTarget->Impl().GetNativeImageView(),
                                    .imageLayout = ::vk::ImageLayout::eGeneral,
+                                   .loadOp = ::vk::AttachmentLoadOp::eLoad,
+                                   .storeOp = ::vk::AttachmentStoreOp::eStore,
                                };
                            });
 
