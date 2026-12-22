@@ -27,6 +27,8 @@ public:
     // DX12 command lists have a single pipeline state slot shared by graphics, compute and ray tracing pipelines.
     ID3D12DeviceChild* boundPipelineState = nullptr;
 
+    bool isInRenderPass = false;
+
     // Avoid re-allocating vectors on each barrier emit, instead we keep vectors here and clear/reserve.
     std::vector<D3D12_BUFFER_BARRIER> scratchBufferBarriers;
     std::vector<D3D12_TEXTURE_BARRIER> scratchTextureBarriers;

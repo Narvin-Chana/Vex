@@ -43,9 +43,14 @@ RHIDrawResources ResourceBindingUtils::CollectRHIDrawResources(Graphics& graphic
             .sliceCount = rt.depthSliceCount,
             .aspect = TextureAspect::Color,
         };
-        drawResources.renderTargets.push_back(graphics.GetRHIView(
-            rt.texture.handle,
-            TextureViewDesc::Create(rt.texture.GetDesc(), subresource, TextureUsage::RenderTarget, rt.isSRGB)));
+        drawResources.renderTargets.push_back(RHIRenderTarget{
+            .view = graphics.GetRHIView(
+                rt.texture.handle,
+                TextureViewDesc::Create(rt.texture.GetDesc(), subresource, TextureUsage::RenderTarget, rt.isSRGB)),
+            .loadOp = rt.loadOp,
+            .storeOp = rt.storeOp,
+            .clearValue = rt.clearValue.value_or(rt.texture.GetDesc().clearValue),
+        });
     }
     if (depthStencil)
     {
@@ -56,9 +61,16 @@ RHIDrawResources ResourceBindingUtils::CollectRHIDrawResources(Graphics& graphic
             .sliceCount = depthStencil->depthSliceCount,
             .aspect = depthStencil->aspect,
         };
-        drawResources.depthStencil = &graphics.GetRHIView(
-            depthStencil->texture.handle,
-            TextureViewDesc::Create(depthStencil->texture.GetDesc(), subresource, TextureUsage::DepthStencil));
+        drawResources.depthStencil = RHIDepthStencil{
+            .view = graphics.GetRHIView(
+                depthStencil->texture.handle,
+                TextureViewDesc::Create(depthStencil->texture.GetDesc(), subresource, TextureUsage::DepthStencil)),
+            .depthLoadOp = depthStencil->depthLoadOp,
+            .depthStoreOp = depthStencil->depthStoreOp,
+            .stencilLoadOp = depthStencil->stencilLoadOp,
+            .stencilStoreOp = depthStencil->stencilStoreOp,
+            .clearValue = depthStencil->clearValue.value_or(depthStencil->texture.GetDesc().clearValue),
+        };
     }
     return drawResources;
 }

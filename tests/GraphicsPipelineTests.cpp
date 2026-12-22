@@ -30,7 +30,7 @@ TEST_F(GraphicsPipelineTests, DepthOnlyDraw)
     };
 
     DepthStencilBinding dsBinding{ .texture = texture };
-    DrawResourceBinding drawRes{ .depthStencil = &dsBinding };
+    RenderingDesc drawRes{ .depthStencil = &dsBinding };
 
     ctx.SetScissor(0, 0, 10, 10);
     ctx.SetViewport(0, 0, 10, 10);

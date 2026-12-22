@@ -4,6 +4,7 @@
 #include <Vex/Core/GraphicsPipeline.h>
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/RayTracing.h>
+#include <Vex/Core/RenderingOps.h>
 #include <Vex/Core/TextureSampler.h>
 #include <Vex/Core/Utility/ByteUtils.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
