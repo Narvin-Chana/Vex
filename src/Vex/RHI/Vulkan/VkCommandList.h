@@ -29,9 +29,6 @@ public:
 
     bool isRendering = false;
 
-    std::optional<::vk::Viewport> cachedViewport{};
-    std::optional<::vk::Rect2D> cachedScissor{};
-
     std::vector<::vk::ImageMemoryBarrier2> scratchImageBarriers;
 
     std::optional<::vk::PipelineLayout> currentPipelineLayout{};
