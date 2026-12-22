@@ -10,6 +10,8 @@
 
 namespace vex
 {
+struct BufferViewDesc;
+struct TextureViewDesc;
 
 // Strongly defined type represents a buffer.
 // We use a struct (instead of a typedef/using) to enforce compile-time correctness of handles.
@@ -24,11 +26,41 @@ struct Buffer final
     BufferHandle handle;
 
     [[nodiscard]] const BufferDesc& GetDesc() const;
+
+    // Return a bindless handle to a view of the whole buffer, structured views can start at a later element.
+    [[nodiscard]] BindlessHandle GetBindlessUniform() const;
+    [[nodiscard]] BindlessHandle GetBindlessByteAddress() const;
+    [[nodiscard]] BindlessHandle GetBindlessRWByteAddress() const;
+    template <class T>
+    [[nodiscard]] BindlessHandle GetBindlessStructured(u64 firstElement = 0) const;
+    template <class T>
+    [[nodiscard]] BindlessHandle GetBindlessRWStructured(u64 firstElement = 0) const;
+
+    // Returns a bindless handle to the specified view.
+    [[nodiscard]] BindlessHandle GetBindlessView(const BufferViewDesc& viewDesc) const;
+
     constexpr bool operator==(const Buffer& other) const
     {
         return handle == other.handle;
     }
+
+private:
+    [[nodiscard]] BindlessHandle GetBindlessStructured(BufferBindingUsage usage,
+                                                       u32 strideByteSize,
+                                                       u64 firstElement) const;
 };
+
+template <class T>
+BindlessHandle Buffer::GetBindlessStructured(u64 firstElement) const
+{
+    return GetBindlessStructured(BufferBindingUsage::StructuredBuffer, sizeof(T), firstElement);
+}
+
+template <class T>
+BindlessHandle Buffer::GetBindlessRWStructured(u64 firstElement) const
+{
+    return GetBindlessStructured(BufferBindingUsage::RWStructuredBuffer, sizeof(T), firstElement);
+}
 
 // Strongly defined type represents a texture.
 // We use a struct (instead of a typedef/using) to enforce compile-time correctness of handles.
@@ -43,6 +75,17 @@ struct Texture final
     TextureHandle handle;
 
     [[nodiscard]] const TextureDesc& GetDesc() const;
+
+    // Returns a bindless handle to a ShaderRead (SRV) view of the resource (all mips and mip offset 0, all slices and
+    // slice offset 0).
+    [[nodiscard]] BindlessHandle GetBindlessRead(bool isSRGB = false) const;
+
+    // Returns a bindless handle to a ShaderReadWrite (UAV) view of the resource (mip 0 only, all slices).
+    [[nodiscard]] BindlessHandle GetBindlessReadWrite() const;
+
+    // Returns a bindless handle to the specified view.
+    [[nodiscard]] BindlessHandle GetBindlessView(const TextureViewDesc& viewDesc) const;
+
     constexpr bool operator==(const Texture& other) const
     {
         return handle == other.handle;
@@ -68,6 +111,10 @@ struct AccelerationStructure
     AccelerationStructureHandle handle;
 
     [[nodiscard]] const AccelerationStructureDesc& GetDesc() const;
+
+    // Returns a bindless handle to the top level acceleration structure, only available once BuildTLAS was called.
+    [[nodiscard]] BindlessHandle GetBindlessRead() const;
+
     constexpr bool operator==(const AccelerationStructure&) const = default;
 };
 

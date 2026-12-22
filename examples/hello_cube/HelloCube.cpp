@@ -199,10 +199,8 @@ void HelloCubeApplication::Run()
                 .texture = graphics->GetCurrentPresentTexture(),
             } };
 
-            vex::BindlessHandle vertexBufferHandle =
-                graphics->GetBindlessHandle(vex::BufferBinding::CreateStructured<Vertex>(vertexBuffer));
-            vex::BindlessHandle uvGuideHandle = graphics->GetBindlessHandle(
-                vex::TextureBinding{ .texture = uvGuideTexture, .usage = vex::TextureBindingUsage::ShaderRead });
+            vex::BindlessHandle vertexBufferHandle = vertexBuffer.GetBindlessStructured<Vertex>();
+            vex::BindlessHandle uvGuideHandle = uvGuideTexture.GetBindlessRead();
 
             struct UniformData
             {

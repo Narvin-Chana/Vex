@@ -52,7 +52,7 @@ struct BarrierTest : VexTest
         const BufferBinding outputBinding = BufferBinding::CreateRWStructured(output, ElementByteSize);
         const std::array<ResourceBinding, 1> bindings{ outputBinding };
         const ShaderUniforms uniforms{
-            .outputBuffer = graphics.GetBindlessHandle(outputBinding),
+            .outputBuffer = output.GetBindlessRWStructured<u32>(),
             .iterations = iterations,
             .seed = seed,
         };
@@ -67,12 +67,13 @@ struct BarrierTest : VexTest
                      });
     }
 
-    // Copies the input to the output reading the input only after the dispatch has spun for the given number of iterations.
+    // Copies the input to the output reading the input only after the dispatch has spun for the given number of
+    // iterations.
     void Consume(CommandContext& ctx, const Buffer& input, const Buffer& output, u32 iterations)
     {
         const ShaderUniforms uniforms{
-            .inputBuffer = graphics.GetBindlessHandle(BufferBinding::CreateStructured(input, ElementByteSize)),
-            .outputBuffer = graphics.GetBindlessHandle(BufferBinding::CreateRWStructured(output, ElementByteSize)),
+            .inputBuffer = input.GetBindlessStructured<u32>(),
+            .outputBuffer = output.GetBindlessRWStructured<u32>(),
             .iterations = iterations,
         };
 
@@ -155,7 +156,8 @@ TEST_F(BarrierTest, WriteAfterUntrackedRead)
 
     // The overwrite must wait for the slow consumer to have read the initial data.
     // Consume is slow, produce is fast.
-    // This means the barrier is correctly setup if Produce doesn't change the result of the copy Consume does to "destination".
+    // This means the barrier is correctly setup if Produce doesn't change the result of the copy Consume does to
+    // "destination".
     Consume(ctx, source, destination, SlowIterationCount);
     Produce(ctx, source, FirstSeed, 0);
 

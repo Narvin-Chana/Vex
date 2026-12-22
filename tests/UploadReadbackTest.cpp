@@ -495,8 +495,10 @@ TEST_P(ScalarBlockLayoutTests, ComputeMisalignedData)
             .strideByteSize = static_cast<u32>(3 * sizeof(float)),
         },
     };
-    std::array<BindlessHandle, 2> handles;
-    graphics.GetBindlessHandles(bindings, handles);
+    std::array handles{
+        dataBuffer.GetBindlessStructured<WeirdlyPackedData>(),
+        resultBuffer.GetBindlessRWStructured<float[3]>(),
+    };
 
     ctx.Dispatch(shaderCompiler.GetShaderView({
                      .filepath = (GetParam() == ShaderCompilerBackend::DXC

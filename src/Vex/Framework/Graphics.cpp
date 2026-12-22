@@ -58,6 +58,19 @@ static void DestroyInOrder(std::vector<std::unique_ptr<RHIObject>>& objects)
     }
 }
 
+static void ValidateView(RHI& rhi, const RHITexture& texture, const TextureViewDesc& viewDesc)
+{
+    if (viewDesc.usage == TextureUsage::ShaderRead || viewDesc.usage == TextureUsage::ShaderReadWrite)
+    {
+        ValidationUtil::ValidateTextureShaderView(texture.GetDesc(), viewDesc);
+    }
+}
+
+static void ValidateView(RHI& rhi, const RHIBuffer& buffer, const BufferViewDesc& viewDesc)
+{
+    ValidationUtil::ValidateBufferShaderView(buffer.GetDesc(), viewDesc, rhi.GetPhysicalDevice());
+}
+
 template <class ResourceT, class ViewDescT, class ViewT>
 static ViewT& GetOrCreateView(RHI& rhi,
                               std::unordered_map<ViewDescT, std::unique_ptr<ViewT>>& views,
@@ -67,6 +80,7 @@ static ViewT& GetOrCreateView(RHI& rhi,
     std::unique_ptr<ViewT>& view = views[viewDesc];
     if (!view)
     {
+        ValidateView(rhi, resource, viewDesc);
         view = rhi.CreateView(resource, viewDesc);
     }
     return *view;
@@ -275,18 +289,42 @@ CommandContext Graphics::CreateCommandContext(QueueType queueType)
     return CommandContext{ *this, commandPool->GetOrCreateCommandList(queueType) };
 }
 
-Texture Graphics::CreateTexture(const TextureDesc& textureDesc)
+Texture Graphics::CreateTexture(TextureDesc textureDesc)
 {
     ValidationUtil::ValidateTextureDesc(textureDesc);
-    TextureDesc texDesc = textureDesc;
-
     if (textureDesc.mips == 0)
     {
-        texDesc.mips =
+        textureDesc.mips =
             ByteUtil::ComputeMipCount(std::make_tuple(textureDesc.width, textureDesc.height, textureDesc.GetDepth()));
     }
 
-    Texture texture{ .handle = textureRegistry.AllocateElement({ .resource = rhi->CreateTexture(texDesc) }) };
+    TextureHandle handle = textureRegistry.AllocateElement({ .resource = rhi->CreateTexture(textureDesc) });
+    auto& entry = textureRegistry[handle];
+
+    // Fill in the default views if usage allows for this.
+    if (textureDesc.usage.IsSet(TextureUsage::ShaderRead))
+    {
+        entry.shaderRead =
+            GetRHIView(handle,
+                       TextureViewDesc::Create(textureDesc, TextureSubresource{}, TextureUsage::ShaderRead, false))
+                .GetBindlessHandle();
+        if (FormatUtil::HasSRGBEquivalent(textureDesc.format))
+        {
+            entry.shaderReadSRGB =
+                GetRHIView(handle,
+                           TextureViewDesc::Create(textureDesc, TextureSubresource{}, TextureUsage::ShaderRead, true))
+                    .GetBindlessHandle();
+        }
+    }
+    if (textureDesc.usage.IsSet(TextureUsage::ShaderReadWrite))
+    {
+        entry.shaderReadWrite =
+            GetRHIView(handle,
+                       TextureViewDesc::Create(textureDesc, { .mipCount = 1 }, TextureUsage::ShaderReadWrite, false))
+                .GetBindlessHandle();
+    }
+
+    Texture texture{ .handle = handle };
     pendingInitializations.push_back(texture);
     return texture;
 }
@@ -358,46 +396,6 @@ MappedMemory Graphics::MapResource(const Buffer& buffer)
     }
 
     return MappedMemory{ rhiBuffer.GetMappedData() };
-}
-
-BindlessHandle Graphics::GetBindlessHandle(const TextureBinding& bindlessResource)
-{
-    BindingUtil::ValidateTextureBinding(bindlessResource, TextureUsage::ShaderRead | TextureUsage::ShaderReadWrite);
-
-    return GetRHIView(bindlessResource.texture.handle, ResourceBindingUtils::GetViewDesc(bindlessResource))
-        .GetBindlessHandle();
-}
-
-BindlessHandle Graphics::GetBindlessHandle(const BufferBinding& bindlessResource)
-{
-    BindingUtil::ValidateBufferBinding(
-        bindlessResource,
-        BufferUsage::ShaderRead | BufferUsage::ShaderReadUniform | BufferUsage::ShaderReadWrite);
-
-    return GetRHIView(bindlessResource.buffer.handle, ResourceBindingUtils::GetViewDesc(bindlessResource))
-        .GetBindlessHandle();
-}
-
-BindlessHandle Graphics::GetBindlessHandle(const AccelerationStructure& accelerationStructure)
-{
-    // (No specific validation required for acceleration structures)
-
-    return GetRHIView(accelerationStructure.handle, BufferViewDesc{ .isAccelerationStructure = true })
-        .GetBindlessHandle();
-}
-
-void Graphics::GetBindlessHandles(Span<const ResourceBinding> bindlessResources, Span<BindlessHandle> out)
-{
-    VEX_ASSERT(bindlessResources.size() == out.size());
-    for (u32 i = 0; i < bindlessResources.size(); ++i)
-    {
-        std::visit(
-            Visitor{ [&out, i, this](const BufferBinding& bufferBinding) { out[i] = GetBindlessHandle(bufferBinding); },
-                     [&out, i, this](const TextureBinding& texBinding) { out[i] = GetBindlessHandle(texBinding); },
-                     [&out, i, this](const AccelerationStructureBinding& asBinding)
-                     { out[i] = GetBindlessHandle(asBinding); } },
-            bindlessResources[i].binding);
-    }
 }
 
 BindlessHandle Graphics::GetBindlessSampler(const BindlessTextureSampler& sampler)
@@ -810,19 +808,28 @@ RHIAccelerationStructure& Graphics::GetRHIAccelerationStructure(AccelerationStru
 
 RHITextureView& Graphics::GetRHIView(TextureHandle textureHandle, const TextureViewDesc& viewDesc)
 {
-    auto& [texture, views] = textureRegistry[textureHandle];
-    return Graphics_Internal::GetOrCreateView(*rhi, views, *texture, viewDesc);
+    auto& entry = textureRegistry[textureHandle];
+    return Graphics_Internal::GetOrCreateView(*rhi, entry.views, *entry.resource, viewDesc);
 }
 
 RHIBufferView& Graphics::GetRHIView(BufferHandle bufferHandle, const BufferViewDesc& viewDesc)
 {
     auto& [buffer, views] = bufferRegistry[bufferHandle];
-    return Graphics_Internal::GetOrCreateView(*rhi, views, *buffer, viewDesc);
+    BufferViewDesc resolvedViewDesc = viewDesc;
+    resolvedViewDesc.region = viewDesc.region.Resolve(buffer->GetDesc());
+    return Graphics_Internal::GetOrCreateView(*rhi, views, *buffer, resolvedViewDesc);
 }
 
 RHIBufferView& Graphics::GetRHIView(AccelerationStructureHandle asHandle, const BufferViewDesc& viewDesc)
 {
     auto& [accelerationStructure, views] = accelerationStructureRegistry[asHandle];
+    VEX_CHECK(accelerationStructure->GetDesc().type == ASType::TopLevel,
+              "Invalid shader view for acceleration structure \"{}\": Only a top level acceleration structure can be "
+              "read from shaders.",
+              accelerationStructure->GetDesc().name);
+    VEX_CHECK(accelerationStructure->IsSetup(),
+              "Invalid shader view for acceleration structure \"{}\": BuildTLAS must be called beforehand.",
+              accelerationStructure->GetDesc().name);
     return Graphics_Internal::GetOrCreateView(*rhi, views, accelerationStructure->GetRHIBuffer(), viewDesc);
 }
 

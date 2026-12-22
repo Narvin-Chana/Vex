@@ -176,13 +176,15 @@ bool RHIPhysicalDevice::HasCapability(Capability capability) const
 FeatureLevel RHIPhysicalDevice::GetFeatureLevel() const
 {
     const auto& self = Impl();
-    return dx12::DX12PhysicalDevice::ConvertDX12FeatureLevelToFeatureLevel(self.featureSupport.MaxSupportedFeatureLevel());
+    return dx12::DX12PhysicalDevice::ConvertDX12FeatureLevelToFeatureLevel(
+        self.featureSupport.MaxSupportedFeatureLevel());
 }
 
 ResourceBindingTier RHIPhysicalDevice::GetResourceBindingTier() const
 {
     const auto& self = Impl();
-    return dx12::DX12PhysicalDevice::ConvertDX12ResourceBindingTierToResourceBindingTier(self.featureSupport.ResourceBindingTier());
+    return dx12::DX12PhysicalDevice::ConvertDX12ResourceBindingTierToResourceBindingTier(
+        self.featureSupport.ResourceBindingTier());
 }
 
 ShaderModel RHIPhysicalDevice::GetShaderModel() const
@@ -195,6 +197,12 @@ u32 RHIPhysicalDevice::GetMaxLocalConstantsByteSize() const
 {
     // 64 DWORDS is the hard-coded DX12 limit for root signatures.
     return 64 * sizeof(DWORD);
+}
+
+u64 RHIPhysicalDevice::GetMinStorageBufferOffsetAlignment() const
+{
+    // DX12 expresses offsets in elements, there is no additional alignment to respect.
+    return 1;
 }
 
 bool RHIPhysicalDevice::FormatSupportsLinearFiltering(TextureFormat format, bool isSRGB) const

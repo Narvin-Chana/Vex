@@ -68,10 +68,12 @@ TEST_P(BufferBindingTest, CustomBindingOffset)
                                                     testData.elementCount);
         break;
     case BufferBindingUsage::ByteAddressBuffer:
-        binding = BufferBinding::CreateByteAddress(dataBuffer, testData.firstElement.value_or(0), testData.elementCount);
+        binding =
+            BufferBinding::CreateByteAddress(dataBuffer, testData.firstElement.value_or(0), testData.elementCount);
         break;
     case BufferBindingUsage::RWByteAddressBuffer:
-        binding = BufferBinding::CreateRWByteAddress(dataBuffer, testData.firstElement.value_or(0), testData.elementCount);
+        binding =
+            BufferBinding::CreateRWByteAddress(dataBuffer, testData.firstElement.value_or(0), testData.elementCount);
         break;
     default:
         ADD_FAILURE() << "Unsupported buffer binding usage!";
@@ -84,8 +86,12 @@ TEST_P(BufferBindingTest, CustomBindingOffset)
         binding,
         BufferBinding::CreateRWStructured(resultBuffer, DataSize),
     };
-    std::array<BindlessHandle, 2> handles;
-    graphics.GetBindlessHandles(bindings, handles);
+    const BindlessHandle inputHandle = dataBuffer.GetBindlessView({
+        .usage = binding.usage,
+        .region = binding.region,
+        .strideByteSize = binding.strideByteSize,
+    });
+    const BindlessHandle outputHandle = resultBuffer.GetBindlessRWStructured<float[DataComponentCount]>();
 
     struct ShaderUniform
     {
@@ -94,8 +100,8 @@ TEST_P(BufferBindingTest, CustomBindingOffset)
         u32 numElements{};
     };
 
-    ShaderUniform uniforms{ handles[0],
-                            handles[1],
+    ShaderUniform uniforms{ inputHandle,
+                            outputHandle,
                             usage == BufferBindingUsage::UniformBuffer
                                 ? 1
                                 : GetParam().elementCount.value_or(ElementCount - testData.firstElement.value_or(0)) };

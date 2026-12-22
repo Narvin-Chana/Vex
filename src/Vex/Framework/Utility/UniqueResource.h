@@ -1,7 +1,10 @@
 #pragma once
 
+#include <concepts>
+#include <utility>
+
 #include <Vex/Framework/CommandContext.h>
-#include <Vex/Framework/Graphics.h>
+#include <Vex/Framework/ResourceHandles.h>
 
 namespace vex
 {
@@ -9,19 +12,27 @@ namespace vex
 template <class T>
 concept VexResource = std::same_as<T, AccelerationStructure> or std::same_as<T, Buffer> or std::same_as<T, Texture>;
 
-template <VexResource T, void (Graphics::*DestroyFn)(const T&)>
+namespace UniqueResource_Internal
+{
+
+void Destroy(const AccelerationStructure& accelerationStructure);
+void Destroy(const Buffer& buffer);
+void Destroy(const Texture& texture);
+
+} // namespace UniqueResource_Internal
+
+// Destroys the resource it owns when going out of scope, must not outlive Graphics.
+template <VexResource T>
 class UniqueResource
 {
 public:
     UniqueResource() = default;
-    UniqueResource(Graphics& graphics, T resource)
-        : graphics(&graphics)
-        , resource(std::move(resource))
+    explicit UniqueResource(T resource)
+        : resource(resource)
     {
     }
     UniqueResource(UniqueResource&& other)
-        : graphics(other.graphics)
-        , resource(std::exchange(other.resource, {}))
+        : resource(std::exchange(other.resource, {}))
     {
     }
     UniqueResource& operator=(UniqueResource&& other)
@@ -29,7 +40,6 @@ public:
         if (this != &other)
         {
             Reset();
-            graphics = other.graphics;
             resource = std::exchange(other.resource, {});
         }
         return *this;
@@ -45,7 +55,7 @@ public:
     {
         if (IsValid())
         {
-            (graphics->*DestroyFn)(std::move(resource));
+            UniqueResource_Internal::Destroy(resource);
         }
         resource = T{};
     }
@@ -54,7 +64,7 @@ public:
     {
         if (IsValid())
         {
-            commandContext.DestroyResourceAfterExecution(std::move(resource));
+            commandContext.DestroyResourceAfterExecution(resource);
         }
         resource = T{};
     }
@@ -70,16 +80,15 @@ public:
 
     [[nodiscard]] bool IsValid() const
     {
-        return graphics && resource.handle.IsValid();
+        return resource.handle.IsValid();
     }
 
 private:
-    Graphics* graphics = nullptr;
     T resource{};
 };
 
-using UniqueAccelerationStructure = UniqueResource<AccelerationStructure, &Graphics::DestroyAccelerationStructure>;
-using UniqueBuffer = UniqueResource<Buffer, &Graphics::DestroyBuffer>;
-using UniqueTexture = UniqueResource<Texture, &Graphics::DestroyTexture>;
+using UniqueAccelerationStructure = UniqueResource<AccelerationStructure>;
+using UniqueBuffer = UniqueResource<Buffer>;
+using UniqueTexture = UniqueResource<Texture>;
 
 } // namespace vex

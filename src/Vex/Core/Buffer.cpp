@@ -88,9 +88,14 @@ BufferDesc BufferDesc::CreateGenericBufferDesc(std::string name, u64 byteSize, b
     };
 }
 
+BufferRegion BufferRegion::Resolve(const BufferDesc& desc) const
+{
+    return BufferRegion{ .byteOffset = byteOffset, .byteSize = GetByteSize(desc) };
+}
+
 u64 BufferRegion::GetByteSize(const BufferDesc& desc) const
 {
-    return byteSize == GBufferWholeSize ? desc.byteSize : byteSize;
+    return byteSize == GBufferWholeSize ? (desc.byteSize - byteOffset) : byteSize;
 }
 
 BufferRegion BufferRegion::FullBuffer()
@@ -99,9 +104,9 @@ BufferRegion BufferRegion::FullBuffer()
     return BufferRegion{};
 }
 
-u64 BufferCopyDesc::GetByteSize(const BufferDesc& desc) const
+u64 BufferCopyDesc::GetByteSize(const BufferDesc& srcDesc) const
 {
-    return byteSize == GBufferWholeSize ? desc.byteSize : byteSize;
+    return byteSize == GBufferWholeSize ? (srcDesc.byteSize - srcOffset) : byteSize;
 }
 
 } // namespace vex

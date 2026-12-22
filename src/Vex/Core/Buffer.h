@@ -2,10 +2,9 @@
 
 #include <string>
 
+#include <Vex/Core/Resource.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/EnumFlags.h>
-
-#include <Vex/Core/Resource.h>
 
 namespace vex
 {
@@ -86,13 +85,17 @@ struct BufferDesc
 };
 
 inline constexpr u64 GBufferWholeSize = ~static_cast<u64>(0);
+inline constexpr u64 GByteAddressBufferOffsetMultiple = 16;
 
 struct BufferRegion
 {
     // Offset in bytes from the start of the buffer.
     u64 byteOffset = 0;
-    // Size in bytes of the region.
+    // Size in bytes of the region, GBufferWholeSize extends the region to the end of the buffer.
     u64 byteSize = GBufferWholeSize;
+
+    // Returns a copy with GBufferWholeSize replaced with a concrete value.
+    [[nodiscard]] BufferRegion Resolve(const BufferDesc& desc) const;
 
     u64 GetByteSize(const BufferDesc& desc) const;
 
@@ -105,9 +108,10 @@ struct BufferCopyDesc
 {
     u64 srcOffset = 0;
     u64 dstOffset = 0;
+    // Size in bytes to copy, GBufferWholeSize copies up to the end of the source buffer.
     u64 byteSize = GBufferWholeSize;
 
-    u64 GetByteSize(const BufferDesc& desc) const;
+    u64 GetByteSize(const BufferDesc& srcDesc) const;
 
     constexpr bool operator==(const BufferCopyDesc&) const = default;
 };
