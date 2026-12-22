@@ -99,6 +99,10 @@ void ValidationUtil::ValidateTextureDesc(const TextureDesc& desc)
               "Invalid Texture description for texture \"{}\": Cannot create a texture with a slice count of 0.",
               desc.name);
 
+    VEX_CHECK(desc.type != TextureType::Texture3D || !(desc.usage & TextureUsage::DepthStencil),
+              "Invalid Texture description for texture \"{}\": A 3D texture cannot have the DepthStencil usage.",
+              desc.name);
+
     bool isDepthStencilFormat = FormatUtil::IsDepthOrDepthStencilFormat(desc.format);
     if (isDepthStencilFormat && !(desc.usage & TextureUsage::DepthStencil))
     {

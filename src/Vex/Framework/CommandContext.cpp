@@ -191,8 +191,7 @@ void CommandContext::ClearTexture(const Texture& texture,
                 .startMip = mip,
                 .mipCount = 1,
                 .startSlice = is3D ? 0u : subresource.startSlice,
-                .sliceCount = is3D ? std::get<2>(TextureUtil::GetMipSize(texture.desc, mip))
-                                   : subresource.GetSliceCount(texture.desc),
+                .sliceCount = is3D ? GTextureAllSlices : subresource.GetSliceCount(texture.desc),
             };
             mipViews.push_back(
                 graphics->GetRHIView(texture.handle, TextureViewDesc::Create(texture.desc, mipSubresource, usage)));
