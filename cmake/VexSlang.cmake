@@ -42,12 +42,14 @@ if(NOT TARGET slang::slang)
 endif()
 
 # Slang loads these modules at runtime, they are not link dependencies so vex_setup_runtime copies them explicitly.
-# Elsewhere, they are found next to the Slang shared library.
-if(WIN32)
-    foreach(SLANG_MODULE slang::slang-glslang slang::slang-glsl-module slang::slang-llvm)
-        if(TARGET ${SLANG_MODULE})
-            set_property(GLOBAL APPEND PROPERTY VEX_RUNTIME_FILES "$<TARGET_FILE:${SLANG_MODULE}>")
-        endif()
-    endforeach()
+set(SLANG_RUNTIME_TARGETS slang::slang-glslang slang::slang-glsl-module slang::slang-llvm)
+# $<TARGET_RUNTIME_DLLS> is always empty on Linux, so the Slang library itself has to be copied explicitly too.
+if(LINUX)
+    list(APPEND SLANG_RUNTIME_TARGETS slang::slang)
 endif()
+foreach(SLANG_TARGET ${SLANG_RUNTIME_TARGETS})
+    if(TARGET ${SLANG_TARGET})
+        set_property(GLOBAL APPEND PROPERTY VEX_RUNTIME_FILES "$<TARGET_FILE:${SLANG_TARGET}>")
+    endif()
+endforeach()
 

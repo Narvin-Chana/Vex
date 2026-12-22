@@ -42,3 +42,7 @@ if(NOT TARGET Microsoft::DirectXShaderCompiler)
     endif()
 endif()
 
+# $<TARGET_RUNTIME_DLLS> is always empty on Linux, so vex_setup_runtime copies the library explicitly.
+if(LINUX)
+    set_property(GLOBAL APPEND PROPERTY VEX_RUNTIME_FILES "$<TARGET_FILE:Microsoft::DirectXShaderCompiler>")
+endif()

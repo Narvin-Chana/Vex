@@ -1,7 +1,7 @@
 # Set of helpers for Vex's CMake files, installed alongside Vex for projects using it.
 
 # Deploys the DLLs, D3D12 Agility SDK and helper shaders an executable using Vex needs next to it at runtime.
-# On Linux, shared libraries are found through the executable's RPATH instead.
+# On Linux, shared libraries are deployed too, and the executable looks for them in its own folder first.
 function(vex_setup_runtime TARGET)
     if(NOT TARGET ${TARGET})
         message(FATAL_ERROR "vex_setup_runtime: Target ${TARGET} does not exist")
@@ -22,6 +22,11 @@ function(vex_setup_runtime TARGET)
         COMMAND_EXPAND_LISTS
         COMMENT "Copying Vex runtime dlls to ${TARGET}"
     )
+
+    if(LINUX)
+        set_property(TARGET ${TARGET} APPEND PROPERTY BUILD_RPATH "$ORIGIN")
+        set_property(TARGET ${TARGET} APPEND PROPERTY INSTALL_RPATH "$ORIGIN")
+    endif()
 
     get_property(RUNTIME_FILES GLOBAL PROPERTY VEX_RUNTIME_FILES)
     if(NOT VEX_USE_EMBEDDED_SHADERS)
