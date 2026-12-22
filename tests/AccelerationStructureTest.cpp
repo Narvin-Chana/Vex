@@ -576,8 +576,8 @@ TEST_P(ASAABBTest, CreateAABBTraceShader)
         BindlessHandle outputHandle;
         BindlessHandle tlasHandle;
     } data{
-        .outputHandle = graphics.GetBindlessHandle(binding),
-        .tlasHandle = graphics.GetBindlessHandle(tlas),
+        .outputHandle = out.GetBindlessRWStructured<u32>(),
+        .tlasHandle = tlas.GetBindlessRead(),
     };
 
     auto shaderPath = VexRootPath;

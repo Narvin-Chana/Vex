@@ -117,7 +117,7 @@ void RHICommandList::SetViewport(float x, float y, float width, float height, fl
     // different apis).
     // This consists of moving the (x=0, y=0) point from the bottom-left (vk convention) to the top-left (dx, metal and
     // console convention).
-    self.cachedViewport = {
+    const ::vk::Viewport viewport{
         .x = x,
         .y = y + height,
         .width = width,
@@ -125,15 +125,17 @@ void RHICommandList::SetViewport(float x, float y, float width, float height, fl
         .minDepth = minDepth,
         .maxDepth = maxDepth,
     };
+    self.commandBuffer->setViewportWithCount(viewport);
 }
 
 void RHICommandList::SetScissor(i32 x, i32 y, u32 width, u32 height)
 {
     auto& self = Impl();
-    self.cachedScissor = {
+    const ::vk::Rect2D scissor{
         .offset = { .x = x, .y = y },
         .extent = { .width = width, .height = height },
     };
+    self.commandBuffer->setScissorWithCount(scissor);
 }
 
 void RHICommandList::SetPipelineState(const RHIGraphicsPipelineState& graphicsPipelineState)
@@ -354,8 +356,8 @@ void RHICommandList::ClearTexture(RHITexture& texture,
                 .rect =
                     ::vk::Rect2D{
                         .offset = ::vk::Offset2D{ .x = rect.offsetX, .y = rect.offsetY },
-                        .extent = ::vk::Extent2D{ .width = rect.GetExtentX(texture.GetDesc(), startMip),
-                                                  .height = rect.GetExtentY(texture.GetDesc(), startMip) },
+                        .extent = ::vk::Extent2D{ .width = rect.GetExtentX(desc, startMip),
+                                                  .height = rect.GetExtentY(desc, startMip) },
                     },
                 .baseArrayLayer = 0,
                 .layerCount = mipViews[0]->GetDesc().subresource.sliceCount,
@@ -563,18 +565,11 @@ void RHICommandList::EndRendering()
 void RHICommandList::Draw(u32 vertexCount, u32 instanceCount, u32 vertexOffset, u32 instanceOffset)
 {
     auto& self = Impl();
-    if (!self.cachedViewport || !self.cachedScissor)
-    {
-        VEX_LOG(Fatal, "SetScissor and SetViewport need to be called before Draw is ever called");
-    }
-
     if (!self.isRendering)
     {
         VEX_LOG(Fatal, "You need to call BeginRendering before calling any draw commands");
     }
 
-    self.commandBuffer->setViewportWithCount(1, &*self.cachedViewport);
-    self.commandBuffer->setScissorWithCount(1, &*self.cachedScissor);
     self.commandBuffer->draw(vertexCount, instanceCount, vertexOffset, instanceOffset);
 }
 
@@ -582,18 +577,11 @@ void RHICommandList::DrawIndexed(
     u32 indexCount, u32 instanceCount, u32 indexOffset, i32 vertexOffset, u32 instanceOffset)
 {
     auto& self = Impl();
-    if (!self.cachedViewport || !self.cachedScissor)
-    {
-        VEX_LOG(Fatal, "SetScissor and SetViewport need to be called before Draw is ever called");
-    }
-
     if (!self.isRendering)
     {
         VEX_LOG(Fatal, "You need to call BeginRendering before calling any draw commands");
     }
 
-    self.commandBuffer->setViewportWithCount(1, &*self.cachedViewport);
-    self.commandBuffer->setScissorWithCount(1, &*self.cachedScissor);
     self.commandBuffer->drawIndexed(indexCount, instanceCount, indexOffset, vertexOffset, instanceOffset);
 }
 
@@ -633,18 +621,11 @@ void RHICommandList::Dispatch(const std::array<u32, 3>& groupCount)
 void RHICommandList::DispatchMesh(const std::array<u32, 3>& groupCount)
 {
     auto& self = Impl();
-    if (!self.cachedViewport || !self.cachedScissor)
-    {
-        VEX_LOG(Fatal, "SetScissor and SetViewport need to be called before Draw is ever called");
-    }
-
     if (!self.isRendering)
     {
         VEX_LOG(Fatal, "You need to call BeginRendering before calling any draw commands");
     }
 
-    self.commandBuffer->setViewportWithCount(1, &*self.cachedViewport);
-    self.commandBuffer->setScissorWithCount(1, &*self.cachedScissor);
     self.commandBuffer->drawMeshTasksEXT(groupCount[0], groupCount[1], groupCount[2]);
 }
 
@@ -855,7 +836,7 @@ void RHICommandList::Copy(RHIBuffer& src, RHIBuffer& dst, const BufferCopyDesc& 
     auto& self = Impl();
     const ::vk::BufferCopy copy{ .srcOffset = bufferCopyDescription.srcOffset,
                                  .dstOffset = bufferCopyDescription.dstOffset,
-                                 .size = bufferCopyDescription.byteSize };
+                                 .size = bufferCopyDescription.GetByteSize(src.GetDesc()) };
     self.commandBuffer->copyBuffer(src.Impl().GetNativeBuffer(), dst.Impl().GetNativeBuffer(), 1, &copy);
 }
 

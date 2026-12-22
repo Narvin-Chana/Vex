@@ -57,7 +57,7 @@ void BufferReadbackContext::ReadData(Span<byte> outData) const
 
 u64 BufferReadbackContext::GetDataByteSize() const
 {
-    return buffer.desc.byteSize;
+    return buffer.GetDesc().byteSize;
 }
 
 BufferReadbackContext::BufferReadbackContext(Buffer buffer, Graphics& graphics, ReadbackSubmissionToken submissionToken)

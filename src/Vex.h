@@ -7,6 +7,7 @@
 #include <Vex/Core/TextureSampler.h>
 #include <Vex/Core/Utility/ByteUtils.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
+#include <Vex/Core/ViewDesc.h>
 #include <Vex/Framework/Bindings.h>
 #include <Vex/Framework/CommandContext.h>
 #include <Vex/Framework/Graphics.h>

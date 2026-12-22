@@ -9,6 +9,7 @@
 #include <Vex/Core/Texture.h>
 #include <Vex/Core/TextureSampler.h>
 #include <Vex/Core/Utility/EnumFlags.h>
+#include <Vex/Core/ViewDesc.h>
 
 #include <Vex/RHI/RHIFwd.h>
 
@@ -23,6 +24,9 @@ struct ValidationUtil
                                        const BufferDesc& dstDesc,
                                        const BufferCopyDesc& copyDesc);
     static void ValidateBufferRegion(const BufferDesc& desc, const BufferRegion& region);
+    static void ValidateBufferShaderView(const BufferDesc& desc,
+                                         const BufferViewDesc& viewDesc,
+                                         const RHIPhysicalDevice& physicalDevice);
     static void ValidateSimpleBufferCopy(const BufferDesc& srcDesc, const BufferDesc& dstDesc);
 
     static bool IsBindingUsageCompatibleWithTextureUsage(Flags<TextureUsage> usages, TextureBindingUsage bindingUsage);
@@ -40,6 +44,8 @@ struct ValidationUtil
                                                 const TextureSubresource& subresource,
                                                 TextureUsage usage,
                                                 TextureViewType viewTypeOverride);
+    static void ValidateTextureShaderView(const TextureDesc& desc, TextureUsage usage, bool isSRGB = false);
+    static void ValidateTextureShaderView(const TextureDesc& desc, const TextureViewDesc& viewDesc);
 
     static void ValidateBufferTextureCopyDesc(const BufferDesc& srcDesc,
                                               const TextureDesc& dstDesc,

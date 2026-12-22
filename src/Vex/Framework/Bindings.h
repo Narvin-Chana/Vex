@@ -283,9 +283,7 @@ struct DrawIndexedResourceBinding
 namespace BindingUtil
 {
 
-void ValidateBufferBinding(const BufferBinding& binding, Flags<BufferUsage> validBufferUsageFlags);
 void ValidateIndexBufferBinding(const IndexBufferBinding& binding);
-void ValidateTextureBinding(const TextureBinding& binding, Flags<TextureUsage> validTextureUsageFlags);
 void ValidateRenderTargetBinding(const RenderTargetBinding& binding);
 void ValidateDepthStencilBinding(const DepthStencilBinding& binding);
 void ValidateDrawResourceBindings(const DrawResourceBinding& binding, bool hasPixelShader);

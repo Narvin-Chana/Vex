@@ -90,10 +90,12 @@ public:
     [[nodiscard]] CommandContext CreateCommandContext(QueueType queueType);
 
     // Creates a new texture with the specified description.
-    [[nodiscard]] Texture CreateTexture(const TextureDesc& textureDesc);
+    [[nodiscard]] Texture CreateTexture(TextureDesc textureDesc);
 
     // Destroys a texture, the handle passed in must be the one obtained from calling CreateTexture earlier.
     // Once destroyed, the handle passed in is invalid and should no longer be used.
+    // Only waits for GPU work which was already submitted, use CommandContext::DestroyResourceAfterExecution if a
+    // command context using it has yet to be submitted.
     void DestroyTexture(const Texture& texture);
 
     // Creates a new buffer with the specified description.
@@ -101,6 +103,8 @@ public:
 
     // Destroys a buffer, the handle passed in must be the one obtained from calling CreateBuffer earlier.
     // Once destroyed, the handle passed in is invalid and should no longer be used.
+    // Only waits for GPU work which was already submitted, use CommandContext::DestroyResourceAfterExecution if a
+    // command context using it has yet to be submitted.
     void DestroyBuffer(const Buffer& buffer);
 
     // Creates an acceleration structure. Invalid for use in shaders until it is built with a CommandContext.
@@ -109,26 +113,12 @@ public:
     // Destroys an acceleration structure, the handle passed in must be the one obtained from calling
     // CreateAccelerationStructure earlier. Once destroyed, the handle passed in is invalid and should no longer be
     // used.
+    // Only waits for GPU work which was already submitted, use CommandContext::DestroyResourceAfterExecution if a
+    // command context using it has yet to be submitted.
     void DestroyAccelerationStructure(const AccelerationStructure& accelerationStructure);
 
     // Writes data to buffer memory. This only supports buffers with ResourceMemoryLocality::CPUWrite.
     [[nodiscard]] MappedMemory MapResource(const Buffer& buffer);
-
-    // Allows users to fetch the bindless handles for a texture binding. This bindless handle remains valid as long as
-    // the resource itself is alive.
-    [[nodiscard]] BindlessHandle GetBindlessHandle(const TextureBinding& bindlessResource);
-
-    // Allows users to fetch the bindless handles for a buffer binding. This bindless handle remains valid as long as
-    // the resource itself is alive.
-    [[nodiscard]] BindlessHandle GetBindlessHandle(const BufferBinding& bindlessResource);
-
-    // Allows users to fetch the bindless handles for an Acceleration Structure. This bindless handle remains valid as
-    // long as the resource itself is alive.
-    [[nodiscard]] BindlessHandle GetBindlessHandle(const AccelerationStructure& accelerationStructure);
-
-    // Allows users to fetch the bindless handles for multiple resource bindings. These bindless handles remain valid as
-    // long as the resources themselves are alive.
-    void GetBindlessHandles(Span<const ResourceBinding> bindlessResources, Span<BindlessHandle> out);
 
     // Obtains the specified sampler (creating it if it doesn't yet exist) for use as a bindless sampler in a shader.
     [[nodiscard]] BindlessHandle GetBindlessSampler(const BindlessTextureSampler& sampler);
@@ -239,19 +229,26 @@ private:
 
     std::unique_ptr<TimestampQueryPool> queryPool;
 
-    // Converts from the Handle to the actual underlying RHI resource.
-    // Views are declared after their resource so they are destroyed first.
-    template <class Resource, class ViewDesc, class View>
-    struct ResourceEntry
+    struct TextureResourceEntry
     {
-        std::unique_ptr<Resource> resource;
-        std::unordered_map<ViewDesc, std::unique_ptr<View>> views;
+        std::unique_ptr<RHITexture> resource;
+        std::unordered_map<TextureViewDesc, std::unique_ptr<RHITextureView>> views;
+
+        BindlessHandle shaderRead;
+        BindlessHandle shaderReadSRGB;
+        BindlessHandle shaderReadWrite;
     };
 
-    FreeList<ResourceEntry<RHITexture, TextureViewDesc, RHITextureView>, TextureHandle> textureRegistry;
-    FreeList<ResourceEntry<RHIBuffer, BufferViewDesc, RHIBufferView>, BufferHandle> bufferRegistry;
-    FreeList<ResourceEntry<RHIAccelerationStructure, BufferViewDesc, RHIBufferView>, AccelerationStructureHandle>
-        accelerationStructureRegistry;
+    template <class Resource>
+    struct BufferResourceEntry
+    {
+        std::unique_ptr<Resource> resource;
+        std::unordered_map<BufferViewDesc, std::unique_ptr<RHIBufferView>> views;
+    };
+
+    FreeList<TextureResourceEntry, TextureHandle> textureRegistry;
+    FreeList<BufferResourceEntry<RHIBuffer>, BufferHandle> bufferRegistry;
+    FreeList<BufferResourceEntry<RHIAccelerationStructure>, AccelerationStructureHandle> accelerationStructureRegistry;
 
     std::vector<Texture> pendingInitializations;
 
@@ -275,6 +272,10 @@ private:
     friend struct ResourceBindingUtils;
     friend class TextureReadbackContext;
     friend class BufferReadbackContext;
+
+    friend struct Texture;
+    friend struct Buffer;
+    friend struct AccelerationStructure;
 
     friend struct NativeAccess;
 };

@@ -57,7 +57,7 @@ float3 ApplyST2084Curve(float3 linearColor)
 static const float HDRExposure = 200.0f;
 
 [shader("pixel")]
-float4 TonemapPS(in float4 position : SV_POSITION, in float2 uv : TEXCOORD, uniform uint hdrTextureHandle, uniform uint linearSamplerHandle) : SV_Target
+float4 TonemapPS(in float4 position : SV_POSITION, in float2 uv : TEXCOORD, uniform uint linearSamplerHandle, uniform uint hdrTextureHandle) : SV_Target
 {
     let linearSampler = GetBindlessResource<SamplerState>(linearSamplerHandle);
     let hdrTexture = GetBindlessResource<Texture2D<float3>>(hdrTextureHandle);

@@ -107,6 +107,7 @@ void VkAccelerationStructure::BuildAccelerationStructure(::vk::AccelerationStruc
         .type = type,
     };
     vkAccelerationStructure = VEX_VK_CHECK <<= ctx->device->createAccelerationStructureKHRUnique(asCreateInfo);
+    accelerationStructure->Impl().accelerationStructure = *vkAccelerationStructure;
 }
 
 } // namespace vex::vk
