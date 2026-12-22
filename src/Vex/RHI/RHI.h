@@ -47,12 +47,6 @@ public:
     RHI& operator=(RHI&&) = delete;
     ~RHI() override;
 
-    static std::unique_ptr<RHI> CreateBackend(const CreateRHIDesc& desc);
-    static std::vector<PhysicalDeviceInfo> GetSupportedDevices();
-    std::vector<std::unique_ptr<RHIPhysicalDevice>> EnumeratePhysicalDevices();
-
-    void InitDevice(std::unique_ptr<RHIPhysicalDevice> selectedDevice);
-
     const RHIPhysicalDevice& GetPhysicalDevice() const
     {
         return *physicalDevice;
@@ -67,6 +61,18 @@ public:
     {
         return settings.runtime;
     }
+
+    void WaitForTokenOnCPU(const SyncToken& syncToken);
+    bool IsTokenComplete(const SyncToken& syncToken) const;
+
+    std::array<SyncToken, QueueTypes::Count> GetMostRecentSyncTokenPerQueue() const;
+
+#pragma region API-Specific
+    static std::unique_ptr<RHI> CreateBackend(const CreateRHIDesc& desc);
+    static std::vector<PhysicalDeviceInfo> GetSupportedDevices();
+    std::vector<std::unique_ptr<RHIPhysicalDevice>> EnumeratePhysicalDevices();
+
+    void InitDevice(std::unique_ptr<RHIPhysicalDevice> selectedDevice);
 
     std::unique_ptr<RHISwapChain> CreateSwapChain(SwapChainDesc& desc, const PlatformWindow& platformWindow);
 
@@ -89,11 +95,6 @@ public:
 
     std::unique_ptr<RHIAccelerationStructure> CreateAS(const AccelerationStructureDesc& desc);
 
-    void WaitForTokenOnCPU(const SyncToken& syncToken);
-    bool IsTokenComplete(const SyncToken& syncToken) const;
-
-    std::array<SyncToken, QueueTypes::Count> GetMostRecentSyncTokenPerQueue() const;
-
     // Executes the command lists in order, none of their work starts before the waits are done.
     // The returned token is complete once all of the command lists are done.
     SyncToken Submit(QueueType queue,
@@ -101,6 +102,7 @@ public:
                      Span<const SyncToken> waits = {});
 
     void FlushGPU();
+#pragma endregion
 
 protected:
     explicit RHI(const CreateRHIDesc& desc);

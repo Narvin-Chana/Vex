@@ -24,17 +24,19 @@ public:
     RHIDescriptorPool(RHIDescriptorPool&&) = delete;
     RHIDescriptorPool& operator=(RHIDescriptorPool&&) = delete;
 
+    BindlessHandle AllocateStaticDescriptor(DescriptorType descriptorType);
+    void FreeStaticDescriptor(DescriptorType descriptorType, BindlessHandle handle);
+
+    bool IsValid(DescriptorType descriptorType, BindlessHandle handle) const;
+
+#pragma region API-Specific
     BindlessHandle CreateBindlessSampler(const BindlessTextureSampler& textureSampler);
     void FreeBindlessSampler(BindlessHandle handle);
 
     // Nullifies the passed in descriptor handle slot, to indicate that the resource is no longer usable.
     // We don't use BindlessHandle, as it is technically no longer valid.
     void CopyNullDescriptor(DescriptorType descriptorType, u32 slotIndex);
-
-    BindlessHandle AllocateStaticDescriptor(DescriptorType descriptorType);
-    void FreeStaticDescriptor(DescriptorType descriptorType, BindlessHandle handle);
-
-    bool IsValid(DescriptorType descriptorType, BindlessHandle handle) const;
+#pragma endregion
 
 protected:
     explicit RHIDescriptorPool(u32 size);

@@ -39,6 +39,31 @@ public:
     void Open();
     void Close();
 
+    // Copies the whole contents of src to dst. Buffers need to have the same byte size.
+    void Copy(RHIBuffer& src, RHIBuffer& dst);
+    // Copies the complete contents of the buffer to the dst texture.
+    // This assumes the texture regions are contiguously arranged in the buffer. The whole content of the texture must
+    // be in the buffer.
+    void Copy(RHIBuffer& src, RHITexture& dst);
+    // Copies a texture into a buffer.
+    void Copy(RHITexture& src, RHIBuffer& dst);
+
+    void BeginEvent(const char* label, std::array<float, 3> color);
+    void EndEvent();
+
+    QueueType GetQueue() const
+    {
+        return type;
+    }
+
+    bool IsOpen() const
+    {
+        return isOpen;
+    }
+
+    [[nodiscard]] bool SupportsBindPoint(CommandListBindPoint bindPoint) const;
+
+#pragma region API-Specific
     void SetViewport(float x, float y, float width, float height, float minDepth = 0.0f, float maxDepth = 1.0f);
     void SetScissor(i32 x, i32 y, u32 width, u32 height);
 
@@ -103,36 +128,13 @@ public:
     void Copy(RHITexture& src, RHITexture& dst);
     // Copies from src to dst the various copy descriptions.
     void Copy(RHITexture& src, RHITexture& dst, Span<const TextureCopyDesc> textureCopyDescriptions);
-    // Copies the whole contents of src to dst. Buffers need to have the same byte size.
-    void Copy(RHIBuffer& src, RHIBuffer& dst);
     // Copies the buffer from src to dst.
     void Copy(RHIBuffer& src, RHIBuffer& dst, const BufferCopyDesc& bufferCopyDescription);
-    // Copies the complete contents of the buffer to the dst texture.
-    // This assumes the texture regions are contiguously arranged in the buffer. The whole content of the texture must
-    // be in the buffer.
-    void Copy(RHIBuffer& src, RHITexture& dst);
     // Copies the different regions of buffers to dst texture regions.
     void Copy(RHIBuffer& src, RHITexture& dst, Span<const BufferTextureCopyDesc> copyDescs);
-
-    // Copies a texture into a buffer.
-    void Copy(RHITexture& src, RHIBuffer& dst);
     // Copies a texture into a buffer using copyDescs.
     void Copy(RHITexture& src, RHIBuffer& dst, Span<const BufferTextureCopyDesc> copyDescs);
-
-    void BeginEvent(const char* label, std::array<float, 3> color);
-    void EndEvent();
-
-    QueueType GetQueue() const
-    {
-        return type;
-    }
-
-    bool IsOpen() const
-    {
-        return isOpen;
-    }
-
-    [[nodiscard]] bool SupportsBindPoint(CommandListBindPoint bindPoint) const;
+#pragma endregion
 
 protected:
     explicit RHICommandList(QueueType type)
@@ -146,10 +148,12 @@ protected:
     bool emitGPUScopedEvents = false;
 
 private:
+#pragma region API-Specific
     void BeginRecording();
     void EndRecording();
     void EmitBeginEvent(const char* label, std::array<float, 3> color);
     void EmitEndEvent();
+#pragma endregion
 };
 
 } // namespace vex
