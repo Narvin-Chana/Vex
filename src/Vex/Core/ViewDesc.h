@@ -19,6 +19,9 @@ struct TextureViewDesc
     bool isSRGB = false;
     TextureUsage usage = TextureUsage::None;
     TextureSubresource subresource;
+    // Only used by depth stencil views.
+    bool readOnlyDepth = false;
+    bool readOnlyStencil = false;
 
     constexpr bool operator==(const TextureViewDesc&) const = default;
 
@@ -109,6 +112,8 @@ VEX_MAKE_HASHABLE(vex::TextureViewDesc,
     VEX_HASH_COMBINE(seed, obj.isSRGB);
     VEX_HASH_COMBINE(seed, obj.usage);
     VEX_HASH_COMBINE(seed, obj.subresource);
+    VEX_HASH_COMBINE(seed, obj.readOnlyDepth);
+    VEX_HASH_COMBINE(seed, obj.readOnlyStencil);
 );
 
 VEX_MAKE_HASHABLE(vex::BufferViewDesc,

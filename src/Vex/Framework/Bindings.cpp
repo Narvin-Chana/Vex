@@ -128,6 +128,16 @@ void ValidateDepthStencilBinding(const DepthStencilBinding& binding)
               "Invalid depth stencil binding for texture \"{}\": Invalid aspect flags, a depth stencil binding can "
               "only have depth, stencil or depth-stencil aspects.",
               desc.name);
+
+    VEX_CHECK(!binding.readOnlyDepth || (binding.depthLoadOp == LoadOp::Load && binding.depthStoreOp == StoreOp::Store),
+              "Invalid depth stencil binding for texture \"{}\": Read-only depth must use LoadOp::Load and "
+              "StoreOp::Store.",
+              desc.name);
+    VEX_CHECK(
+        !binding.readOnlyStencil || (binding.stencilLoadOp == LoadOp::Load && binding.stencilStoreOp == StoreOp::Store),
+        "Invalid depth stencil binding for texture \"{}\": Read-only stencil must use LoadOp::Load and "
+        "StoreOp::Store.",
+        desc.name);
 }
 
 void ValidateRenderingDesc(const RenderingDesc& renderingDesc)

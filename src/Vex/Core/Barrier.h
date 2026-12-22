@@ -66,7 +66,7 @@ enum class TextureLayout : u8
     Undefined,
     Common,            // General purpose (maps to VK_GENERAL, D3D12_COMMON)
     RenderTarget,      // Color render target
-    DepthStencilRead,  // Depth/stencil read-only
+    DepthStencilRead,  // Depth/stencil read-only, also readable in shaders
     DepthStencilWrite, // Depth/stencil for writing
     ShaderRead,        // Shader read access
     ShaderReadWrite,   // Storage/UAV access

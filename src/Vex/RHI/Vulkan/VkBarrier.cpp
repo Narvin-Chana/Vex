@@ -82,7 +82,7 @@ namespace vex::vk
     case RenderTarget:
         return eColorAttachmentRead | eColorAttachmentWrite;
     case DepthStencilRead:
-        return eDepthStencilAttachmentRead;
+        return eDepthStencilAttachmentRead | eShaderRead;
     case DepthStencilWrite:
         return eDepthStencilAttachmentWrite;
     case DepthStencilReadWrite:

@@ -467,6 +467,22 @@ void RHICommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
         dx12Barrier.LayoutAfter = dx12::TextureLayoutToDX12(tb.dstLayout);
         dx12Barrier.pResource = tb.texture->Impl().GetNativeTexture();
 
+        // DEPTH_STENCIL_READ does not allow for shader reads, unlike DIRECT_QUEUE_GENERIC_READ.
+        if (tb.texture->GetDesc().usage & TextureUsage::ShaderRead)
+        {
+            static constexpr auto AllowShaderReads = [](D3D12_BARRIER_ACCESS& access, D3D12_BARRIER_LAYOUT& layout)
+            {
+                if (layout == D3D12_BARRIER_LAYOUT_DEPTH_STENCIL_READ)
+                {
+                    access |= D3D12_BARRIER_ACCESS_SHADER_RESOURCE;
+                    layout = D3D12_BARRIER_LAYOUT_DIRECT_QUEUE_GENERIC_READ;
+                }
+            };
+
+            AllowShaderReads(dx12Barrier.AccessBefore, dx12Barrier.LayoutBefore);
+            AllowShaderReads(dx12Barrier.AccessAfter, dx12Barrier.LayoutAfter);
+        }
+
         // Copy queues only support UNDEFINED and COMMON layouts.
         if (type == QueueType::Copy)
         {
@@ -599,6 +615,7 @@ void RHICommandList::BeginRendering(const RHIDrawResources& resources)
         });
     }
 
+    D3D12_RENDER_PASS_FLAGS flags = D3D12_RENDER_PASS_FLAG_ALLOW_UAV_WRITES;
     std::optional<D3D12_RENDER_PASS_DEPTH_STENCIL_DESC> depthStencil;
     if (resources.depthStencil)
     {
@@ -623,6 +640,14 @@ void RHICommandList::BeginRendering(const RHIDrawResources& resources)
                 GetBeginningAccess(resources.depthStencil->stencilLoadOp, clearValue);
             depthStencil->StencilEndingAccess = GetEndingAccess(resources.depthStencil->stencilStoreOp);
         }
+        if (view.GetDesc().readOnlyDepth)
+        {
+            flags |= D3D12_RENDER_PASS_FLAG_BIND_READ_ONLY_DEPTH;
+        }
+        if (view.GetDesc().readOnlyStencil)
+        {
+            flags |= D3D12_RENDER_PASS_FLAG_BIND_READ_ONLY_STENCIL;
+        }
     }
 
     // Render passes require at least one target.
@@ -635,7 +660,7 @@ void RHICommandList::BeginRendering(const RHIDrawResources& resources)
     self.commandList->BeginRenderPass(static_cast<u32>(renderTargets.size()),
                                       renderTargets.data(),
                                       depthStencil ? &*depthStencil : nullptr,
-                                      D3D12_RENDER_PASS_FLAG_ALLOW_UAV_WRITES);
+                                      flags);
     self.isInRenderPass = true;
 }
 

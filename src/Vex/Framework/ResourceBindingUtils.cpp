@@ -61,15 +61,17 @@ RHIDrawResources ResourceBindingUtils::CollectRHIDrawResources(Graphics& graphic
             .sliceCount = depthStencil->depthSliceCount,
             .aspect = depthStencil->aspect,
         };
+        const TextureDesc& desc = depthStencil->texture.GetDesc();
+        TextureViewDesc viewDesc = TextureViewDesc::Create(desc, subresource, TextureUsage::DepthStencil);
+        viewDesc.readOnlyDepth = depthStencil->readOnlyDepth;
+        viewDesc.readOnlyStencil = depthStencil->readOnlyStencil && FormatUtil::IsDepthAndStencilFormat(desc.format);
         drawResources.depthStencil = RHIDepthStencil{
-            .view = graphics.GetRHIView(
-                depthStencil->texture.handle,
-                TextureViewDesc::Create(depthStencil->texture.GetDesc(), subresource, TextureUsage::DepthStencil)),
+            .view = graphics.GetRHIView(depthStencil->texture.handle, viewDesc),
             .depthLoadOp = depthStencil->depthLoadOp,
             .depthStoreOp = depthStencil->depthStoreOp,
             .stencilLoadOp = depthStencil->stencilLoadOp,
             .stencilStoreOp = depthStencil->stencilStoreOp,
-            .clearValue = depthStencil->clearValue.value_or(depthStencil->texture.GetDesc().clearValue),
+            .clearValue = depthStencil->clearValue.value_or(desc.clearValue),
         };
     }
     return drawResources;
