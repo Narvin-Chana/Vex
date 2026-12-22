@@ -51,8 +51,8 @@ void HDRApplication::Run()
         PollEvents();
 
         {
-            vex::u32 texWidth = hdrTexture.desc.width * 0.75f;
-            vex::u32 texHeight = hdrTexture.desc.height * 0.75f;
+            vex::u32 texWidth = hdrTexture.GetDesc().width * 0.75f;
+            vex::u32 texHeight = hdrTexture.GetDesc().height * 0.75f;
 
             vex::CommandContext ctx = graphics->CreateCommandContext(vex::QueueType::Graphics);
 

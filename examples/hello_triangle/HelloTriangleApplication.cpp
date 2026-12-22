@@ -13,7 +13,7 @@ HelloTriangleApplication::HelloTriangleApplication()
         .enableGPUDebugLayer = !VEX_SHIPPING,
         .enableGPUBasedValidation = !VEX_SHIPPING });
 
-    vex::TextureFormat presentTextureFormat = graphics->GetCurrentPresentTexture().desc.format;
+    vex::TextureFormat presentTextureFormat = graphics->GetCurrentPresentTexture().GetDesc().format;
 
     workingTexture =
         graphics->CreateTexture({ .name = "Working Texture",
@@ -180,7 +180,7 @@ void HelloTriangleApplication::OnResize(int newWidth, int newHeight)
     workingTexture =
         graphics->CreateTexture({ .name = "Working Texture",
                                   .type = vex::TextureType::Texture2D,
-                                  .format = graphics->GetCurrentPresentTexture().desc.format,
+                                  .format = graphics->GetCurrentPresentTexture().GetDesc().format,
                                   .width = static_cast<uint32_t>(newWidth),
                                   .height = static_cast<uint32_t>(newHeight),
                                   .depthOrSliceCount = 1,

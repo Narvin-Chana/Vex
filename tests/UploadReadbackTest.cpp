@@ -104,9 +104,9 @@ void ValidateGridRegions(const TextureDesc& desc, std::span<const TextureRegion>
 SyncToken UploadTestGridToTexture(Graphics& graphics, const Texture& texture, std::span<const TextureRegion> regions)
 {
     std::vector<byte> fullImageData;
-    fullImageData.resize(TextureUtil::ComputePackedTextureDataByteSize(texture.desc, regions));
+    fullImageData.resize(TextureUtil::ComputePackedTextureDataByteSize(texture.GetDesc(), regions));
 
-    ForEachPixelInRegions(texture.desc, regions, fullImageData, GenerateGrid(DefaultGridParams));
+    ForEachPixelInRegions(texture.GetDesc(), regions, fullImageData, GenerateGrid(DefaultGridParams));
 
     CommandContext ctx = graphics.CreateCommandContext(QueueType::Graphics);
 
@@ -215,7 +215,7 @@ TEST_P(FixedSizeTexture2DTest, UploadReadbackFull1Mip)
 
     std::vector<byte> textureData = ReadbackTextureContent(graphics, texture, { &regions_1mip, 1 }, uploadToken);
 
-    ValidateGridRegions(texture.desc, { &regions_1mip, 1 }, textureData);
+    ValidateGridRegions(texture.GetDesc(), { &regions_1mip, 1 }, textureData);
 
     graphics.DestroyTexture(texture);
 }
@@ -228,7 +228,7 @@ TEST_P(FixedSizeTexture2DTest, UploadReadbackFull2Mips)
 
     std::vector<byte> textureData = ReadbackTextureContent(graphics, texture, { &regions_2mip, 1 }, uploadToken);
 
-    ValidateGridRegions(texture.desc, { &regions_2mip, 1 }, textureData);
+    ValidateGridRegions(texture.GetDesc(), { &regions_2mip, 1 }, textureData);
 
     graphics.DestroyTexture(texture);
 }
@@ -242,13 +242,13 @@ TEST_P(FixedSizeTexture2DTest, UploadFullReadbackSeparate2Mips)
     {
         std::vector<byte> textureData =
             ReadbackTextureContent(graphics, texture, { &regions_2mip_mip0, 1 }, uploadToken);
-        ValidateGridRegions(texture.desc, { &regions_2mip_mip0, 1 }, textureData);
+        ValidateGridRegions(texture.GetDesc(), { &regions_2mip_mip0, 1 }, textureData);
     }
 
     {
         std::vector<byte> textureData =
             ReadbackTextureContent(graphics, texture, { &regions_2mip_mip1, 1 }, uploadToken);
-        ValidateGridRegions(texture.desc, { &regions_2mip_mip1, 1 }, textureData);
+        ValidateGridRegions(texture.GetDesc(), { &regions_2mip_mip1, 1 }, textureData);
     }
 
     graphics.DestroyTexture(texture);
@@ -301,7 +301,7 @@ TEST_P(MiscTextureTests, FullUploadCubemap2Mips)
     std::vector<byte> fullImageData;
     fullImageData.resize(TextureUtil::ComputePackedTextureDataByteSize(cubemapDesc, { &regions, 1 }));
 
-    ForEachPixelInRegions(cubemapTexture.desc, { &regions, 1 }, fullImageData, cubemapApplicator);
+    ForEachPixelInRegions(cubemapTexture.GetDesc(), { &regions, 1 }, fullImageData, cubemapApplicator);
 
     ctx.EnqueueDataUpload(cubemapTexture, std::as_bytes(std::span(fullImageData)), regions);
 
@@ -324,7 +324,7 @@ TEST_P(MiscTextureTests, FullUpload2DTexture2Slices3Mips)
     std::vector<byte> fullImageData;
     fullImageData.resize(TextureUtil::ComputePackedTextureDataByteSize(cubemapDesc, { &regions, 1 }));
 
-    ForEachPixelInRegions(texture.desc, { &regions, 1 }, fullImageData, cubemapApplicator);
+    ForEachPixelInRegions(texture.GetDesc(), { &regions, 1 }, fullImageData, cubemapApplicator);
 
     ctx.EnqueueDataUpload(texture, std::as_bytes(std::span(fullImageData)), regions);
 
@@ -347,7 +347,7 @@ TEST_P(MiscTextureTests, FullUploadTextureCube3Slices2Mips)
     std::vector<byte> fullImageData;
     fullImageData.resize(TextureUtil::ComputePackedTextureDataByteSize(cubemapDesc, { &regions, 1 }));
 
-    ForEachPixelInRegions(cubemapTexture.desc, { &regions, 1 }, fullImageData, cubemapApplicator);
+    ForEachPixelInRegions(cubemapTexture.GetDesc(), { &regions, 1 }, fullImageData, cubemapApplicator);
 
     ctx.EnqueueDataUpload(cubemapTexture, std::as_bytes(std::span(fullImageData)), regions);
 
@@ -371,7 +371,7 @@ TEST_P(MiscTextureTests, FullUpload3DTexture3Mips)
     std::vector<byte> fullImageData;
     fullImageData.resize(TextureUtil::ComputePackedTextureDataByteSize(cubemapDesc, { &regions, 1 }));
 
-    ForEachPixelInRegions(texture.desc, { &regions, 1 }, fullImageData, cubemapApplicator);
+    ForEachPixelInRegions(texture.GetDesc(), { &regions, 1 }, fullImageData, cubemapApplicator);
 
     ctx.EnqueueDataUpload(texture, std::as_bytes(std::span(fullImageData)), regions);
 

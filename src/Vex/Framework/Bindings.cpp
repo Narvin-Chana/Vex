@@ -73,39 +73,40 @@ namespace BindingUtil
 void ValidateBufferBinding(const BufferBinding& binding, Flags<BufferUsage> validBufferUsageFlags)
 {
     const auto& buffer = binding.buffer;
+    const BufferDesc& desc = buffer.GetDesc();
     const auto& usage = binding.usage;
 
-    ValidationUtil::ValidateBufferRegion(buffer.desc, binding.region);
+    ValidationUtil::ValidateBufferRegion(desc, binding.region);
 
-    VEX_CHECK(buffer.desc.usage & validBufferUsageFlags,
+    VEX_CHECK(desc.usage & validBufferUsageFlags,
               "Invalid binding for resource \"{}\": The specified buffer cannot be bound for this type of "
               "operation. Check the usage flags of your resource at creation.",
-              buffer.desc.name);
+              desc.name);
 
-    VEX_CHECK(ValidationUtil::IsBindingUsageCompatibleWithBufferUsage(buffer.desc.usage, usage),
+    VEX_CHECK(ValidationUtil::IsBindingUsageCompatibleWithBufferUsage(desc.usage, usage),
               "Invalid binding for resource \"{}\": Binding usage must be compatible with buffer description "
               "usage.",
-              buffer.desc.name);
+              desc.name);
 
     VEX_CHECK(usage != BufferBindingUsage::Invalid,
               "Invalid binding for resource \"{}\": The binding's usage must be set to something other than "
               "BufferBindingUsage::Invalid.",
-              buffer.desc.name);
+              desc.name);
 
     if (usage == BufferBindingUsage::StructuredBuffer || usage == BufferBindingUsage::RWStructuredBuffer)
     {
         VEX_CHECK(binding.strideByteSize > 0,
                   "Invalid binding for resource \"{}\": Stride for structured buffers must be non-zero.",
-                  buffer.desc.name);
+                  desc.name);
 
         u64 offsetByteSize = binding.region.byteOffset;
         VEX_CHECK(offsetByteSize % binding.strideByteSize == 0,
                   "Invalid binding for resource \"{}\": Offset must be a multiple of the stride.",
-                  buffer.desc.name);
+                  desc.name);
 
-        VEX_CHECK(binding.region.GetByteSize(buffer.desc) % binding.strideByteSize == 0,
+        VEX_CHECK(binding.region.GetByteSize(desc) % binding.strideByteSize == 0,
                   "Invalid binding for resource \"{}\": Range must be a multiple of the stride.",
-                  buffer.desc.name);
+                  desc.name);
     }
 
     if (usage == BufferBindingUsage::UniformBuffer)
@@ -113,7 +114,7 @@ void ValidateBufferBinding(const BufferBinding& binding, Flags<BufferUsage> vali
         VEX_CHECK(binding.region.byteOffset % ConstantBufferBindingOffsetMultiple == 0,
                   "Invalid binding for resource \"{}\": "
                   "Constant buffer offsets must be a multiple of 256 bytes",
-                  buffer.desc.name);
+                  desc.name);
     }
 
     if (usage == BufferBindingUsage::ByteAddressBuffer || usage == BufferBindingUsage::RWByteAddressBuffer)
@@ -121,7 +122,7 @@ void ValidateBufferBinding(const BufferBinding& binding, Flags<BufferUsage> vali
         VEX_CHECK(binding.region.byteOffset % ByteAddressBufferOffsetMultiple == 0,
                   "Invalid binding for resource \"{}\": "
                   "ByteAddressBuffer offsets must be a multiple of {} bytes (elements are {} bytes wide)",
-                  buffer.desc.name,
+                  desc.name,
                   ByteAddressBufferOffsetMultiple,
                   binding.region.byteOffset);
 
@@ -129,7 +130,7 @@ void ValidateBufferBinding(const BufferBinding& binding, Flags<BufferUsage> vali
                       binding.region.byteSize % ByteAddressBufferOffsetMultiple == 0,
                   "Invalid binding for resource \"{}\": "
                   "ByteAddressBuffer range must be a multiple of {} bytes (elements are {} bytes wide)",
-                  buffer.desc.name,
+                  desc.name,
                   ByteAddressBufferOffsetMultiple,
                   binding.region.byteSize);
     }
@@ -138,69 +139,70 @@ void ValidateBufferBinding(const BufferBinding& binding, Flags<BufferUsage> vali
 void ValidateIndexBufferBinding(const IndexBufferBinding& binding)
 {
     const auto& buffer = binding.buffer;
+    const BufferDesc& desc = buffer.GetDesc();
 
-    ValidationUtil::ValidateBufferRegion(buffer.desc, binding.region);
+    ValidationUtil::ValidateBufferRegion(desc, binding.region);
 
     VEX_CHECK(
-        buffer.desc.usage.IsSet(BufferUsage::IndexBuffer),
+        desc.usage.IsSet(BufferUsage::IndexBuffer),
         "Invalid binding for index buffer \"{}\": Buffer must have the usage BufferUsage::IndexBuffer at creation.",
-        buffer.desc.name);
+        desc.name);
 
     VEX_CHECK(binding.format == IndexFormat::U16 || binding.format == IndexFormat::U32,
               "Invalid binding for index buffer \"{}\": Buffer must have a valid index format (u16 or u32).",
-              buffer.desc.name);
+              desc.name);
 }
 
 void ValidateTextureBinding(const TextureBinding& binding, Flags<TextureUsage> validTextureUsageFlags)
 {
     const auto& texture = binding.texture;
+    const auto& desc = texture.GetDesc();
 
-    VEX_CHECK(texture.desc.usage & validTextureUsageFlags,
+    VEX_CHECK(desc.usage & validTextureUsageFlags,
               "Invalid binding for resource \"{}\": The specified texture cannot be bound for this type of "
               "operation. Check the usage flags of your resource at creation.",
-              texture.desc.name);
+              desc.name);
 
-    ValidationUtil::ValidateTextureSubresource(texture.desc, binding.subresource);
+    ValidationUtil::ValidateTextureSubresource(desc, binding.subresource);
 
     if (binding.viewTypeOverride)
     {
-        ValidationUtil::ValidateTextureViewTypeOverride(texture.desc,
-                                                        binding.subresource.Resolve(texture.desc),
+        ValidationUtil::ValidateTextureViewTypeOverride(desc,
+                                                        binding.subresource.Resolve(desc),
                                                         static_cast<TextureUsage>(binding.usage),
                                                         *binding.viewTypeOverride);
     }
 
     if (binding.isSRGB)
     {
-        VEX_CHECK(FormatUtil::HasSRGBEquivalent(texture.desc.format),
+        VEX_CHECK(FormatUtil::HasSRGBEquivalent(desc.format),
                   "Invalid binding for resource \"{}\": Texture's format ({}) does not allow for an SRGB binding.",
-                  texture.desc.name,
-                  texture.desc.format);
+                  desc.name,
+                  desc.format);
 
         VEX_CHECK(binding.usage != TextureBindingUsage::ShaderReadWrite,
                   "Invalid binding for resource \"{}\": ShaderReadWrite usage cannot be SRGB! This is an API "
                   "limitation, use a non-SRGB binding and convert manually or write to the texture as a RenderTarget "
                   "in order to have SRGB conversion handled automatically.",
-                  texture.desc.name);
+                  desc.name);
     }
 
-    VEX_CHECK(!FormatUtil::IsDepthOrDepthStencilFormat(texture.desc.format) ||
-                  texture.desc.usage & TextureUsage::DepthStencil,
+    VEX_CHECK(!FormatUtil::IsDepthOrDepthStencilFormat(desc.format) || desc.usage & TextureUsage::DepthStencil,
               "Invalid binding for resource \"{}\": Texture's format ({}) requires the depth stencil usage "
               "upon creation.",
-              texture.desc.name,
-              texture.desc.format);
+              desc.name,
+              desc.format);
 
-    VEX_CHECK(ValidationUtil::IsBindingUsageCompatibleWithTextureUsage(texture.desc.usage, binding.usage),
+    VEX_CHECK(ValidationUtil::IsBindingUsageCompatibleWithTextureUsage(desc.usage, binding.usage),
               "Invalid binding for resource \"{}\": Binding usage must be compatible with texture description's"
               "usage.",
-              texture.desc.name);
+              desc.name);
 }
 
 void ValidateRenderTargetBinding(const RenderTargetBinding& binding)
 {
     const auto& texture = binding.texture;
-    const auto& desc = texture.desc;
+    const auto& desc = texture.GetDesc();
     Bindings_Internal::ValidateRTDSBinding(desc, binding.mip, binding.startDepthSlice, binding.depthSliceCount);
     VEX_CHECK(desc.usage.IsSet(TextureUsage::RenderTarget),
               "Invalid render target binding for texture \"{}\": Texture must have been created with flag "
@@ -221,7 +223,7 @@ void ValidateRenderTargetBinding(const RenderTargetBinding& binding)
 void ValidateDepthStencilBinding(const DepthStencilBinding& binding)
 {
     const auto& texture = binding.texture;
-    const auto& desc = texture.desc;
+    const auto& desc = texture.GetDesc();
     Bindings_Internal::ValidateRTDSBinding(desc, binding.mip, binding.startDepthSlice, binding.depthSliceCount);
 
     VEX_CHECK(FormatUtil::IsDepthOrDepthStencilFormat(desc.format),
@@ -300,7 +302,7 @@ BufferBinding BufferBinding::CreateStructured(const Buffer& buffer,
                                               std::optional<u64> elementCount)
 {
     VEX_ASSERT(strideByteSize != 0, "Cannot have a stride of 0.");
-    const u64 totalElements = buffer.desc.byteSize / strideByteSize;
+    const u64 totalElements = buffer.GetDesc().byteSize / strideByteSize;
     const u64 actualElementCount = elementCount.value_or(totalElements - firstElement);
     VEX_ASSERT(firstElement < totalElements,
                "Cannot bind a firstElement ({}) larger than the total elementCount ({}).",
@@ -341,7 +343,7 @@ BufferBinding BufferBinding::CreateByteAddress(const Buffer& buffer, u64 firstEl
             BufferRegion{
                 .byteOffset = firstElement * ByteAddressBufferOffsetMultiple,
                 .byteSize =
-                    elementCount.value_or(buffer.desc.byteSize / ByteAddressBufferOffsetMultiple - firstElement) *
+                    elementCount.value_or(buffer.GetDesc().byteSize / ByteAddressBufferOffsetMultiple - firstElement) *
                     ByteAddressBufferOffsetMultiple,
             },
     };
@@ -364,7 +366,7 @@ BufferBinding BufferBinding::CreateUniform(const Buffer& buffer, u64 offsetByteS
         .region =
             BufferRegion{
                 .byteOffset = offsetByteSize,
-                .byteSize = rangeByteSize.value_or(buffer.desc.byteSize - offsetByteSize),
+                .byteSize = rangeByteSize.value_or(buffer.GetDesc().byteSize - offsetByteSize),
             },
     };
 }
@@ -390,8 +392,8 @@ TextureSubresource RenderTargetBinding::GetSubresourceForBarrier() const
     return {
         .startMip = mip,
         .mipCount = 1,
-        .startSlice = texture.desc.type != TextureType::Texture3D ? startDepthSlice : 0,
-        .sliceCount = texture.desc.type != TextureType::Texture3D ? depthSliceCount : 1,
+        .startSlice = texture.GetDesc().type != TextureType::Texture3D ? startDepthSlice : 0,
+        .sliceCount = texture.GetDesc().type != TextureType::Texture3D ? depthSliceCount : 1,
         .aspect = TextureAspect::Color,
     };
 }
@@ -401,8 +403,8 @@ TextureSubresource DepthStencilBinding::GetSubresourceForBarrier() const
     return {
         .startMip = mip,
         .mipCount = 1,
-        .startSlice = texture.desc.type != TextureType::Texture3D ? startDepthSlice : 0,
-        .sliceCount = texture.desc.type != TextureType::Texture3D ? depthSliceCount : 1,
+        .startSlice = texture.GetDesc().type != TextureType::Texture3D ? startDepthSlice : 0,
+        .sliceCount = texture.GetDesc().type != TextureType::Texture3D ? depthSliceCount : 1,
         .aspect = aspect,
     };
 }

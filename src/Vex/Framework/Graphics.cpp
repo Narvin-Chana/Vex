@@ -35,6 +35,8 @@
 namespace vex
 {
 
+Graphics* GGraphics = nullptr;
+
 namespace Graphics_Internal
 {
 
@@ -91,6 +93,9 @@ Graphics::Graphics(const GraphicsCreateDesc& desc)
     , textureRegistry(DefaultRegistrySize)
     , bufferRegistry(DefaultRegistrySize)
 {
+    VEX_ASSERT(GGraphics == nullptr, "Cannot create more than one Graphics at a time.");
+    GGraphics = this;
+
     VEX_LOG(Info, "Creating Vex Graphics Backend with API Support:\n\tDX12: {} Vulkan: {}", VEX_DX12, VEX_VULKAN);
 
     std::string vexTargetName;
@@ -138,6 +143,8 @@ Graphics::~Graphics()
 {
     // Wait for work to be done before starting the deletion of resources.
     FlushGPU();
+
+    GGraphics = nullptr;
 }
 
 void Graphics::Present(Span<const SyncToken> dependencies)
@@ -279,10 +286,7 @@ Texture Graphics::CreateTexture(const TextureDesc& textureDesc)
             ByteUtil::ComputeMipCount(std::make_tuple(textureDesc.width, textureDesc.height, textureDesc.GetDepth()));
     }
 
-    Texture texture{
-        .handle = textureRegistry.AllocateElement({ .resource = rhi->CreateTexture(texDesc) }),
-        .desc = std::move(texDesc),
-    };
+    Texture texture{ .handle = textureRegistry.AllocateElement({ .resource = rhi->CreateTexture(texDesc) }) };
     pendingInitializations.push_back(texture);
     return texture;
 }
@@ -305,8 +309,7 @@ Buffer Graphics::CreateBuffer(const BufferDesc& bufferDesc)
 {
     ValidationUtil::ValidateBufferDesc(bufferDesc);
 
-    return Buffer{ .handle = bufferRegistry.AllocateElement({ .resource = rhi->CreateBuffer(bufferDesc) }),
-                   .desc = std::move(bufferDesc) };
+    return { .handle = bufferRegistry.AllocateElement({ .resource = rhi->CreateBuffer(bufferDesc) }) };
 }
 
 void Graphics::DestroyBuffer(const Buffer& buffer)
@@ -327,10 +330,7 @@ AccelerationStructure Graphics::CreateAccelerationStructure(const AccelerationSt
 {
     VEX_CHECK(rhi->GetPhysicalDevice().IsFeatureSupported(Feature::RayTracing),
               "Your GPU does not support ray tracing, unable to create an acceleration structure!");
-    return {
-        .handle = accelerationStructureRegistry.AllocateElement({ .resource = rhi->CreateAS(asDesc) }),
-        .desc = asDesc,
-    };
+    return { .handle = accelerationStructureRegistry.AllocateElement({ .resource = rhi->CreateAS(asDesc) }) };
 }
 
 void Graphics::DestroyAccelerationStructure(const AccelerationStructure& accelerationStructure)
@@ -701,12 +701,12 @@ std::optional<SyncToken> Graphics::FlushPendingInitializations(Span<const Comman
         };
 
         // A clear is needed for RT/DS-compatible textures before first use, as per DX12/Vulkan API requirements.
-        if (texture.desc.usage & (TextureUsage::RenderTarget | TextureUsage::DepthStencil))
+        if (texture.GetDesc().usage & (TextureUsage::RenderTarget | TextureUsage::DepthStencil))
         {
             // Force the copy to consider the texture as initially in an undefined layout.
             // This only occurs the first time we initialize the texture, it will then be supposed that it is in the
             // default global state.
-            ctx.textureStates[texture.handle].Set(texture.desc,
+            ctx.textureStates[texture.handle].Set(texture.GetDesc(),
                                                   {},
                                                   TextureState{
                                                       .layout = TextureLayout::Undefined,
@@ -717,7 +717,7 @@ std::optional<SyncToken> Graphics::FlushPendingInitializations(Span<const Comman
             // We still need to transition the texture to the default global state, just have to modify the src* values
             // since we just called ClearTexture.
             const auto& textureStatesMap = ctx.textureStates[texture.handle];
-            const auto& states = textureStatesMap.Get(texture.desc, {});
+            const auto& states = textureStatesMap.Get(texture.GetDesc(), {});
             barrier.barrier.srcSync = states.sync;
             barrier.barrier.srcAccess = states.access;
             barrier.srcLayout = states.layout;
@@ -831,7 +831,7 @@ void Graphics::RecreatePresentTextures()
     if (!presentTextures.empty())
     {
         // Check if its even necessary to recreate the present textures.
-        const auto& presentDesc = presentTextures[0].desc;
+        const auto& presentDesc = presentTextures[0].GetDesc();
         const auto& swapChainDesc = swapChain->GetBackBufferTextureDescription();
         if (presentDesc.format == swapChainDesc.format && presentDesc.width == swapChainDesc.width &&
             presentDesc.height == swapChainDesc.height)

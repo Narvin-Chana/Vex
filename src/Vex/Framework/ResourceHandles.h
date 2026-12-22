@@ -22,8 +22,8 @@ inline constexpr BufferHandle GInvalidBufferHandle{};
 struct Buffer final
 {
     BufferHandle handle;
-    BufferDesc desc;
 
+    [[nodiscard]] const BufferDesc& GetDesc() const;
     constexpr bool operator==(const Buffer& other) const
     {
         return handle == other.handle;
@@ -41,8 +41,8 @@ inline constexpr TextureHandle GInvalidTextureHandle{};
 struct Texture final
 {
     TextureHandle handle;
-    TextureDesc desc;
 
+    [[nodiscard]] const TextureDesc& GetDesc() const;
     constexpr bool operator==(const Texture& other) const
     {
         return handle == other.handle;
@@ -66,8 +66,8 @@ inline constexpr AccelerationStructureHandle GInvalidASHandle{};
 struct AccelerationStructure
 {
     AccelerationStructureHandle handle;
-    AccelerationStructureDesc desc;
 
+    [[nodiscard]] const AccelerationStructureDesc& GetDesc() const;
     constexpr bool operator==(const AccelerationStructure&) const = default;
 };
 
@@ -77,7 +77,6 @@ struct AccelerationStructure
 
 VEX_MAKE_HASHABLE(vex::AccelerationStructure,
     VEX_HASH_COMBINE(seed, obj.handle);
-    VEX_HASH_COMBINE(seed, obj.desc);
 );
 
 // clang-format on

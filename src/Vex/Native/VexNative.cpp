@@ -114,7 +114,7 @@ u32 GetNativeQueueFamily(Graphics& graphics, QueueType queueType)
 {
     return NativeAccess::GetView(graphics,
                                  binding.texture,
-                                 TextureViewDesc::Create(binding.texture.desc,
+                                 TextureViewDesc::Create(binding.texture.GetDesc(),
                                                          binding.subresource,
                                                          TextureUsage::ShaderRead,
                                                          binding.isSRGB,

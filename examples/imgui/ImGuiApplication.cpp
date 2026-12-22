@@ -31,7 +31,7 @@ ImGuiApplication::ImGuiApplication()
     ImGui_ImplVex_InitInfo initInfo{
         .graphics = vex::NonNullPtr{ graphics.get() },
         .buffering = FrameBuffering,
-        .renderTargetFormat = graphics->GetCurrentPresentTexture().desc.format,
+        .renderTargetFormat = graphics->GetCurrentPresentTexture().GetDesc().format,
     };
     ImGui_ImplVex_Init(initInfo);
 }

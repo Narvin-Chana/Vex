@@ -283,7 +283,7 @@ TEST_F(ClearTest, ClearDepthOnlyRect)
     auto ctx = graphics.CreateCommandContext(QueueType::Graphics);
 
     // Need to clear full texture first because a partial clear doesnt count as valid init
-    ctx.ClearTexture(texture, texture.desc.clearValue, TextureSubresource{ .aspect = TextureAspect::Depth });
+    ctx.ClearTexture(texture, texture.GetDesc().clearValue, TextureSubresource{ .aspect = TextureAspect::Depth });
     ctx.ClearTexture(texture,
                      TextureClearValue{ .depth = 0.7f },
                      TextureSubresource{ .aspect = TextureAspect::Depth },
@@ -335,7 +335,7 @@ TEST_F(ClearTest, ClearRenderTargetRect)
     auto ctx = graphics.CreateCommandContext(QueueType::Graphics);
 
     // Need to clear full texture first because a partial clear doesnt count as valid init
-    ctx.ClearTexture(texture, texture.desc.clearValue, TextureSubresource{ .aspect = TextureAspect::Color });
+    ctx.ClearTexture(texture, texture.GetDesc().clearValue, TextureSubresource{ .aspect = TextureAspect::Color });
     ctx.ClearTexture(texture,
                      TextureClearValue{ .color = { 1, 0, 1, 0 } },
                      TextureSubresource{ .aspect = TextureAspect::Color },
