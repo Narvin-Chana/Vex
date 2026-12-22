@@ -154,13 +154,13 @@ QueueType CommandContext::GetQueue() const
 void CommandContext::SetViewport(float x, float y, float width, float height, float minDepth, float maxDepth)
 {
     cmdList->SetViewport(x, y, width, height, minDepth, maxDepth);
-    hasInitializedViewport = true;
+    currentViewport = { x, y, width, height, minDepth, maxDepth };
 }
 
 void CommandContext::SetScissor(i32 x, i32 y, u32 width, u32 height)
 {
     cmdList->SetScissor(x, y, width, height);
-    hasInitializedScissor = true;
+    currentScissor = { x, y, width, height };
 }
 
 void CommandContext::ClearTexture(const Texture& texture,
@@ -1077,6 +1077,18 @@ void CommandContext::ExecuteInDrawContext(const DrawResourceBinding& drawBinding
     cachedInputAssembly = {};
     cachedLayoutBound = {};
     SetDescriptorPool();
+
+    // The callback could also have changed the viewport and scissor.
+    if (currentViewport)
+    {
+        const auto [x, y, width, height, minDepth, maxDepth] = *currentViewport;
+        cmdList->SetViewport(x, y, width, height, minDepth, maxDepth);
+    }
+    if (currentScissor)
+    {
+        const auto [x, y, width, height] = *currentScissor;
+        cmdList->SetScissor(x, y, width, height);
+    }
 }
 
 QueryHandle CommandContext::BeginTimestampQuery()
@@ -1470,9 +1482,9 @@ void CommandContext::CheckViewportAndScissor() const
     // operations. Keep track of this so that the user doesn't forget. We do not want to set it automatically since
     // using the present texture's size is imprecise due to window resize being possible (additionally the user might
     // not be using a swapchain).
-    VEX_CHECK(hasInitializedViewport,
+    VEX_CHECK(currentViewport.has_value(),
               "No viewport was set! Remember to call CommandContext::SetViewport before performing a draw call!");
-    VEX_CHECK(hasInitializedScissor,
+    VEX_CHECK(currentScissor.has_value(),
               "No scissor rect was set! Remember to call CommandContext::SetScissor before performing a draw call!");
 }
 
