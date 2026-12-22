@@ -1,5 +1,6 @@
 #include "VkResourceLayout.h"
 
+#include <Vex/Core/TextureSampler.h>
 #include <VexMacros.h>
 
 #include <Vex/RHI/Vulkan/VkBuffer.h>

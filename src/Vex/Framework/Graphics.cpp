@@ -33,9 +33,10 @@
 namespace vex
 {
 
-namespace
+namespace Graphics_Internal
 {
-CreateRHIDesc MakeRHIDesc(const GraphicsCreateDesc& desc)
+
+static CreateRHIDesc MakeRHIDesc(const GraphicsCreateDesc& desc)
 {
     ValidationUtil::ValidateStaticSamplers(desc.staticSamplers);
     return {
@@ -47,11 +48,12 @@ CreateRHIDesc MakeRHIDesc(const GraphicsCreateDesc& desc)
         .staticSamplers = desc.staticSamplers,
     };
 }
-} // namespace
+
+} // namespace Graphics_Internal
 
 Graphics::Graphics(const GraphicsCreateDesc& desc)
     : desc(desc)
-    , rhi(CreateRHI(MakeRHIDesc(desc)))
+    , rhi(CreateRHI(Graphics_Internal::MakeRHIDesc(desc)))
     , textureRegistry(DefaultRegistrySize)
     , bufferRegistry(DefaultRegistrySize)
 {
