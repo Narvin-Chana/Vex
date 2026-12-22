@@ -1,14 +1,16 @@
 ﻿#pragma once
 
 #include <Vex.h>
-#include <Vex/RHIImpl/RHICommandList.h>
-#include <Vex/RHIImpl/RHITexture.h>
+
+#include <Vex/RHI/RHIImpl/RHICommandList.h>
+#include <Vex/RHI/RHITexture.h>
 
 #if VEX_VULKAN
-#include <Vulkan/VkErrorHandler.h>
-#include <Vulkan/VkFormats.h>
+#include <Vex/RHI/Vulkan/VkErrorHandler.h>
+#include <Vex/RHI/Vulkan/VkFormats.h>
+#include <Vex/RHI/Vulkan/VkTexture.h>
 #elif VEX_DX12
-#include <DX12/DX12Formats.h>
+#include <Vex/RHI/DX12/DX12Formats.h>
 #endif
 
 #if VEX_VULKAN
@@ -156,6 +158,7 @@ inline ImTextureID ImGui_ImplVex_ResolveTextureId(const vex::TextureBinding& bin
     vex::RHIAccessor accessor{ *GImGuiVexContext.graphics };
 #if VEX_VULKAN
     ::vk::ImageView img = accessor.GetTexture(binding.texture)
+                              .Impl()
                               .GetOrCreateImageView(vex::TextureViewDesc::Create(binding.texture.desc,
                                                                                  binding.subresource,
                                                                                  vex::TextureUsage::ShaderRead,

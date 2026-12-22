@@ -1,0 +1,94 @@
+#include "RHICommandList.h"
+
+#include <Vex/RHI/RHIBuffer.h>
+#include <Vex/RHI/RHIImpl/RHITimestampQueryPool.h>
+#include <Vex/RHI/RHITexture.h>
+
+namespace vex
+{
+
+void RHICommandListBase::Open()
+{
+    if (isOpen)
+    {
+        VEX_LOG(Fatal, "Attempting to open an already open command list.");
+        return;
+    }
+
+    isOpen = true;
+}
+
+void RHICommandListBase::Close()
+{
+    if (!isOpen)
+    {
+        VEX_LOG(Fatal, "Attempting to close an already closed command list.");
+        return;
+    }
+
+    if (!queries.empty())
+    {
+        queryPool->FetchQueriesTimestamps(reinterpret_cast<RHICommandList&>(*this), queries);
+    }
+
+    isOpen = false;
+}
+
+void RHICommandListBase::Copy(RHITexture& src, RHITexture& dst)
+{
+    Copy(src, dst, { TextureCopyDesc{} });
+}
+
+void RHICommandListBase::Copy(RHIBuffer& src, RHIBuffer& dst)
+{
+    Copy(src, dst, BufferCopyDesc{ 0, 0, src.GetDesc().byteSize });
+}
+
+void RHICommandListBase::Copy(RHIBuffer& src, RHITexture& dst)
+{
+    std::vector<BufferTextureCopyDesc> bufferToTextureCopies = BufferTextureCopyDesc::AllMips(dst.GetDesc());
+
+    Copy(src, dst, bufferToTextureCopies);
+}
+
+void RHICommandListBase::Copy(RHITexture& src, RHIBuffer& dst)
+{
+    std::vector<BufferTextureCopyDesc> bufferToTextureCopies = BufferTextureCopyDesc::AllMips(src.GetDesc());
+
+    Copy(src, dst, bufferToTextureCopies);
+}
+
+void RHICommandListBase::SetSyncTokens(Span<const SyncToken> tokens)
+{
+    syncTokens = { tokens.begin(), tokens.end() };
+}
+
+void RHICommandListBase::UpdateTimestampQueryTokens(SyncToken token)
+{
+    if (queryPool)
+    {
+        queryPool->UpdateSyncTokens(token, queries);
+    }
+    queries.clear();
+}
+
+bool RHICommandListBase::SupportsBindPoint(CommandListBindPoint bindPoint) const
+{
+    switch (type)
+    {
+    case QueueTypes::Graphics:
+    {
+        return true;
+    }
+    case QueueType::Compute:
+    {
+        return bindPoint == CommandListBindPoint::Compute;
+    }
+    default:
+    {
+        return false;
+    }
+    }
+}
+
+} // namespace vex

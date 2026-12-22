@@ -7,8 +7,9 @@
 import Vex;
 import magic_enum;
 #else
-#include <Vex.h>
 #include <magic_enum/magic_enum.hpp>
+
+#include <Vex.h>
 #endif
 using namespace vex;
 
@@ -17,8 +18,8 @@ static std::string GenerateCppHeaderForShaders(const Span<const NonNullPtr<Shade
 {
     auto generatedFolder = std::filesystem::current_path();
 
-    std::string generatedHeader{ "#pragma once\n\n#include <array>\n\n#include <Vex/Types.h>\n#include "
-                                 "<Vex/ShaderView.h>\n#include <Vex/Texture.h>\n\nnamespace "
+    std::string generatedHeader{ "#pragma once\n\n#include <array>\n\n#include <Vex/Core/Types.h>\n#include "
+                                 "<Vex/RHI/ShaderView.h>\n#include <Vex/RHI/Texture.h>\n\nnamespace "
                                  "vex\n{\n" };
 
     static auto OutputShaders = [](std::string& output, const Span<const NonNullPtr<Shader>>& shaders)
@@ -127,7 +128,7 @@ int main()
     }
 
     auto cppHeader = GenerateCppHeaderForShaders(dxilShaders, spirvShaders);
-    auto generatedHeadersDirectory = std::filesystem::current_path() / "src" / "Vex" / "Generated";
+    auto generatedHeadersDirectory = std::filesystem::current_path() / "src" / "Vex" / "Framework" / "Generated";
 
     std::ofstream out{ generatedHeadersDirectory / "MipGeneration.h" };
     out << cppHeader;
