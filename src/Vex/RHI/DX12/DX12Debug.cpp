@@ -135,6 +135,11 @@ void CleanupDebugMessageCallback(const ComPtr<DX12Device>& device)
 
 void InitializeDebugLayer(bool enableGPUDebugLayer, bool enableGPUBasedValidation)
 {
+    if (!enableGPUDebugLayer && !enableGPUBasedValidation)
+    {
+        return;
+    }
+
     ComPtr<ID3D12Debug6> debugInterface;
     chk << D3D12GetDebugInterface(IID_PPV_ARGS(&debugInterface));
 
