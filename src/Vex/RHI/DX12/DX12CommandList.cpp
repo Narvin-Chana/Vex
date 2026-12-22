@@ -2,15 +2,16 @@
 
 #include <optional>
 
+#include <WinPixEventRuntime/pix3.h>
+
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Platform/Windows/HRChecker.h>
+#include <Vex/Core/Texture.h>
 #include <Vex/Core/Utility/Algorithms.h>
 #include <Vex/Core/Utility/ByteUtils.h>
 #include <VexMacros.h>
 
-#include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/RHI/RHIBindings.h>
-#include <Vex/RHI/Texture.h>
 
 #include <Vex/RHI/DX12/DX12AccelerationStructure.h>
 #include <Vex/RHI/DX12/DX12Barrier.h>
@@ -18,9 +19,9 @@
 #include <Vex/RHI/DX12/DX12DescriptorPool.h>
 #include <Vex/RHI/DX12/DX12Formats.h>
 #include <Vex/RHI/DX12/DX12GraphicsPipeline.h>
+#include <Vex/RHI/DX12/DX12PhysicalDevice.h>
 #include <Vex/RHI/DX12/DX12PipelineState.h>
 #include <Vex/RHI/DX12/DX12ResourceLayout.h>
-#include <Vex/RHI/DX12/DX12ScopedGPUEvent.h>
 #include <Vex/RHI/DX12/DX12Texture.h>
 #include <Vex/RHI/DX12/DX12TimestampQueryPool.h>
 
@@ -96,9 +97,9 @@ static DX12BufferTextureCopyDesc GetCopyLocationsFromCopyDesc(RHIBuffer& buffer,
 
 } // namespace CommandList_Internal
 
-DX12CommandList::DX12CommandList(const ComPtr<DX12Device>& device, QueueType type)
-    : RHICommandListBase{ type }
-    , device{ device }
+DX12CommandList::DX12CommandList(NonNullPtr<DX12GPUContext> ctx, QueueType type)
+    : RHICommandList{ type }
+    , ctx{ ctx }
 {
     D3D12_COMMAND_LIST_TYPE d3dType;
     switch (type)
@@ -118,28 +119,33 @@ DX12CommandList::DX12CommandList(const ComPtr<DX12Device>& device, QueueType typ
     }
 
     // Create CommandList1 creates the command list closed by default.
-    chk << device->CreateCommandList1(0, d3dType, D3D12_COMMAND_LIST_FLAG_NONE, IID_PPV_ARGS(&commandList));
-    chk << device->CreateCommandAllocator(d3dType, IID_PPV_ARGS(&commandAllocator));
+    chk << ctx->device->CreateCommandList1(0, d3dType, D3D12_COMMAND_LIST_FLAG_NONE, IID_PPV_ARGS(&commandList));
+    chk << ctx->device->CreateCommandAllocator(d3dType, IID_PPV_ARGS(&commandAllocator));
 }
 
-void DX12CommandList::Open()
+} // namespace vex::dx12
+
+namespace vex
 {
-    chk << commandAllocator->Reset();
-    chk << commandList->Reset(commandAllocator.Get(), nullptr);
+
+void RHICommandList::BeginRecording()
+{
+    auto& self = Impl();
+    emitGPUScopedEvents = self.ctx->settings->runtime.emitGPUScopedEvents;
+    chk << self.commandAllocator->Reset();
+    chk << self.commandList->Reset(self.commandAllocator.Get(), nullptr);
     InvalidatePipelineState();
-
-    RHICommandListBase::Open();
 }
 
-void DX12CommandList::Close()
+void RHICommandList::EndRecording()
 {
-    RHICommandListBase::Close();
-
-    chk << commandList->Close();
+    auto& self = Impl();
+    chk << self.commandList->Close();
 }
 
-void DX12CommandList::SetViewport(float x, float y, float width, float height, float minDepth, float maxDepth)
+void RHICommandList::SetViewport(float x, float y, float width, float height, float minDepth, float maxDepth)
 {
+    auto& self = Impl();
     D3D12_VIEWPORT viewport[] = { {
         .TopLeftX = x,
         .TopLeftY = y,
@@ -148,82 +154,89 @@ void DX12CommandList::SetViewport(float x, float y, float width, float height, f
         .MinDepth = minDepth,
         .MaxDepth = maxDepth,
     } };
-    commandList->RSSetViewports(1, viewport);
+    self.commandList->RSSetViewports(1, viewport);
 }
 
-void DX12CommandList::SetScissor(i32 x, i32 y, u32 width, u32 height)
+void RHICommandList::SetScissor(i32 x, i32 y, u32 width, u32 height)
 {
+    auto& self = Impl();
     D3D12_RECT rect[] = { {
         .left = x,
         .top = y,
         .right = static_cast<LONG>(x + width),
         .bottom = static_cast<LONG>(y + height),
     } };
-    commandList->RSSetScissorRects(1, rect);
+    self.commandList->RSSetScissorRects(1, rect);
 }
 
-void DX12CommandList::SetPipelineState(const RHIGraphicsPipelineState& graphicsPipelineState)
+void RHICommandList::SetPipelineState(const RHIGraphicsPipelineState& graphicsPipelineState)
 {
-    ID3D12PipelineState* pipelineState = graphicsPipelineState.graphicsPSO.Get();
-    if (pipelineState == boundPipelineState)
+    auto& self = Impl();
+    ID3D12PipelineState* pipelineState = graphicsPipelineState.Impl().graphicsPSO.Get();
+    if (pipelineState == self.boundPipelineState)
     {
         return;
     }
-    commandList->SetPipelineState(pipelineState);
-    boundPipelineState = pipelineState;
+    self.commandList->SetPipelineState(pipelineState);
+    self.boundPipelineState = pipelineState;
 }
 
-void DX12CommandList::SetPipelineState(const RHIComputePipelineState& computePipelineState)
+void RHICommandList::SetPipelineState(const RHIComputePipelineState& computePipelineState)
 {
-    ID3D12PipelineState* pipelineState = computePipelineState.computePSO.Get();
-    if (pipelineState == boundPipelineState)
+    auto& self = Impl();
+    ID3D12PipelineState* pipelineState = computePipelineState.Impl().computePSO.Get();
+    if (pipelineState == self.boundPipelineState)
     {
         return;
     }
-    commandList->SetPipelineState(pipelineState);
-    boundPipelineState = pipelineState;
+    self.commandList->SetPipelineState(pipelineState);
+    self.boundPipelineState = pipelineState;
 }
 
-void DX12CommandList::SetPipelineState(const RHIRayTracingPipelineState& rayTracingPipelineState)
+void RHICommandList::SetPipelineState(const RHIRayTracingPipelineState& rayTracingPipelineState)
 {
-    ID3D12StateObject* stateObject = rayTracingPipelineState.stateObject.Get();
-    if (stateObject == boundPipelineState)
+    auto& self = Impl();
+    ID3D12StateObject* stateObject = rayTracingPipelineState.Impl().stateObject.Get();
+    if (stateObject == self.boundPipelineState)
     {
         return;
     }
-    commandList->SetPipelineState1(stateObject);
-    boundPipelineState = stateObject;
+    self.commandList->SetPipelineState1(stateObject);
+    self.boundPipelineState = stateObject;
 }
 
-void DX12CommandList::InvalidatePipelineState()
+void RHICommandList::InvalidatePipelineState()
 {
-    boundPipelineState = nullptr;
+    auto& self = Impl();
+    self.boundPipelineState = nullptr;
 }
 
-void DX12CommandList::SetLayout(CommandListBindPoint bindPoint, RHIResourceLayout& layout)
+void RHICommandList::SetLayout(CommandListBindPoint bindPoint, RHIResourceLayout& layout)
 {
+    auto& self = Impl();
     VEX_CHECK(SupportsBindPoint(bindPoint),
               "Must use a valid bind point, command list of type {} does not support bind point {}.",
               type,
               bindPoint);
 
     // Set root signature.
-    ID3D12RootSignature* globalRootSignature = layout.GetRootSignature().Get();
+    ID3D12RootSignature* globalRootSignature = layout.Impl().GetRootSignature().Get();
     switch (bindPoint)
     {
     case CommandListBindPoint::Graphics:
-        commandList->SetGraphicsRootSignature(globalRootSignature);
+        self.commandList->SetGraphicsRootSignature(globalRootSignature);
         break;
     case CommandListBindPoint::Compute:
-        commandList->SetComputeRootSignature(globalRootSignature);
+        self.commandList->SetComputeRootSignature(globalRootSignature);
         break;
     default:
         break;
     }
 }
 
-void DX12CommandList::SetConstants(CommandListBindPoint bindPoint, Span<const byte> constants)
+void RHICommandList::SetConstants(CommandListBindPoint bindPoint, Span<const byte> constants)
 {
+    auto& self = Impl();
     VEX_CHECK(SupportsBindPoint(bindPoint),
               "Must use a valid bind point, command list of type {} does not support bind point {}.",
               type,
@@ -238,61 +251,68 @@ void DX12CommandList::SetConstants(CommandListBindPoint bindPoint, Span<const by
     switch (bindPoint)
     {
     case CommandListBindPoint::Graphics:
-        commandList->SetGraphicsRoot32BitConstants(
+        self.commandList->SetGraphicsRoot32BitConstants(
             0,
             static_cast<u32>(ByteUtil::DivRoundUp(constants.size(), sizeof(u32))),
             constants.data(),
             0);
         break;
     case CommandListBindPoint::Compute:
-        commandList->SetComputeRoot32BitConstants(0,
-                                                  static_cast<u32>(ByteUtil::DivRoundUp(constants.size(), sizeof(u32))),
-                                                  constants.data(),
-                                                  0);
+        self.commandList->SetComputeRoot32BitConstants(
+            0,
+            static_cast<u32>(ByteUtil::DivRoundUp(constants.size(), sizeof(u32))),
+            constants.data(),
+            0);
         break;
     }
 }
 
-void DX12CommandList::SetDescriptorPool(RHIDescriptorPool& descriptorPool, RHIResourceLayout& layout)
+void RHICommandList::SetDescriptorPool(RHIDescriptorPool& descriptorPool, RHIResourceLayout& layout)
 {
+    auto& self = Impl();
     const std::array heaps{
-        descriptorPool.gpuHeap.GetNativeDescriptorHeap().Get(),
-        descriptorPool.samplerHeap.GetNativeDescriptorHeap().Get(),
+        descriptorPool.Impl().GetNativeDescriptorHeap().Get(),
+        descriptorPool.Impl().GetNativeSamplerDescriptorHeap().Get(),
     };
-    commandList->SetDescriptorHeaps(heaps.size(), heaps.data());
+    self.commandList->SetDescriptorHeaps(heaps.size(), heaps.data());
 }
 
-void DX12CommandList::SetInputAssembly(InputAssembly inputAssembly)
+void RHICommandList::SetInputAssembly(InputAssembly inputAssembly)
 {
-    commandList->IASetPrimitiveTopology(GraphicsPipeline::GetDX12PrimitiveTopologyFromInputAssembly(inputAssembly));
+    auto& self = Impl();
+    self.commandList->IASetPrimitiveTopology(
+        dx12::GraphicsPipeline::GetDX12PrimitiveTopologyFromInputAssembly(inputAssembly));
 }
 
-void DX12CommandList::SetBlendConstants(std::array<float, 4> colorBlendConstants)
+void RHICommandList::SetBlendConstants(std::array<float, 4> colorBlendConstants)
 {
-    commandList->OMSetBlendFactor(colorBlendConstants.data());
+    auto& self = Impl();
+    self.commandList->OMSetBlendFactor(colorBlendConstants.data());
 }
 
-void DX12CommandList::SetStencilReference(u8 frontStencilReference, u8 backStencilReference)
+void RHICommandList::SetStencilReference(u8 frontStencilReference, u8 backStencilReference)
 {
+    auto& self = Impl();
     if (frontStencilReference == backStencilReference)
     {
-        commandList->OMSetStencilRef(frontStencilReference);
+        self.commandList->OMSetStencilRef(frontStencilReference);
         return;
     }
 
-    VEX_CHECK(GPhysicalDevice->SupportsIndependentFrontAndBackStencilRef(),
+    VEX_CHECK(self.ctx->physicalDevice->SupportsIndependentFrontAndBackStencilRef(),
               "Your GPU does not support independent front and back stencil references, both references must be "
               "equal.");
-    commandList->OMSetFrontAndBackStencilRef(frontStencilReference, backStencilReference);
+    self.commandList->OMSetFrontAndBackStencilRef(frontStencilReference, backStencilReference);
 }
 
-void DX12CommandList::SetDepthBounds(float minDepthBounds, float maxDepthBounds)
+void RHICommandList::SetDepthBounds(float minDepthBounds, float maxDepthBounds)
 {
-    commandList->OMSetDepthBounds(minDepthBounds, maxDepthBounds);
+    auto& self = Impl();
+    self.commandList->OMSetDepthBounds(minDepthBounds, maxDepthBounds);
 }
 
-RHITextureState DX12CommandList::GetClearTextureBarrierState(const TextureDesc& desc,
-                                                             [[maybe_unused]] Span<const TextureClearRect> clearRects)
+TextureState RHICommandList::GetClearTextureBarrierState(const TextureDesc& desc,
+                                                         [[maybe_unused]] Span<const TextureClearRect> clearRects)
 {
     const bool isDS = desc.usage & TextureUsage::DepthStencil;
     return {
@@ -302,12 +322,13 @@ RHITextureState DX12CommandList::GetClearTextureBarrierState(const TextureDesc& 
     };
 }
 
-void DX12CommandList::ClearTexture(RHITexture& texture,
-                                   const TextureSubresource& subresource,
-                                   TextureUsage usage,
-                                   const TextureClearValue& clearValue,
-                                   Span<const TextureClearRect> clearRects)
+void RHICommandList::ClearTexture(RHITexture& texture,
+                                  const TextureSubresource& subresource,
+                                  TextureUsage usage,
+                                  const TextureClearValue& clearValue,
+                                  Span<const TextureClearRect> clearRects)
 {
+    auto& self = Impl();
 
     const TextureDesc& desc = texture.GetDesc();
     const u16 startMip = subresource.startMip;
@@ -352,10 +373,10 @@ void DX12CommandList::ClearTexture(RHITexture& texture,
             VEX_ASSERT(clearAspect & TextureAspect::Color,
                        "Clearing the color requires the TextureClear::ClearColor flag for texture: {}.",
                        texture.GetDesc().name);
-            commandList->ClearRenderTargetView(texture.Impl().GetOrCreateRTVDSVView(MakeClearView(mip)),
-                                               clearValue.color.data(),
-                                               dxClearRects.size(),
-                                               !dxClearRects.empty() ? dxClearRects.data() : nullptr);
+            self.commandList->ClearRenderTargetView(texture.Impl().GetOrCreateRTVDSVView(MakeClearView(mip)),
+                                                    clearValue.color.data(),
+                                                    dxClearRects.size(),
+                                                    !dxClearRects.empty() ? dxClearRects.data() : nullptr);
         }
     }
     else if (usage == TextureUsage::DepthStencil)
@@ -376,12 +397,12 @@ void DX12CommandList::ClearTexture(RHITexture& texture,
                        "for texture: {}!",
                        texture.GetDesc().name);
 
-            commandList->ClearDepthStencilView(texture.Impl().GetOrCreateRTVDSVView(MakeClearView(mip)),
-                                               clearFlags,
-                                               clearValue.depth,
-                                               clearValue.stencil,
-                                               dxClearRects.size(),
-                                               !dxClearRects.empty() ? dxClearRects.data() : nullptr);
+            self.commandList->ClearDepthStencilView(texture.Impl().GetOrCreateRTVDSVView(MakeClearView(mip)),
+                                                    clearFlags,
+                                                    clearValue.depth,
+                                                    clearValue.stencil,
+                                                    dxClearRects.size(),
+                                                    !dxClearRects.empty() ? dxClearRects.data() : nullptr);
         }
     }
     else
@@ -393,12 +414,13 @@ void DX12CommandList::ClearTexture(RHITexture& texture,
     }
 }
 
-void DX12CommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
-                                   Span<const RHITextureBarrier> textureBarriers,
-                                   Span<const GlobalBarrier> globalBarriers)
+void RHICommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
+                                  Span<const RHITextureBarrier> textureBarriers,
+                                  Span<const GlobalBarrier> globalBarriers)
 {
-    scratchBufferBarriers.clear();
-    scratchBufferBarriers.reserve(bufferBarriers.size());
+    auto& self = Impl();
+    self.scratchBufferBarriers.clear();
+    self.scratchBufferBarriers.reserve(bufferBarriers.size());
     for (const auto& bb : bufferBarriers)
     {
         const bool bufferAllowsUnorderedAccess =
@@ -406,31 +428,35 @@ void DX12CommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
             (BufferUsage::ShaderReadWrite | BufferUsage::AccelerationStructure | BufferUsage::Scratch);
 
         D3D12_BUFFER_BARRIER dx12Barrier = {};
-        dx12Barrier.SyncBefore = BarrierSyncToDX12(bb.barrier.srcSync);
-        dx12Barrier.SyncAfter = BarrierSyncToDX12(bb.barrier.dstSync);
-        dx12Barrier.AccessBefore = BarrierAccessToDX12(bb.barrier.srcAccess, type, false, bufferAllowsUnorderedAccess);
-        dx12Barrier.AccessAfter = BarrierAccessToDX12(bb.barrier.dstAccess, type, false, bufferAllowsUnorderedAccess);
+        dx12Barrier.SyncBefore = dx12::BarrierSyncToDX12(bb.barrier.srcSync);
+        dx12Barrier.SyncAfter = dx12::BarrierSyncToDX12(bb.barrier.dstSync);
+        dx12Barrier.AccessBefore =
+            dx12::BarrierAccessToDX12(bb.barrier.srcAccess, type, false, bufferAllowsUnorderedAccess);
+        dx12Barrier.AccessAfter =
+            dx12::BarrierAccessToDX12(bb.barrier.dstAccess, type, false, bufferAllowsUnorderedAccess);
         dx12Barrier.pResource = bb.buffer->Impl().GetNativeBuffer();
         // Buffer range - for now, barrier entire buffer.
         dx12Barrier.Offset = 0;
         dx12Barrier.Size = std::numeric_limits<u64>::max();
-        scratchBufferBarriers.push_back(std::move(dx12Barrier));
+        self.scratchBufferBarriers.push_back(std::move(dx12Barrier));
     }
 
-    scratchTextureBarriers.clear();
-    scratchTextureBarriers.reserve(textureBarriers.size());
+    self.scratchTextureBarriers.clear();
+    self.scratchTextureBarriers.reserve(textureBarriers.size());
     for (const auto& tb : textureBarriers)
     {
         const bool textureAllowsUnorderedAccess = tb.texture->GetDesc().usage & TextureUsage::ShaderReadWrite;
 
         // Check if we can use the fast-path.
         D3D12_TEXTURE_BARRIER dx12Barrier = {};
-        dx12Barrier.SyncBefore = BarrierSyncToDX12(tb.barrier.srcSync);
-        dx12Barrier.SyncAfter = BarrierSyncToDX12(tb.barrier.dstSync);
-        dx12Barrier.AccessBefore = BarrierAccessToDX12(tb.barrier.srcAccess, type, true, textureAllowsUnorderedAccess);
-        dx12Barrier.AccessAfter = BarrierAccessToDX12(tb.barrier.dstAccess, type, true, textureAllowsUnorderedAccess);
-        dx12Barrier.LayoutBefore = TextureLayoutToDX12(tb.srcLayout);
-        dx12Barrier.LayoutAfter = TextureLayoutToDX12(tb.dstLayout);
+        dx12Barrier.SyncBefore = dx12::BarrierSyncToDX12(tb.barrier.srcSync);
+        dx12Barrier.SyncAfter = dx12::BarrierSyncToDX12(tb.barrier.dstSync);
+        dx12Barrier.AccessBefore =
+            dx12::BarrierAccessToDX12(tb.barrier.srcAccess, type, true, textureAllowsUnorderedAccess);
+        dx12Barrier.AccessAfter =
+            dx12::BarrierAccessToDX12(tb.barrier.dstAccess, type, true, textureAllowsUnorderedAccess);
+        dx12Barrier.LayoutBefore = dx12::TextureLayoutToDX12(tb.srcLayout);
+        dx12Barrier.LayoutAfter = dx12::TextureLayoutToDX12(tb.dstLayout);
         dx12Barrier.pResource = tb.texture->Impl().GetNativeTexture();
 
         // Copy queues only support UNDEFINED and COMMON layouts.
@@ -468,7 +494,7 @@ void DX12CommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
         dx12Barrier.Subresources.FirstPlane = tb.subresource.GetStartPlane();
         dx12Barrier.Subresources.NumPlanes = tb.subresource.GetPlaneCount(desc);
         dx12Barrier.Flags = D3D12_TEXTURE_BARRIER_FLAG_NONE;
-        scratchTextureBarriers.push_back(std::move(dx12Barrier));
+        self.scratchTextureBarriers.push_back(std::move(dx12Barrier));
     }
 
     D3D12_GLOBAL_BARRIER dx12GlobalBarrier{
@@ -481,10 +507,10 @@ void DX12CommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
     bool allowsAnyAccessAfter = false;
     for (const auto& gb : globalBarriers)
     {
-        const D3D12_BARRIER_ACCESS accessAfter = BarrierAccessToDX12(gb.dstAccess, type, false, true);
-        dx12GlobalBarrier.SyncBefore |= BarrierSyncToDX12(gb.srcSync);
-        dx12GlobalBarrier.SyncAfter |= BarrierSyncToDX12(gb.dstSync);
-        dx12GlobalBarrier.AccessBefore |= BarrierAccessToDX12(gb.srcAccess, type, false, true);
+        const D3D12_BARRIER_ACCESS accessAfter = dx12::BarrierAccessToDX12(gb.dstAccess, type, false, true);
+        dx12GlobalBarrier.SyncBefore |= dx12::BarrierSyncToDX12(gb.srcSync);
+        dx12GlobalBarrier.SyncAfter |= dx12::BarrierSyncToDX12(gb.dstSync);
+        dx12GlobalBarrier.AccessBefore |= dx12::BarrierAccessToDX12(gb.srcAccess, type, false, true);
         dx12GlobalBarrier.AccessAfter |= accessAfter;
         allowsAnyAccessAfter |= accessAfter == D3D12_BARRIER_ACCESS_COMMON;
     }
@@ -513,33 +539,35 @@ void DX12CommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
     }
 
     // Take our barriers and now insert them into groups to be sent to the command list.
-    scratchBarrierGroups.clear();
-    scratchBarrierGroups.reserve(!scratchTextureBarriers.empty() + !scratchBufferBarriers.empty() + 1);
+    self.scratchBarrierGroups.clear();
+    self.scratchBarrierGroups.reserve(!self.scratchTextureBarriers.empty() + !self.scratchBufferBarriers.empty() + 1);
 
-    if (!scratchTextureBarriers.empty())
+    if (!self.scratchTextureBarriers.empty())
     {
-        scratchBarrierGroups.push_back(
-            CD3DX12_BARRIER_GROUP{ static_cast<UINT>(scratchTextureBarriers.size()), scratchTextureBarriers.data() });
+        self.scratchBarrierGroups.push_back(
+            CD3DX12_BARRIER_GROUP{ static_cast<UINT>(self.scratchTextureBarriers.size()),
+                                   self.scratchTextureBarriers.data() });
     }
 
-    if (!scratchBufferBarriers.empty())
+    if (!self.scratchBufferBarriers.empty())
     {
-        scratchBarrierGroups.push_back(
-            CD3DX12_BARRIER_GROUP{ static_cast<UINT>(scratchBufferBarriers.size()), scratchBufferBarriers.data() });
+        self.scratchBarrierGroups.push_back(CD3DX12_BARRIER_GROUP{ static_cast<UINT>(self.scratchBufferBarriers.size()),
+                                                                   self.scratchBufferBarriers.data() });
     }
 
     if (!!dx12GlobalBarrier.SyncBefore || !!dx12GlobalBarrier.SyncAfter || !!dx12GlobalBarrier.AccessBefore ||
         !!dx12GlobalBarrier.AccessAfter)
     {
-        scratchBarrierGroups.push_back(CD3DX12_BARRIER_GROUP{ 1, &dx12GlobalBarrier });
+        self.scratchBarrierGroups.push_back(CD3DX12_BARRIER_GROUP{ 1, &dx12GlobalBarrier });
     }
 
-    VEX_ASSERT(!scratchBarrierGroups.empty(), "BarrierGroups cannot be empty...");
-    commandList->Barrier(scratchBarrierGroups.size(), scratchBarrierGroups.data());
+    VEX_ASSERT(!self.scratchBarrierGroups.empty(), "BarrierGroups cannot be empty...");
+    self.commandList->Barrier(self.scratchBarrierGroups.size(), self.scratchBarrierGroups.data());
 }
 
-void DX12CommandList::BeginRendering(const RHIDrawResources& resources)
+void RHICommandList::BeginRendering(const RHIDrawResources& resources)
 {
+    auto& self = Impl();
     InlineVector<CD3DX12_CPU_DESCRIPTOR_HANDLE, GMaxSimultaneousRenderTargetCount> rtvHandles;
 
     std::optional<CD3DX12_CPU_DESCRIPTOR_HANDLE> dsvHandle;
@@ -558,7 +586,10 @@ void DX12CommandList::BeginRendering(const RHIDrawResources& resources)
     if (type == QueueType::Graphics)
     {
         CD3DX12_CPU_DESCRIPTOR_HANDLE* dsvHandlePtr = dsvHandle.has_value() ? &dsvHandle.value() : nullptr;
-        commandList->OMSetRenderTargets(static_cast<u32>(rtvHandles.size()), rtvHandles.data(), false, dsvHandlePtr);
+        self.commandList->OMSetRenderTargets(static_cast<u32>(rtvHandles.size()),
+                                             rtvHandles.data(),
+                                             false,
+                                             dsvHandlePtr);
     }
     else
     {
@@ -567,34 +598,37 @@ void DX12CommandList::BeginRendering(const RHIDrawResources& resources)
     }
 }
 
-void DX12CommandList::EndRendering()
+void RHICommandList::EndRendering()
 {
     // Nothing to do here
 }
 
-void DX12CommandList::Draw(u32 vertexCount, u32 instanceCount, u32 vertexOffset, u32 instanceOffset)
+void RHICommandList::Draw(u32 vertexCount, u32 instanceCount, u32 vertexOffset, u32 instanceOffset)
 {
+    auto& self = Impl();
     if (type != QueueType::Graphics)
     {
         VEX_LOG(Fatal, "Cannot use draw calls with a non-graphics command queue.");
     }
 
-    commandList->DrawInstanced(vertexCount, instanceCount, vertexOffset, instanceOffset);
+    self.commandList->DrawInstanced(vertexCount, instanceCount, vertexOffset, instanceOffset);
 }
 
-void DX12CommandList::DrawIndexed(
+void RHICommandList::DrawIndexed(
     u32 indexCount, u32 instanceCount, u32 indexOffset, i32 vertexOffset, u32 instanceOffset)
 {
+    auto& self = Impl();
     if (type != QueueType::Graphics)
     {
         VEX_LOG(Fatal, "Cannot use draw calls with a non-graphics command queue.");
     }
 
-    commandList->DrawIndexedInstanced(indexCount, instanceCount, indexOffset, vertexOffset, instanceOffset);
+    self.commandList->DrawIndexedInstanced(indexCount, instanceCount, indexOffset, vertexOffset, instanceOffset);
 }
 
-void DX12CommandList::SetVertexBuffers(u32 startSlot, Span<const RHIBufferView> vertexBuffers)
+void RHICommandList::SetVertexBuffers(u32 startSlot, Span<const RHIBufferView> vertexBuffers)
 {
+    auto& self = Impl();
     if (type != QueueType::Graphics)
     {
         VEX_LOG(Fatal, "Cannot use draw calls with a non-graphics command queue.");
@@ -606,27 +640,29 @@ void DX12CommandList::SetVertexBuffers(u32 startSlot, Span<const RHIBufferView> 
     {
         views.push_back(buffer->Impl().GetVertexBufferView(view));
     }
-    commandList->IASetVertexBuffers(startSlot, views.size(), views.data());
+    self.commandList->IASetVertexBuffers(startSlot, views.size(), views.data());
 }
 
-void DX12CommandList::SetIndexBuffer(const RHIIndexBufferView& indexBuffer)
+void RHICommandList::SetIndexBuffer(const RHIIndexBufferView& indexBuffer)
 {
+    auto& self = Impl();
     if (type != QueueType::Graphics)
     {
         VEX_LOG(Fatal, "Cannot use draw calls with a non-graphics command queue.");
     }
 
     D3D12_INDEX_BUFFER_VIEW indexBufferView = indexBuffer.buffer->Impl().GetIndexBufferView(indexBuffer.view);
-    commandList->IASetIndexBuffer(&indexBufferView);
+    self.commandList->IASetIndexBuffer(&indexBufferView);
 }
 
-void DX12CommandList::Dispatch(const std::array<u32, 3>& groupCount)
+void RHICommandList::Dispatch(const std::array<u32, 3>& groupCount)
 {
+    auto& self = Impl();
     switch (type)
     {
     case QueueType::Graphics:
     case QueueType::Compute:
-        commandList->Dispatch(groupCount[0], groupCount[1], groupCount[2]);
+        self.commandList->Dispatch(groupCount[0], groupCount[1], groupCount[2]);
         break;
     case QueueType::Copy:
     default:
@@ -635,12 +671,13 @@ void DX12CommandList::Dispatch(const std::array<u32, 3>& groupCount)
     }
 }
 
-void DX12CommandList::DispatchMesh(const std::array<u32, 3>& groupCount)
+void RHICommandList::DispatchMesh(const std::array<u32, 3>& groupCount)
 {
+    auto& self = Impl();
     switch (type)
     {
     case QueueType::Graphics:
-        commandList->DispatchMesh(groupCount[0], groupCount[1], groupCount[2]);
+        self.commandList->DispatchMesh(groupCount[0], groupCount[1], groupCount[2]);
         break;
     case QueueType::Compute:
     case QueueType::Copy:
@@ -650,9 +687,10 @@ void DX12CommandList::DispatchMesh(const std::array<u32, 3>& groupCount)
     }
 }
 
-void DX12CommandList::TraceRays(const TraceRaysDesc& rayTracingArgs,
-                                const RHIRayTracingPipelineState& rayTracingPipelineState)
+void RHICommandList::TraceRays(const TraceRaysDesc& rayTracingArgs,
+                               const RHIRayTracingPipelineState& rayTracingPipelineState)
 {
+    auto& self = Impl();
     // Attach shader record and tables.
     D3D12_DISPATCH_RAYS_DESC rayDesc{
         .Width = rayTracingArgs.width,
@@ -660,35 +698,37 @@ void DX12CommandList::TraceRays(const TraceRaysDesc& rayTracingArgs,
         .Depth = rayTracingArgs.depth,
     };
 
-    rayTracingPipelineState.PrepareDispatchRays(rayDesc, rayTracingArgs);
+    rayTracingPipelineState.Impl().PrepareDispatchRays(rayDesc, rayTracingArgs);
 
     switch (type)
     {
     case QueueType::Graphics:
     case QueueType::Compute:
-        commandList->DispatchRays(&rayDesc);
+        self.commandList->DispatchRays(&rayDesc);
     case QueueType::Copy:
     default:
         break;
     }
 }
 
-void DX12CommandList::GenerateMips(RHITexture& texture, const TextureSubresource& subresource)
+void RHICommandList::GenerateMips(RHITexture& texture, const TextureSubresource& subresource)
 {
     VEX_CHECK(false, "DX12 does not support built-in mip generation.");
 }
 
-void DX12CommandList::Copy(RHITexture& src, RHITexture& dst)
+void RHICommandList::Copy(RHITexture& src, RHITexture& dst)
 {
+    auto& self = Impl();
     VEX_ASSERT(src.GetDesc().width == dst.GetDesc().width && src.GetDesc().height == dst.GetDesc().height &&
                    src.GetDesc().depthOrSliceCount == dst.GetDesc().depthOrSliceCount &&
                    src.GetDesc().mips == dst.GetDesc().mips && src.GetDesc().format == dst.GetDesc().format,
                "The two textures must be compatible in order to Copy to be useable.");
-    commandList->CopyResource(dst.Impl().GetNativeTexture(), src.Impl().GetNativeTexture());
+    self.commandList->CopyResource(dst.Impl().GetNativeTexture(), src.Impl().GetNativeTexture());
 }
 
-void DX12CommandList::Copy(RHITexture& src, RHITexture& dst, Span<const TextureCopyDesc> textureCopyDescs)
+void RHICommandList::Copy(RHITexture& src, RHITexture& dst, Span<const TextureCopyDesc> textureCopyDescs)
 {
+    auto& self = Impl();
     ID3D12Resource* srcTexture = src.Impl().GetNativeTexture();
     ID3D12Resource* dstTexture = dst.Impl().GetNativeTexture();
 
@@ -719,81 +759,92 @@ void DX12CommandList::Copy(RHITexture& src, RHITexture& dst, Span<const TextureC
                 dstLoc.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
                 dstLoc.SubresourceIndex = (dstRegion.subresource.startSlice + slice) * dst.GetDesc().mips + dstMip;
 
-                commandList->CopyTextureRegion(&dstLoc,
-                                               dstRegion.offset.x,
-                                               dstRegion.offset.y,
-                                               dstRegion.offset.z,
-                                               &srcLoc,
-                                               &srcBox);
+                self.commandList->CopyTextureRegion(&dstLoc,
+                                                    dstRegion.offset.x,
+                                                    dstRegion.offset.y,
+                                                    dstRegion.offset.z,
+                                                    &srcLoc,
+                                                    &srcBox);
             }
         }
     }
 }
 
-void DX12CommandList::Copy(RHIBuffer& src, RHIBuffer& dst, const BufferCopyDesc& bufferCopyDescription)
+void RHICommandList::Copy(RHIBuffer& src, RHIBuffer& dst, const BufferCopyDesc& bufferCopyDescription)
 {
-    commandList->CopyBufferRegion(dst.Impl().GetNativeBuffer(),
-                                  bufferCopyDescription.dstOffset,
-                                  src.Impl().GetNativeBuffer(),
-                                  bufferCopyDescription.srcOffset,
-                                  bufferCopyDescription.GetByteSize(src.GetDesc()));
+    auto& self = Impl();
+    self.commandList->CopyBufferRegion(dst.Impl().GetNativeBuffer(),
+                                       bufferCopyDescription.dstOffset,
+                                       src.Impl().GetNativeBuffer(),
+                                       bufferCopyDescription.srcOffset,
+                                       bufferCopyDescription.GetByteSize(src.GetDesc()));
 }
 
-void DX12CommandList::Copy(RHIBuffer& src, RHITexture& dst, Span<const BufferTextureCopyDesc> copyDescriptions)
+void RHICommandList::Copy(RHIBuffer& src, RHITexture& dst, Span<const BufferTextureCopyDesc> copyDescriptions)
 {
-    using namespace CommandList_Internal;
+    auto& self = Impl();
+    using namespace dx12::CommandList_Internal;
     for (const BufferTextureCopyDesc& copyDesc : copyDescriptions)
     {
         DX12BufferTextureCopyDesc locations = GetCopyLocationsFromCopyDesc(src, dst, copyDesc);
-        commandList->CopyTextureRegion(&locations.textureLoc,
-                                       copyDesc.textureRegion.offset.x,
-                                       copyDesc.textureRegion.offset.y,
-                                       copyDesc.textureRegion.offset.z,
-                                       &locations.bufferLoc,
-                                       &locations.box);
+        self.commandList->CopyTextureRegion(&locations.textureLoc,
+                                            copyDesc.textureRegion.offset.x,
+                                            copyDesc.textureRegion.offset.y,
+                                            copyDesc.textureRegion.offset.z,
+                                            &locations.bufferLoc,
+                                            &locations.box);
     }
 }
 
-void DX12CommandList::Copy(RHITexture& src, RHIBuffer& dst, Span<const BufferTextureCopyDesc> copyDescriptions)
+void RHICommandList::Copy(RHITexture& src, RHIBuffer& dst, Span<const BufferTextureCopyDesc> copyDescriptions)
 {
+    auto& self = Impl();
     for (const BufferTextureCopyDesc& copyDesc : copyDescriptions)
     {
-        auto locations = CommandList_Internal::GetCopyLocationsFromCopyDesc(dst, src, copyDesc);
-        commandList->CopyTextureRegion(&locations.bufferLoc, 0, 0, 0, &locations.textureLoc, &locations.box);
+        auto locations = dx12::CommandList_Internal::GetCopyLocationsFromCopyDesc(dst, src, copyDesc);
+        self.commandList->CopyTextureRegion(&locations.bufferLoc, 0, 0, 0, &locations.textureLoc, &locations.box);
     }
 }
 
-QueryHandle DX12CommandList::BeginTimestampQuery()
+QueryHandle RHICommandList::BeginTimestampQuery()
 {
+    auto& self = Impl();
     QueryHandle handle = queryPool->AllocateQuery(GetQueue());
-    commandList->EndQuery(queryPool->GetNativeQueryHeap(), D3D12_QUERY_TYPE_TIMESTAMP, handle.GetIndex() * 2);
+    self.commandList->EndQuery(queryPool->Impl().GetNativeQueryHeap(),
+                               D3D12_QUERY_TYPE_TIMESTAMP,
+                               handle.GetIndex() * 2);
     queries.push_back(handle);
     return handle;
 }
 
-void DX12CommandList::EndTimestampQuery(QueryHandle handle)
+void RHICommandList::EndTimestampQuery(QueryHandle handle)
 {
-    commandList->EndQuery(queryPool->GetNativeQueryHeap(), D3D12_QUERY_TYPE_TIMESTAMP, handle.GetIndex() * 2 + 1);
+    auto& self = Impl();
+    self.commandList->EndQuery(queryPool->Impl().GetNativeQueryHeap(),
+                               D3D12_QUERY_TYPE_TIMESTAMP,
+                               handle.GetIndex() * 2 + 1);
 }
 
-void DX12CommandList::ResolveTimestampQueries(u32 firstQuery, u32 queryCount)
+void RHICommandList::ResolveTimestampQueries(u32 firstQuery, u32 queryCount)
 {
-    commandList->ResolveQueryData(queryPool->GetNativeQueryHeap(),
-                                  D3D12_QUERY_TYPE_TIMESTAMP,
-                                  firstQuery,
-                                  queryCount,
-                                  queryPool->GetTimestampBuffer().Impl().GetNativeBuffer(),
-                                  firstQuery * sizeof(u64));
+    auto& self = Impl();
+    self.commandList->ResolveQueryData(queryPool->Impl().GetNativeQueryHeap(),
+                                       D3D12_QUERY_TYPE_TIMESTAMP,
+                                       firstQuery,
+                                       queryCount,
+                                       queryPool->GetTimestampBuffer().Impl().GetNativeBuffer(),
+                                       firstQuery * sizeof(u64));
 }
 
-void DX12CommandList::BuildBLAS(RHIAccelerationStructure& as, RHIBuffer& scratchBuffer)
+void RHICommandList::BuildBLAS(RHIAccelerationStructure& as, RHIBuffer& scratchBuffer)
 {
+    auto& self = Impl();
     VEX_ASSERT(as.GetDesc().type == ASType::BottomLevel, "Invalid Acceleration Structure type...");
     // Build the BLAS.
     D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_DESC buildDesc{};
     buildDesc.Inputs = D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS{
         .Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL,
-        .Flags = ASBuildFlagsToDX12ASBuildFlags(as.GetDesc().buildFlags),
+        .Flags = dx12::ASBuildFlagsToDX12ASBuildFlags(as.GetDesc().buildFlags),
         .NumDescs = static_cast<u32>(as.Impl().GetGeometryDescs().size()),
         .DescsLayout = D3D12_ELEMENTS_LAYOUT_ARRAY,
         .pGeometryDescs = as.Impl().GetGeometryDescs().data(),
@@ -803,20 +854,21 @@ void DX12CommandList::BuildBLAS(RHIAccelerationStructure& as, RHIBuffer& scratch
     buildDesc.DestAccelerationStructureData = as.GetRHIBuffer().Impl().GetGPUVirtualAddress();
     // TODO(https://trello.com/c/LIEtASpP): handle BLAS update.
     buildDesc.SourceAccelerationStructureData = NULL;
-    commandList->BuildRaytracingAccelerationStructure(&buildDesc, 0, nullptr);
+    self.commandList->BuildRaytracingAccelerationStructure(&buildDesc, 0, nullptr);
 }
 
-void DX12CommandList::BuildTLAS(RHIAccelerationStructure& as,
-                                RHIBuffer& scratchBuffer,
-                                RHIBuffer& uploadBuffer,
-                                const RHITLASBuildDesc& desc)
+void RHICommandList::BuildTLAS(RHIAccelerationStructure& as,
+                               RHIBuffer& scratchBuffer,
+                               RHIBuffer& uploadBuffer,
+                               const RHITLASBuildDesc& desc)
 {
+    auto& self = Impl();
     VEX_ASSERT(as.GetDesc().type == ASType::TopLevel, "Invalid Acceleration Structure type...");
 
     D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_DESC buildDesc = {};
     buildDesc.Inputs = D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS{
         .Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL,
-        .Flags = ASBuildFlagsToDX12ASBuildFlags(as.GetDesc().buildFlags),
+        .Flags = dx12::ASBuildFlagsToDX12ASBuildFlags(as.GetDesc().buildFlags),
         .NumDescs = static_cast<u32>(desc.instances.size()),
         .DescsLayout = D3D12_ELEMENTS_LAYOUT_ARRAY,
         .InstanceDescs = uploadBuffer.Impl().GetGPUVirtualAddress(),
@@ -825,12 +877,21 @@ void DX12CommandList::BuildTLAS(RHIAccelerationStructure& as,
     buildDesc.DestAccelerationStructureData = as.GetRHIBuffer().Impl().GetGPUVirtualAddress();
     // TODO(https://trello.com/c/LIEtASpP): handle TLAS update.
     buildDesc.SourceAccelerationStructureData = NULL;
-    commandList->BuildRaytracingAccelerationStructure(&buildDesc, 0, nullptr);
+    self.commandList->BuildRaytracingAccelerationStructure(&buildDesc, 0, nullptr);
 }
 
-RHIScopedGPUEvent DX12CommandList::CreateScopedMarker(const char* label, std::array<float, 3> labelColor)
+void RHICommandList::EmitBeginEvent(const char* label, std::array<float, 3> color)
 {
-    return { *this, label, labelColor };
+    PIXBeginEvent(Impl().commandList.Get(),
+                  PIX_COLOR(static_cast<BYTE>(color[0] * 255.0f),
+                            static_cast<BYTE>(color[1] * 255.0f),
+                            static_cast<BYTE>(color[2] * 255.0f)),
+                  label);
 }
 
-} // namespace vex::dx12
+void RHICommandList::EmitEndEvent()
+{
+    PIXEndEvent(Impl().commandList.Get());
+}
+
+} // namespace vex

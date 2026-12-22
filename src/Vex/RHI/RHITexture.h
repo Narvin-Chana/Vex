@@ -1,11 +1,11 @@
 #pragma once
 
+#include <Vex/Core/Texture.h>
+#include <Vex/Core/ViewDesc.h>
+
 #include <Vex/RHI/MemoryAllocation.h>
-#include <Vex/RHI/RHIBarrier.h>
-#include <Vex/RHI/RHIBindings.h>
 #include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHIObject.h>
-#include <Vex/RHI/Texture.h>
 
 namespace vex
 {
@@ -44,15 +44,6 @@ protected:
     TextureDesc desc{};
     RHIAllocator* allocator{};
     Allocation allocation;
-};
-
-struct RHITextureState
-{
-    BarrierSync sync = BarrierSync::None;
-    BarrierAccess access = BarrierAccess::NoAccess;
-    TextureLayout layout = TextureLayout::Undefined;
-
-    constexpr bool operator==(const RHITextureState&) const = default;
 };
 
 } // namespace vex

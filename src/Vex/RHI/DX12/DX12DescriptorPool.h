@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Vex/Core/Utility/NonNullPtr.h>
+
 #include <Vex/RHI/RHIDescriptorPool.h>
 
 #include <Vex/RHI/DX12/DX12DescriptorHeap.h>
@@ -7,16 +9,12 @@
 
 namespace vex::dx12
 {
+struct DX12GPUContext;
 
-class DX12DescriptorPool final : public RHIDescriptorPoolBase
+class DX12DescriptorPool final : public RHIDescriptorPool
 {
 public:
-    DX12DescriptorPool(ComPtr<DX12Device>& device);
-
-    virtual BindlessHandle CreateBindlessSampler(const BindlessTextureSampler& textureSampler) override;
-    virtual void FreeBindlessSampler(BindlessHandle handle) override;
-
-    virtual void CopyNullDescriptor(DescriptorType descriptorType, u32 slotIndex) override;
+    explicit DX12DescriptorPool(NonNullPtr<DX12GPUContext> ctx);
 
     void CopyDescriptor(BindlessHandle handle, CD3DX12_CPU_DESCRIPTOR_HANDLE descriptor);
     CD3DX12_CPU_DESCRIPTOR_HANDLE GetCPUDescriptor(BindlessHandle handle);
@@ -32,21 +30,24 @@ public:
         return samplerHeap.GetNativeDescriptorHeap();
     }
 
-private:
     CD3DX12_CPU_DESCRIPTOR_HANDLE GetNullResourceDescriptor();
     CD3DX12_CPU_DESCRIPTOR_HANDLE GetNullSamplerDescriptor();
 
-    ComPtr<DX12Device> device;
+    NonNullPtr<DX12GPUContext> ctx;
 
-    DX12DescriptorHeap<DX12HeapType::CBV_SRV_UAV, HeapFlags::SHADER_VISIBLE> gpuHeap;
-    DX12DescriptorHeap<DX12HeapType::SAMPLER, HeapFlags::SHADER_VISIBLE> samplerHeap;
+    DX12DescriptorHeap<DX12HeapType::CBV_SRV_UAV, DX12HeapFlags::SHADER_VISIBLE> gpuHeap;
+    DX12DescriptorHeap<DX12HeapType::SAMPLER, DX12HeapFlags::SHADER_VISIBLE> samplerHeap;
 
     // Used to store a single null descriptor, useful for avoiding invalid texture usage (and avoiding gpu hangs) if a
     // shader ever tries to access an invalid resource.
-    DX12DescriptorHeap<DX12HeapType::CBV_SRV_UAV, HeapFlags::NONE> nullHeap;
-    DX12DescriptorHeap<DX12HeapType::SAMPLER, HeapFlags::NONE> samplerNullHeap;
-
-    friend class DX12CommandList;
+    DX12DescriptorHeap<DX12HeapType::CBV_SRV_UAV, DX12HeapFlags::NONE> nullHeap;
+    DX12DescriptorHeap<DX12HeapType::SAMPLER, DX12HeapFlags::NONE> samplerNullHeap;
 };
 
 } // namespace vex::dx12
+
+template <>
+struct vex::RHIImplType<vex::RHIDescriptorPool>
+{
+    using Type = dx12::DX12DescriptorPool;
+};

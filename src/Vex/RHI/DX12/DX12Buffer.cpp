@@ -1,21 +1,22 @@
 ﻿#include "DX12Buffer.h"
 
+#include <Vex/Core/Buffer.h>
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Platform/Platform.h>
 #include <Vex/Core/Utility/ByteUtils.h>
 #include <VexMacros.h>
 
-#include <Vex/RHI/Buffer.h>
-#include <Vex/RHI/PhysicalDevice.h>
-#include <Vex/RHI/RHIImpl/RHIAllocator.h>
-#include <Vex/RHI/RHIImpl/RHIDescriptorPool.h>
+#include <Vex/RHI/DX12/DX12Allocator.h>
+#include <Vex/RHI/DX12/DX12DescriptorPool.h>
+#include <Vex/RHI/DX12/DX12GPUContext.h>
+#include <Vex/RHI/DX12/DX12PhysicalDevice.h>
 
 namespace vex::dx12
 {
 
-DX12Buffer::DX12Buffer(ComPtr<DX12Device>& device, RHIAllocator& allocator, const BufferDesc& desc)
+DX12Buffer::DX12Buffer(NonNullPtr<DX12GPUContext> ctx, RHIAllocator& allocator, const BufferDesc& desc)
     : RHIBuffer(allocator, desc)
-    , device(device)
+    , ctx(ctx)
 {
     u64 size = desc.byteSize;
     u64 forcedAlignment = 0;
@@ -71,24 +72,24 @@ DX12Buffer::DX12Buffer(ComPtr<DX12Device>& device, RHIAllocator& allocator, cons
         heapProps = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_DEFAULT);
     }
 
-#if VEX_USE_CUSTOM_RESOURCE_ALLOCATOR
     // Use tight alignment if available to reduce alignment padding costs.
-    if (GPhysicalDevice->SupportsTightAlignment())
+    if (VEX_USE_CUSTOM_RESOURCE_ALLOCATOR && ctx->physicalDevice->SupportsTightAlignment())
     {
         bufferDesc.Flags |= D3D12_RESOURCE_FLAG_USE_TIGHT_ALIGNMENT;
     }
 
-    allocation = allocator.AllocateResource(buffer, bufferDesc, desc.memoryLocality, forcedAlignment);
+#if VEX_USE_CUSTOM_RESOURCE_ALLOCATOR
+    allocation = allocator.Impl().AllocateResource(buffer, bufferDesc, desc.memoryLocality, forcedAlignment);
 #else
-    chk << device->CreateCommittedResource3(&heapProps,
-                                            D3D12_HEAP_FLAG_NONE,
-                                            &bufferDesc,
-                                            D3D12_BARRIER_LAYOUT_UNDEFINED,
-                                            nullptr,
-                                            nullptr,
-                                            0,
-                                            nullptr,
-                                            IID_PPV_ARGS(&buffer));
+    chk << ctx->device->CreateCommittedResource3(&heapProps,
+                                                 D3D12_HEAP_FLAG_NONE,
+                                                 &bufferDesc,
+                                                 D3D12_BARRIER_LAYOUT_UNDEFINED,
+                                                 nullptr,
+                                                 nullptr,
+                                                 0,
+                                                 nullptr,
+                                                 IID_PPV_ARGS(&buffer));
 #endif
 
     if (IsMappable())
@@ -99,14 +100,15 @@ DX12Buffer::DX12Buffer(ComPtr<DX12Device>& device, RHIAllocator& allocator, cons
             .End = desc.byteSize,
         };
         chk << buffer->Map(0, &range, &ptr);
-        mappedData = std::span<byte>{ static_cast<byte*>(ptr), range.End };
+        mappedData = std::span{ static_cast<byte*>(ptr), range.End };
         // The buffer will remain mapped until destruction, where DX12 cleanup will automatically unmap.
         // Meaning we don't have to ever call Unmap.
     }
 
-#if !VEX_SHIPPING
-    chk << buffer->SetName(PlatformUtil::StringToWString(std::format("Buffer: {}", desc.name)).data());
-#endif
+    if (ctx->settings->creation.enableNamedGPUResources)
+    {
+        chk << buffer->SetName(PlatformUtil::StringToWString(std::format("Buffer: {}", desc.name)).data());
+    }
 }
 
 D3D12_VERTEX_BUFFER_VIEW DX12Buffer::GetVertexBufferView(const BufferViewDesc& view) const
@@ -150,8 +152,7 @@ void RHIBuffer::AllocateBindlessHandle(RHIDescriptorPool& descriptorPool,
                                        const BufferViewDesc& viewDesc)
 {
     auto& self = Impl();
-    auto& device = self.device;
-    auto& buffer = self.buffer;
+    auto& device = self.ctx->device;
 
     BufferBindingUsage usage = viewDesc.usage;
     const bool isCBV = usage == BufferBindingUsage::UniformBuffer;
@@ -165,7 +166,7 @@ void RHIBuffer::AllocateBindlessHandle(RHIDescriptorPool& descriptorPool,
                "buffer should be an Acceleration Structure.",
                desc.name);
 
-    auto cpuHandle = descriptorPool.GetCPUDescriptor(handle);
+    auto cpuHandle = descriptorPool.Impl().GetCPUDescriptor(handle);
 
     if (isCBV)
     {
@@ -173,7 +174,7 @@ void RHIBuffer::AllocateBindlessHandle(RHIDescriptorPool& descriptorPool,
                   "DX12 requires that constant buffer locations be aligned to 256. If you want more precise offsets, "
                   "use a raw ByteAddressBuffer to access your resource!");
         D3D12_CONSTANT_BUFFER_VIEW_DESC cbvDesc{};
-        cbvDesc.BufferLocation = buffer->GetGPUVirtualAddress() + viewDesc.region.byteOffset;
+        cbvDesc.BufferLocation = self.buffer->GetGPUVirtualAddress() + viewDesc.region.byteOffset;
         cbvDesc.SizeInBytes =
             ByteUtil::AlignUp<u64>(viewDesc.region.GetByteSize(desc), D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT);
         device->CreateConstantBufferView(&cbvDesc, cpuHandle);
@@ -206,7 +207,7 @@ void RHIBuffer::AllocateBindlessHandle(RHIDescriptorPool& descriptorPool,
             break;
         }
 
-        device->CreateShaderResourceView(buffer.Get(), &srvDesc, cpuHandle);
+        device->CreateShaderResourceView(self.buffer.Get(), &srvDesc, cpuHandle);
     }
     else if (isAccelerationStructure)
     {
@@ -246,7 +247,7 @@ void RHIBuffer::AllocateBindlessHandle(RHIDescriptorPool& descriptorPool,
             break;
         }
 
-        device->CreateUnorderedAccessView(buffer.Get(), nullptr, &uavDesc, cpuHandle);
+        device->CreateUnorderedAccessView(self.buffer.Get(), nullptr, &uavDesc, cpuHandle);
     }
 }
 

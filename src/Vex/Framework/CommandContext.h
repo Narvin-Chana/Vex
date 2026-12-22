@@ -6,7 +6,13 @@
 #include <unordered_set>
 #include <vector>
 
+#include <Vex/Core/Barrier.h>
 #include <Vex/Core/Containers/Span.h>
+#include <Vex/Core/DrawHelpers.h>
+#include <Vex/Core/Query.h>
+#include <Vex/Core/QueueType.h>
+#include <Vex/Core/ResourceCopy.h>
+#include <Vex/Core/ShaderView.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/MagicEnum.h>
 #include <Vex/Core/Utility/MovablePtr.h>
@@ -17,14 +23,7 @@
 #include <Vex/Framework/ScopedGPUEvent.h>
 #include <Vex/Framework/TextureStateMap.h>
 
-#include <Vex/RHI/QueueType.h>
-#include <Vex/RHI/RHIBarrier.h>
-#include <Vex/RHI/RHIBindings.h>
 #include <Vex/RHI/RHIFwd.h>
-#include <Vex/RHI/RHIPipelineState.h>
-#include <Vex/RHI/RHITimestampQueryPool.h>
-#include <Vex/RHI/ResourceCopy.h>
-#include <Vex/RHI/ShaderView.h>
 
 namespace vex
 {
@@ -32,6 +31,9 @@ struct TraceRaysDesc;
 struct RayTracingShaderCollection;
 
 class Graphics;
+struct RHIBufferBarrier;
+struct RHIDrawResources;
+struct RHITextureBarrier;
 struct ConstantBinding;
 struct ResourceBinding;
 struct Texture;
@@ -48,8 +50,8 @@ public:
     ~CommandContext();
     CommandContext(const CommandContext&) = delete;
     CommandContext& operator=(const CommandContext&) = delete;
-    CommandContext(CommandContext&&) = default;
-    CommandContext& operator=(CommandContext&&) = default;
+    CommandContext(CommandContext&&);
+    CommandContext& operator=(CommandContext&&);
 
     [[nodiscard]] QueueType GetQueue() const;
 
@@ -237,10 +239,6 @@ public:
 
     // ---------------------------------------------------------------------------------------------------------------
 
-    // Returns the RHI command list associated with this context allowing for access to the native
-    // CommandList/CommandContext (you should avoid using this unless you know what you are doing).
-    RHICommandList& GetRHICommandList() const;
-
 private:
     static constexpr u64 BarrierSyncCount = std::to_underlying(BarrierSync::Clear) + 1;
     using BarrierSyncMask = std::bitset<BarrierSyncCount>;
@@ -301,7 +299,7 @@ private:
     std::vector<Texture> temporaryTextures;
     std::vector<AccelerationStructure> temporaryAccelerationStructures;
     std::vector<CleanupVariant> temporaryResources;
-    std::vector<RHIDeferredRelease> deferredReleases;
+    std::vector<std::unique_ptr<RHIObject>> deferredReleases;
 
     // Tokens of the readbacks enqueued by this command context. We update them once the command list is submitted.
     std::vector<ReadbackSubmissionToken> readbackSubmissionTokens;
@@ -326,6 +324,7 @@ private:
     bool hasInitializedScissor = false;
 
     friend class Graphics;
+    friend struct NativeAccess;
 };
 
 } // namespace vex

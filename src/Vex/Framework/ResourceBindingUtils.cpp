@@ -3,6 +3,10 @@
 #include <Vex/Core/Utility/Visitor.h>
 #include <Vex/Framework/Graphics.h>
 
+#include <Vex/RHI/RHIAccelerationStructure.h>
+#include <Vex/RHI/RHIBuffer.h>
+#include <Vex/RHI/RHITexture.h>
+
 namespace vex
 {
 

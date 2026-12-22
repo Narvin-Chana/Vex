@@ -9,28 +9,40 @@
 #include <Vex/Core/Utility/ByteUtils.h>
 #include <Vex/Core/Utility/Visitor.h>
 #include <Vex/Framework/CommandContext.h>
+#include <Vex/Framework/PipelineStateCache.h>
 #include <Vex/Framework/ResourceBindingUtils.h>
 #include <Vex/Framework/ResourceCleanup.h>
 #include <Vex/Framework/Validation.h>
 #include <VexMacros.h>
 
-#include <Vex/RHI/PhysicalDevice.h>
+#include <Vex/RHI/RHI.h>
 #include <Vex/RHI/RHIAccelerationStructure.h>
+#include <Vex/RHI/RHIAllocator.h>
 #include <Vex/RHI/RHIBarrier.h>
+#include <Vex/RHI/RHIBindings.h>
 #include <Vex/RHI/RHIBuffer.h>
-#include <Vex/RHI/RHIImpl/RHI.h>
-#include <Vex/RHI/RHIImpl/RHICommandList.h>
-#include <Vex/RHI/RHIImpl/RHIResourceLayout.h>
+#include <Vex/RHI/RHICommandList.h>
+#include <Vex/RHI/RHICommandPool.h>
+#include <Vex/RHI/RHIDescriptorPool.h>
+#include <Vex/RHI/RHIObject.h>
 #include <Vex/RHI/RHIPhysicalDevice.h>
-#include <Vex/RHI/RHIScopedGPUEvent.h>
+#include <Vex/RHI/RHIResourceLayout.h>
+#include <Vex/RHI/RHISwapChain.h>
 #include <Vex/RHI/RHITexture.h>
+#include <Vex/RHI/RHITimestampQueryPool.h>
 
 namespace vex
 {
 
 Graphics::Graphics(const GraphicsCreateDesc& desc)
     : desc(desc)
-    , rhi(desc.platformWindow.windowHandle, desc.enableGPUDebugLayer, desc.enableGPUBasedValidation)
+    , rhi(CreateRHI({
+          .windowHandle = desc.platformWindow.windowHandle,
+          .creation = { .enableGPUDebugLayer = desc.enableGPUDebugLayer,
+                        .enableGPUBasedValidation = desc.enableGPUBasedValidation,
+                        .enableNamedGPUResources = desc.enableNamedGPUResources },
+          .specifiedDevice = desc.specifiedDevice,
+      }))
     , textureRegistry(DefaultRegistrySize)
     , bufferRegistry(DefaultRegistrySize)
 {
@@ -51,51 +63,6 @@ Graphics::Graphics(const GraphicsCreateDesc& desc)
     }
     VEX_LOG(Info, "Running Vex in {}", vexTargetName);
 
-    if (GPhysicalDevice)
-    {
-        VEX_LOG(Fatal, "Cannot launch multiple instances of Vex...");
-    }
-
-    std::vector<std::unique_ptr<RHIPhysicalDevice>> physicalDevices = RHI::EnumeratePhysicalDevices();
-    if (physicalDevices.empty())
-    {
-        VEX_LOG(Fatal,
-                "The underlying graphics API was unable to find at least one physical device. Most likely due to not "
-                "having Vex required features (see Vex documentation for required features)");
-    }
-
-    if (desc.specifiedDevice)
-    {
-        auto it = std::ranges::find_if(physicalDevices,
-                                       [&](const std::unique_ptr<RHIPhysicalDevice>& device)
-                                       { return device->info == *desc.specifiedDevice; });
-        if (it != physicalDevices.end())
-        {
-            GPhysicalDevice = std::move(*it);
-        }
-        else
-        {
-            VEX_LOG(Fatal,
-                    "Provided device to graphics was not found internally. The device specified should be valid when "
-                    "creating the Graphics.");
-        }
-    }
-
-    if (!GPhysicalDevice)
-    {
-        // Obtain the best physical device.
-        std::ranges::sort(physicalDevices, [](const auto& l, const auto& r) { return *l > *r; });
-
-        GPhysicalDevice = std::move(physicalDevices[0]);
-    }
-
-#if !VEX_SHIPPING
-    GPhysicalDevice->DumpPhysicalDeviceInfo();
-#endif
-
-    // Initializes RHI which includes creating logical device and swapchain (if applicable).
-    rhi.Init();
-
     if (desc.useSwapChain)
     {
         VEX_LOG(Info,
@@ -108,21 +75,19 @@ Graphics::Graphics(const GraphicsCreateDesc& desc)
         VEX_LOG(Info, "Created headless graphics backend.");
     }
 
-    commandPool.emplace(rhi.CreateCommandPool());
+    commandPool = rhi->CreateCommandPool();
 
-    descriptorPool = rhi.CreateDescriptorPool();
+    descriptorPool = rhi->CreateDescriptorPool();
 
-    psCache.emplace(rhi, *descriptorPool);
+    psCache = std::make_unique<PipelineStateCache>(*rhi, *descriptorPool);
 
-    allocator = rhi.CreateAllocator();
+    allocator = rhi->CreateAllocator();
 
-    queryPool = rhi.CreateTimestampQueryPool(*allocator);
-
-    GEnableGPUScopedEvents = desc.enableGPUDebugLayer;
+    queryPool = rhi->CreateTimestampQueryPool(*allocator);
 
     if (desc.useSwapChain)
     {
-        swapChain.emplace(rhi.CreateSwapChain(this->desc.swapChainDesc, desc.platformWindow));
+        swapChain = rhi->CreateSwapChain(this->desc.swapChainDesc, desc.platformWindow);
 
         RecreatePresentTextures();
     }
@@ -134,10 +99,6 @@ Graphics::~Graphics()
     FlushGPU();
 
     allocator.reset();
-
-    // Clear the global physical device.
-    GPhysicalDevice = nullptr;
-    GEnableGPUScopedEvents = false;
 }
 
 void Graphics::Present(Span<const SyncToken> dependencies)
@@ -150,7 +111,7 @@ void Graphics::Present(Span<const SyncToken> dependencies)
     // Make sure the ((n - FRAME_BUFFERING) % FRAME_BUFFERING) present has finished before presenting anew.
     // TODO: Reasses the necessity of this
     // See: https://trello.com/c/E3ipWUc7
-    rhi.WaitForTokenOnCPU(presentTokens[currentFrameIndex]);
+    rhi->WaitForTokenOnCPU(presentTokens[currentFrameIndex]);
 
     if (std::unique_ptr<RHITexture> backBuffer = swapChain->AcquireBackBuffer(currentFrameIndex))
     {
@@ -225,11 +186,11 @@ void Graphics::Present(Span<const SyncToken> dependencies)
         cmdList->EmitBarriers({}, { backBufferBarrier, presentTextureBarrier }, {});
         cmdList->Close();
 
-        presentTokens[currentFrameIndex] = swapChain->Present(currentFrameIndex, rhi, cmdList, dependencies);
+        presentTokens[currentFrameIndex] = swapChain->Present(currentFrameIndex, *rhi, cmdList, dependencies);
         commandPool->OnCommandListsSubmitted({ &cmdList, 1 }, { &presentTokens[currentFrameIndex], 1 });
 
         // Certain swapchains reset the state of the backbuffer to Undefined after presenting.
-        if (GPhysicalDevice->HasCapability(Capability::PresentResetsBackBufferToUndefined))
+        if (rhi->GetPhysicalDevice().HasCapability(Capability::PresentResetsBackBufferToUndefined))
         {
             backBufferState.SetUniform({ BarrierSync::None, BarrierAccess::NoAccess, TextureLayout::Undefined });
         }
@@ -268,7 +229,7 @@ CommandContext Graphics::CreateCommandContext(QueueType queueType)
 
 Texture Graphics::CreateTexture(const TextureDesc& textureDesc)
 {
-    ValidateTextureDescription(textureDesc);
+    ValidationUtil::ValidateTextureDesc(textureDesc);
     TextureDesc texDesc = textureDesc;
 
     if (textureDesc.mips == 0)
@@ -278,7 +239,7 @@ Texture Graphics::CreateTexture(const TextureDesc& textureDesc)
     }
 
     Texture texture{
-        .handle = textureRegistry.AllocateElement(rhi.CreateTexture(*allocator, texDesc)),
+        .handle = textureRegistry.AllocateElement(rhi->CreateTexture(*allocator, texDesc)),
         .desc = std::move(texDesc),
     };
     pendingInitializations.push_back(texture);
@@ -293,14 +254,14 @@ void Graphics::DestroyTexture(const Texture& texture)
     }
     EnqueueCPUWork([&, rhiTexture = *textureRegistry.ExtractElement(texture.handle)]() mutable
                    { CleanupResource(std::move(rhiTexture), *descriptorPool); },
-                   rhi.GetMostRecentSyncTokenPerQueue());
+                   rhi->GetMostRecentSyncTokenPerQueue());
 }
 
 Buffer Graphics::CreateBuffer(const BufferDesc& bufferDesc)
 {
-    ValidateBufferDesc(bufferDesc);
+    ValidationUtil::ValidateBufferDesc(bufferDesc);
 
-    return Buffer{ .handle = bufferRegistry.AllocateElement(rhi.CreateBuffer(*allocator, bufferDesc)),
+    return Buffer{ .handle = bufferRegistry.AllocateElement(rhi->CreateBuffer(*allocator, bufferDesc)),
                    .desc = std::move(bufferDesc) };
 }
 
@@ -312,15 +273,15 @@ void Graphics::DestroyBuffer(const Buffer& buffer)
     }
     EnqueueCPUWork([&, rhiBuffer = *bufferRegistry.ExtractElement(buffer.handle)]() mutable
                    { CleanupResource(std::move(rhiBuffer), *descriptorPool); },
-                   rhi.GetMostRecentSyncTokenPerQueue());
+                   rhi->GetMostRecentSyncTokenPerQueue());
 }
 
 AccelerationStructure Graphics::CreateAccelerationStructure(const AccelerationStructureDesc& asDesc)
 {
-    VEX_CHECK(GPhysicalDevice->IsFeatureSupported(Feature::RayTracing),
+    VEX_CHECK(rhi->GetPhysicalDevice().IsFeatureSupported(Feature::RayTracing),
               "Your GPU does not support ray tracing, unable to create an acceleration structure!");
     return {
-        .handle = accelerationStructureRegistry.AllocateElement(rhi.CreateAS(asDesc)),
+        .handle = accelerationStructureRegistry.AllocateElement(rhi->CreateAS(asDesc)),
         .desc = asDesc,
     };
 }
@@ -333,7 +294,7 @@ void Graphics::DestroyAccelerationStructure(const AccelerationStructure& acceler
     }
     EnqueueCPUWork([&, rhiAS = *accelerationStructureRegistry.ExtractElement(accelerationStructure.handle)]() mutable
                    { CleanupResource(std::move(rhiAS), *descriptorPool); },
-                   rhi.GetMostRecentSyncTokenPerQueue());
+                   rhi->GetMostRecentSyncTokenPerQueue());
 }
 
 MappedMemory Graphics::MapResource(const Buffer& buffer)
@@ -346,7 +307,7 @@ MappedMemory Graphics::MapResource(const Buffer& buffer)
         VEX_LOG(Fatal, "A non CPU-visible buffer cannot be mapped to.");
     }
 
-    return MappedMemory{ rhiBuffer };
+    return MappedMemory{ rhiBuffer.GetMappedData() };
 }
 
 BindlessHandle Graphics::GetBindlessHandle(const TextureBinding& bindlessResource)
@@ -413,7 +374,7 @@ void Graphics::SetStaticSamplers(Span<const StaticTextureSampler> staticSamplers
 #if VEX_TRACK_COMMAND_CONTEXT_COUNTS
     VEX_CHECK(openCommandContextCount == 0, "SetStaticSamplers must be called while no CommandContext is open.");
 #endif
-    std::vector<RHIDeferredRelease> deferredReleases;
+    std::vector<std::unique_ptr<RHIObject>> deferredReleases;
     psCache->resourceLayout->SetStaticSamplers(staticSamplers, deferredReleases);
     DeferDestruction(std::move(deferredReleases));
 }
@@ -449,11 +410,11 @@ std::vector<SyncToken> Graphics::Submit(Span<CommandContext> commandContexts, Sp
     {
         std::vector<SyncToken> finalDependencies{ dependencies.begin(), dependencies.end() };
         finalDependencies.push_back(pendingInitializationToken.value());
-        tokens = rhi.Submit(cmdLists, finalDependencies);
+        tokens = rhi->Submit(cmdLists, finalDependencies);
     }
     else
     {
-        tokens = rhi.Submit(cmdLists, dependencies);
+        tokens = rhi->Submit(cmdLists, dependencies);
     }
 
     // Collect the temporary resources of all command contexts in this phase.
@@ -489,7 +450,7 @@ std::vector<SyncToken> Graphics::Submit(Span<CommandContext> commandContexts, Sp
         {
             phaseTemporaryResources.push_back(std::move(resource));
         }
-        for (RHIDeferredRelease& deferredRelease : ctx.deferredReleases)
+        for (std::unique_ptr<RHIObject>& deferredRelease : ctx.deferredReleases)
         {
             phaseTemporaryResources.push_back(std::move(deferredRelease));
         }
@@ -519,7 +480,7 @@ std::vector<SyncToken> Graphics::Submit(Span<CommandContext> commandContexts, Sp
 bool Graphics::IsTokenComplete(const SyncToken& token) const
 {
     VEX_CHECK(token.IsValid(), "Cannot check the completion of an invalid sync token.");
-    return rhi.IsTokenComplete(token);
+    return rhi->IsTokenComplete(token);
 }
 
 bool Graphics::AreTokensComplete(Span<const SyncToken> tokens) const
@@ -537,7 +498,7 @@ bool Graphics::AreTokensComplete(Span<const SyncToken> tokens) const
 void Graphics::WaitForTokenOnCPU(const SyncToken& syncToken)
 {
     VEX_CHECK(syncToken.IsValid(), "Cannot wait on an invalid sync token.");
-    rhi.WaitForTokenOnCPU(syncToken);
+    rhi->WaitForTokenOnCPU(syncToken);
 
     Cleanup();
 }
@@ -546,7 +507,7 @@ void Graphics::FlushGPU()
 {
     VEX_LOG(Info, "Forcing a GPU flush...");
 
-    rhi.FlushGPU();
+    rhi->FlushGPU();
 
     Cleanup();
 
@@ -622,7 +583,17 @@ Texture Graphics::GetCurrentPresentTexture()
 
 bool Graphics::IsRayTracingSupported() const
 {
-    return GPhysicalDevice->IsFeatureSupported(Feature::RayTracing);
+    return rhi->GetPhysicalDevice().IsFeatureSupported(Feature::RayTracing);
+}
+
+DeviceRuntimeSettings& Graphics::GetRuntimeSettings()
+{
+    return rhi->GetRuntimeSettings();
+}
+
+std::vector<PhysicalDeviceInfo> Graphics::GetSupportedDevices()
+{
+    return RHI::GetSupportedDevices();
 }
 
 std::expected<Query, QueryStatus> Graphics::GetTimestampValue(const QueryHandle handle)
@@ -631,20 +602,14 @@ std::expected<Query, QueryStatus> Graphics::GetTimestampValue(const QueryHandle 
     return queryPool->GetQueryData(handle);
 }
 
-std::vector<PhysicalDeviceInfo> Graphics::GetSupportedDevices()
-{
-    std::vector<std::unique_ptr<RHIPhysicalDevice>> devices = RHI::EnumeratePhysicalDevices();
-
-    std::vector<PhysicalDeviceInfo> infos(devices.size());
-    std::ranges::transform(devices,
-                           infos.begin(),
-                           [](const std::unique_ptr<RHIPhysicalDevice>& device) { return device->info; });
-    return infos;
-}
-
 void Graphics::EnqueueCPUWork(CPUCallback&& callback, Span<const SyncToken> tokens)
 {
     pendingCPUWork.emplace_back(std::move(callback), std::vector<SyncToken>{ tokens.begin(), tokens.end() });
+}
+
+std::array<SyncToken, QueueTypes::Count> Graphics::GetMostRecentSyncTokens() const
+{
+    return rhi->GetMostRecentSyncTokenPerQueue();
 }
 
 void Graphics::ExecuteCPUWork()
@@ -708,7 +673,7 @@ std::optional<SyncToken> Graphics::FlushPendingInitializations(Span<const Comman
             // default global state.
             ctx.textureStates[texture.handle].Set(texture.desc,
                                                   {},
-                                                  RHITextureState{
+                                                  TextureState{
                                                       .layout = TextureLayout::Undefined,
                                                   });
 
@@ -734,7 +699,7 @@ std::optional<SyncToken> Graphics::FlushPendingInitializations(Span<const Comman
 
     pendingInitializations.erase(texturesToInitialize.begin(), texturesToInitialize.end());
 
-    auto token = rhi.Submit({ *ctx.cmdList }, {})[0];
+    auto token = rhi->Submit({ *ctx.cmdList }, {})[0];
     commandPool->OnCommandListsSubmitted({ *ctx.cmdList }, { token });
 
     return token;
@@ -845,36 +810,6 @@ void Graphics::RecreatePresentTextures()
         presentTextures[presentTextureIndex] = CreateTexture(presentTextureDesc);
         // Present texture will be initialized when pendingInitializations are flushed on next submit.
     }
-}
-
-RHIAccessor::RHIAccessor(Graphics& graphics)
-    : graphics{ &graphics }
-{
-}
-
-RHI& RHIAccessor::GetRHI() const
-{
-    return graphics->rhi;
-}
-
-RHIDescriptorPool& RHIAccessor::GetDescriptorPool() const
-{
-    return *graphics->descriptorPool;
-}
-
-RHITexture& RHIAccessor::GetTexture(const Texture& texture) const
-{
-    return graphics->GetRHITexture(texture.handle);
-}
-
-RHIResourceLayout& RHIAccessor::GetResourceLayout() const
-{
-    return graphics->psCache->resourceLayout.value();
-}
-
-RHIPhysicalDevice& RHIAccessor::GetPhysicalDevice() const
-{
-    return *GPhysicalDevice;
 }
 
 } // namespace vex

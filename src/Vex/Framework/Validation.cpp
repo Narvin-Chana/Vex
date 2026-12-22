@@ -1,15 +1,14 @@
 #include "Validation.h"
 
+#include <Vex/Core/Formats.h>
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Utility/Formattable.h>
 #include <VexMacros.h>
 
-#include <Vex/RHI/Formats.h>
-
 namespace vex
 {
 
-bool IsBindingUsageCompatibleWithBufferUsage(Flags<BufferUsage> usages, BufferBindingUsage bindingUsage)
+bool ValidationUtil::IsBindingUsageCompatibleWithBufferUsage(Flags<BufferUsage> usages, BufferBindingUsage bindingUsage)
 {
     if (bindingUsage == BufferBindingUsage::UniformBuffer)
     {
@@ -30,13 +29,15 @@ bool IsBindingUsageCompatibleWithBufferUsage(Flags<BufferUsage> usages, BufferBi
     return true;
 }
 
-void ValidateBufferDesc(const BufferDesc& desc)
+void ValidationUtil::ValidateBufferDesc(const BufferDesc& desc)
 {
     VEX_CHECK(!desc.name.empty(), "The buffer needs a name on creation.");
     VEX_CHECK(desc.byteSize != 0, "Buffer \"{}\" must have a size greater than 0", desc.name);
 }
 
-void ValidateBufferCopyDesc(const BufferDesc& srcDesc, const BufferDesc& dstDesc, const BufferCopyDesc& copyDesc)
+void ValidationUtil::ValidateBufferCopyDesc(const BufferDesc& srcDesc,
+                                            const BufferDesc& dstDesc,
+                                            const BufferCopyDesc& copyDesc)
 {
     VEX_CHECK(srcDesc.byteSize >= copyDesc.byteSize,
               "Invalid BufferCopyDesc for resources \"{}\" and \"{}\": The source buffer's byteSize should be at least "
@@ -51,7 +52,7 @@ void ValidateBufferCopyDesc(const BufferDesc& srcDesc, const BufferDesc& dstDesc
     ValidateBufferRegion(dstDesc, { copyDesc.dstOffset, copyDesc.byteSize });
 }
 
-void ValidateBufferRegion(const BufferDesc& desc, const BufferRegion& region)
+void ValidationUtil::ValidateBufferRegion(const BufferDesc& desc, const BufferRegion& region)
 {
     VEX_CHECK(region.byteOffset < desc.byteSize,
               "Invalid region for resource \"{}\": The buffer's offset ({}) cannot be larger than the "
@@ -73,7 +74,7 @@ void ValidateBufferRegion(const BufferDesc& desc, const BufferRegion& region)
     }
 }
 
-void ValidateSimpleBufferCopy(const BufferDesc& srcDesc, const BufferDesc& dstDesc)
+void ValidationUtil::ValidateSimpleBufferCopy(const BufferDesc& srcDesc, const BufferDesc& dstDesc)
 {
     VEX_CHECK(srcDesc.byteSize <= dstDesc.byteSize,
               "Source buffer must fit in destination buffer for simple copy: Source size: {}, Dest size: {}",
@@ -81,7 +82,7 @@ void ValidateSimpleBufferCopy(const BufferDesc& srcDesc, const BufferDesc& dstDe
               dstDesc.byteSize);
 }
 
-void ValidateTextureDescription(const TextureDesc& desc)
+void ValidationUtil::ValidateTextureDesc(const TextureDesc& desc)
 {
     VEX_CHECK(desc.width != 0,
               "Invalid Texture description for texture \"{}\": Cannot create a texture with a width of 0.",
@@ -122,7 +123,8 @@ void ValidateTextureDescription(const TextureDesc& desc)
     }
 }
 
-bool IsBindingUsageCompatibleWithUsage(Flags<TextureUsage> usages, TextureBindingUsage bindingUsage)
+bool ValidationUtil::IsBindingUsageCompatibleWithTextureUsage(Flags<TextureUsage> usages,
+                                                              TextureBindingUsage bindingUsage)
 {
     if (bindingUsage == TextureBindingUsage::ShaderRead)
     {
@@ -137,7 +139,7 @@ bool IsBindingUsageCompatibleWithUsage(Flags<TextureUsage> usages, TextureBindin
     return true;
 }
 
-void ValidateSubresource(const TextureDesc& desc, const TextureSubresource& subresource)
+void ValidationUtil::ValidateTextureSubresource(const TextureDesc& desc, const TextureSubresource& subresource)
 {
     VEX_CHECK(subresource.startMip < desc.mips,
               "Invalid subresource for resource \"{}\": The subresource's startMip ({}) cannot be larger than the "
@@ -203,9 +205,9 @@ void ValidateSubresource(const TextureDesc& desc, const TextureSubresource& subr
     }
 }
 
-void ValidateRegion(const TextureDesc& desc, const TextureRegion& region)
+void ValidationUtil::ValidateTextureRegion(const TextureDesc& desc, const TextureRegion& region)
 {
-    ValidateSubresource(desc, region.subresource);
+    ValidateTextureSubresource(desc, region.subresource);
 
     // If any of the extents is not set to GTextureExtentMax, we validate that the underlying subresource only has 1
     // mip! (this requires a span of regions, since the extent is only valid for one mip).
@@ -258,15 +260,17 @@ void ValidateRegion(const TextureDesc& desc, const TextureRegion& region)
     }
 }
 
-void ValidateCopyDesc(const TextureDesc& srcDesc, const TextureDesc& dstDesc, const TextureCopyDesc& copyDesc)
+void ValidationUtil::ValidateTextureCopyDesc(const TextureDesc& srcDesc,
+                                             const TextureDesc& dstDesc,
+                                             const TextureCopyDesc& copyDesc)
 {
-    ValidateRegion(srcDesc, copyDesc.srcRegion);
-    ValidateRegion(dstDesc, copyDesc.dstRegion);
+    ValidateTextureRegion(srcDesc, copyDesc.srcRegion);
+    ValidateTextureRegion(dstDesc, copyDesc.dstRegion);
     VEX_CHECK(copyDesc.srcRegion.extent == copyDesc.dstRegion.extent,
               "A texture copy's src and dst extents should match!");
 }
 
-void ValidateCompatibleTextureDescs(const TextureDesc& srcDesc, const TextureDesc& dstDesc)
+void ValidationUtil::ValidateSimpleTextureCopy(const TextureDesc& srcDesc, const TextureDesc& dstDesc)
 {
     VEX_CHECK(srcDesc.depthOrSliceCount == dstDesc.depthOrSliceCount && srcDesc.width == dstDesc.width &&
                   srcDesc.height == dstDesc.height && srcDesc.mips == dstDesc.mips &&
@@ -275,16 +279,16 @@ void ValidateCompatibleTextureDescs(const TextureDesc& srcDesc, const TextureDes
               "simple copy");
 }
 
-void ValidateTextureClear(const TextureDesc& desc,
-                          const TextureSubresource& subresource,
-                          Span<const TextureClearRect> clearRects)
+void ValidationUtil::ValidateTextureClear(const TextureDesc& desc,
+                                          const TextureSubresource& subresource,
+                                          Span<const TextureClearRect> clearRects)
 {
     VEX_CHECK(
         desc.usage & (TextureUsage::RenderTarget | TextureUsage::DepthStencil),
         "ClearUsage not supported on texture {}, it must be either usable as a render target or as a depth stencil!",
         desc.name);
 
-    ValidateSubresource(desc, subresource);
+    ValidateTextureSubresource(desc, subresource);
 
     if (!clearRects.empty())
     {
@@ -337,10 +341,10 @@ void ValidateTextureClear(const TextureDesc& desc,
     }
 }
 
-void ValidateViewTypeOverride(const TextureDesc& desc,
-                              const TextureSubresource& subresource,
-                              TextureUsage usage,
-                              TextureViewType viewTypeOverride)
+void ValidationUtil::ValidateTextureViewTypeOverride(const TextureDesc& desc,
+                                                     const TextureSubresource& subresource,
+                                                     TextureUsage usage,
+                                                     TextureViewType viewTypeOverride)
 {
     const bool isShaderRead = usage == TextureUsage::ShaderRead;
     switch (viewTypeOverride)
@@ -376,12 +380,12 @@ void ValidateViewTypeOverride(const TextureDesc& desc,
     }
 }
 
-void ValidateBufferTextureCopyDesc(const BufferDesc& srcDesc,
-                                   const TextureDesc& dstDesc,
-                                   const BufferTextureCopyDesc& copyDesc)
+void ValidationUtil::ValidateBufferTextureCopyDesc(const BufferDesc& srcDesc,
+                                                   const TextureDesc& dstDesc,
+                                                   const BufferTextureCopyDesc& copyDesc)
 {
     ValidateBufferRegion(srcDesc, copyDesc.bufferRegion);
-    ValidateRegion(dstDesc, copyDesc.textureRegion);
+    ValidateTextureRegion(dstDesc, copyDesc.textureRegion);
 }
 
 } // namespace vex

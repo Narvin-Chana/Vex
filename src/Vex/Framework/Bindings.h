@@ -3,19 +3,19 @@
 #include <optional>
 #include <variant>
 
+#include <Vex/Core/AccelerationStructure.h>
+#include <Vex/Core/Buffer.h>
 #include <Vex/Core/Containers/Span.h>
+#include <Vex/Core/GraphicsPipeline.h>
 #include <Vex/Core/Logger.h>
+#include <Vex/Core/Texture.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/Concepts.h>
 #include <Vex/Core/Utility/EnumFlags.h>
 #include <Vex/Framework/ResourceHandles.h>
 #include <VexMacros.h>
 
-#include <Vex/RHI/AccelerationStructure.h>
-#include <Vex/RHI/Buffer.h>
-#include <Vex/RHI/GraphicsPipeline.h>
 #include <Vex/RHI/RHIFwd.h>
-#include <Vex/RHI/Texture.h>
 
 namespace vex
 {
@@ -65,7 +65,7 @@ struct ConstantBinding
         return !data.empty();
     }
 
-    Span<const byte> GetDataChecked() const;
+    Span<const byte> GetDataChecked(u32 maxLocalConstantsByteSize) const;
 
     Span<const byte> data;
 };

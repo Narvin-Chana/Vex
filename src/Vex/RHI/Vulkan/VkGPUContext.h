@@ -1,4 +1,10 @@
-﻿#pragma once
+#pragma once
+
+#include <vector>
+
+#include <Vex/Core/DeviceSettings.h>
+#include <Vex/Core/Types.h>
+#include <Vex/Core/Utility/NonNullPtr.h>
 
 #include <Vex/RHI/Vulkan/VkHeaders.h>
 
@@ -6,15 +12,16 @@ namespace vex::vk
 {
 
 struct VkCommandQueue;
-struct VkFence;
+class VkPhysicalDevice;
 
 struct VkGPUContext
 {
-    ::vk::Device device;
-    ::vk::PhysicalDevice physDevice;
+    ::vk::UniqueDevice device;
+    NonNullPtr<VkPhysicalDevice> physicalDevice;
+    NonNullPtr<DeviceSettings> settings;
     ::vk::SurfaceKHR surface;
 
-    VkCommandQueue& graphicsPresentQueue;
+    NonNullPtr<VkCommandQueue> graphicsPresentQueue;
 
     std::vector<u32> queueFamilyIndices;
 };

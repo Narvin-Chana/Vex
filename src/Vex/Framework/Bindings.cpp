@@ -1,12 +1,10 @@
 #include "Bindings.h"
 
+#include <Vex/Core/GraphicsPipeline.h>
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Utility/Formattable.h>
 #include <Vex/Framework/Validation.h>
 #include <VexMacros.h>
-
-#include <Vex/RHI/GraphicsPipeline.h>
-#include <Vex/RHI/PhysicalDevice.h>
 
 namespace vex
 {
@@ -77,14 +75,14 @@ void ValidateBufferBinding(const BufferBinding& binding, Flags<BufferUsage> vali
     const auto& buffer = binding.buffer;
     const auto& usage = binding.usage;
 
-    ValidateBufferRegion(buffer.desc, binding.region);
+    ValidationUtil::ValidateBufferRegion(buffer.desc, binding.region);
 
     VEX_CHECK(buffer.desc.usage & validBufferUsageFlags,
               "Invalid binding for resource \"{}\": The specified buffer cannot be bound for this type of "
               "operation. Check the usage flags of your resource at creation.",
               buffer.desc.name);
 
-    VEX_CHECK(IsBindingUsageCompatibleWithBufferUsage(buffer.desc.usage, usage),
+    VEX_CHECK(ValidationUtil::IsBindingUsageCompatibleWithBufferUsage(buffer.desc.usage, usage),
               "Invalid binding for resource \"{}\": Binding usage must be compatible with buffer description "
               "usage.",
               buffer.desc.name);
@@ -141,7 +139,7 @@ void ValidateIndexBufferBinding(const IndexBufferBinding& binding)
 {
     const auto& buffer = binding.buffer;
 
-    ValidateBufferRegion(buffer.desc, binding.region);
+    ValidationUtil::ValidateBufferRegion(buffer.desc, binding.region);
 
     VEX_CHECK(
         buffer.desc.usage.IsSet(BufferUsage::IndexBuffer),
@@ -162,14 +160,14 @@ void ValidateTextureBinding(const TextureBinding& binding, Flags<TextureUsage> v
               "operation. Check the usage flags of your resource at creation.",
               texture.desc.name);
 
-    ValidateSubresource(texture.desc, binding.subresource);
+    ValidationUtil::ValidateTextureSubresource(texture.desc, binding.subresource);
 
     if (binding.viewTypeOverride)
     {
-        ValidateViewTypeOverride(texture.desc,
-                                 binding.subresource.Resolve(texture.desc),
-                                 static_cast<TextureUsage>(binding.usage),
-                                 *binding.viewTypeOverride);
+        ValidationUtil::ValidateTextureViewTypeOverride(texture.desc,
+                                                        binding.subresource.Resolve(texture.desc),
+                                                        static_cast<TextureUsage>(binding.usage),
+                                                        *binding.viewTypeOverride);
     }
 
     if (binding.isSRGB)
@@ -193,7 +191,7 @@ void ValidateTextureBinding(const TextureBinding& binding, Flags<TextureUsage> v
               texture.desc.name,
               texture.desc.format);
 
-    VEX_CHECK(IsBindingUsageCompatibleWithUsage(texture.desc.usage, binding.usage),
+    VEX_CHECK(ValidationUtil::IsBindingUsageCompatibleWithTextureUsage(texture.desc.usage, binding.usage),
               "Invalid binding for resource \"{}\": Binding usage must be compatible with texture description's"
               "usage.",
               texture.desc.name);
@@ -286,9 +284,8 @@ void ValidateDrawResourceBindings(const DrawResourceBinding& binding, bool hasPi
 
 } // namespace BindingUtil
 
-Span<const byte> ConstantBinding::GetDataChecked() const
+Span<const byte> ConstantBinding::GetDataChecked(u32 maxLocalConstantsByteSize) const
 {
-    const u32 maxLocalConstantsByteSize = GPhysicalDevice->GetMaxLocalConstantsByteSize();
     VEX_CHECK(data.size_bytes() <= maxLocalConstantsByteSize,
               "Cannot pass in more bytes as local constants versus what your platform allows. You passed in {} "
               "bytes, your graphics API allows for {} bytes.",

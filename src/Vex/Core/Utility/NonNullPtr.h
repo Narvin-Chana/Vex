@@ -1,6 +1,6 @@
 #pragma once
 
-#include <cstddef>
+#include <memory>
 
 #include <Vex/Core/Logger.h>
 #include <VexMacros.h>
@@ -28,6 +28,11 @@ public:
     NonNullPtr(T& ref)
         : ptr(&ref)
     {
+    }
+    NonNullPtr(const std::unique_ptr<T>& uniquePtr)
+    : ptr(uniquePtr.get())
+    {
+        VEX_ASSERT(ptr, "NonNullPtr was passed a nullptr!");
     }
     // This one could potentially be dangerous (although useful), still allowing it for now.
     explicit NonNullPtr(const T& ref)

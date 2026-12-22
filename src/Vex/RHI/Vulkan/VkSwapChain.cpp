@@ -4,18 +4,18 @@
 #include <utility>
 
 #include <Vex/Core/Platform/PlatformWindow.h>
+#include <Vex/Core/Synchronization.h>
 #include <Vex/Core/Utility/Formattable.h>
 
-#include <Vex/RHI/RHIImpl/RHI.h>
-#include <Vex/RHI/RHIImpl/RHICommandList.h>
-#include <Vex/RHI/RHIImpl/RHIFence.h>
-#include <Vex/RHI/Synchronization.h>
-
+#include <Vex/RHI/Vulkan/VkCommandList.h>
 #include <Vex/RHI/Vulkan/VkCommandQueue.h>
 #include <Vex/RHI/Vulkan/VkErrorHandler.h>
+#include <Vex/RHI/Vulkan/VkFence.h>
 #include <Vex/RHI/Vulkan/VkFormats.h>
 #include <Vex/RHI/Vulkan/VkGPUContext.h>
 #include <Vex/RHI/Vulkan/VkHeaders.h>
+#include <Vex/RHI/Vulkan/VkPhysicalDevice.h>
+#include <Vex/RHI/Vulkan/VkRHI.h>
 #include <Vex/RHI/Vulkan/VkTexture.h>
 
 namespace vex::vk
@@ -72,7 +72,7 @@ VkSwapChain::VkSwapChain(NonNullPtr<VkGPUContext> ctx, SwapChainDesc& desc, cons
     : ctx{ ctx }
     , desc{ desc }
 {
-    VEX_ASSERT(IsSwapChainSupported(ctx->physDevice, ctx->surface));
+    VEX_ASSERT(IsSwapChainSupported(ctx->physicalDevice->physicalDevice, ctx->surface));
     RecreateSwapChain(platformWindow.width, platformWindow.height);
 
     const u32 maxSupportedImageCount =
@@ -87,7 +87,7 @@ VkSwapChain::VkSwapChain(NonNullPtr<VkGPUContext> ctx, SwapChainDesc& desc, cons
     auto BinarySemaphoreCreator = [&ctx]
     {
         ::vk::SemaphoreTypeCreateInfoKHR createInfo{ .semaphoreType = ::vk::SemaphoreType::eBinary };
-        auto semaphore = VEX_VK_CHECK <<= ctx->device.createSemaphoreUnique(::vk::SemaphoreCreateInfo{
+        auto semaphore = VEX_VK_CHECK <<= ctx->device->createSemaphoreUnique(::vk::SemaphoreCreateInfo{
             .pNext = &createInfo,
         });
         return semaphore;
@@ -97,18 +97,99 @@ VkSwapChain::VkSwapChain(NonNullPtr<VkGPUContext> ctx, SwapChainDesc& desc, cons
     std::ranges::generate_n(std::back_inserter(backbufferAcquisition), requestedImageCount, BinarySemaphoreCreator);
 }
 
-void VkSwapChain::RecreateSwapChain(u32 width, u32 height)
+void VkSwapChain::InitSwapchainResource(u32 inWidth, u32 inHeight)
 {
-    VEX_ASSERT(width != 0 && height != 0);
-    supportDetails = GetSwapChainSupportDetails(ctx->physDevice, ctx->surface);
-    currentColorSpace = GetValidColorSpace(desc->preferredColorSpace);
-    surfaceFormat = GetBestSurfaceFormat(supportDetails);
+    ::vk::Extent2D extent = GetBestSwapExtent(supportDetails, inWidth, inHeight);
+    width = extent.width;
+    height = extent.height;
 
-    presentMode = GetBestPresentMode(supportDetails, desc->useVSync);
+    const bool needsConcurrent = ctx->queueFamilyIndices.size() > 1;
+    ::vk::SwapchainCreateInfoKHR swapChainCreateInfo{
+        .surface = ctx->surface,
+        .minImageCount = std::to_underlying(desc->frameBuffering),
+        .imageFormat = surfaceFormat.format,
+        .imageColorSpace = surfaceFormat.colorSpace,
+        .imageExtent = extent,
+        .imageArrayLayers = 1,
+        .imageUsage = ::vk::ImageUsageFlagBits::eColorAttachment | ::vk::ImageUsageFlagBits::eTransferDst |
+                      ::vk::ImageUsageFlagBits::eTransferSrc,
+        .imageSharingMode = needsConcurrent ? ::vk::SharingMode::eConcurrent : ::vk::SharingMode::eExclusive,
+        .queueFamilyIndexCount = needsConcurrent ? static_cast<u32>(ctx->queueFamilyIndices.size()) : 0,
+        .pQueueFamilyIndices = needsConcurrent ? ctx->queueFamilyIndices.data() : nullptr,
+        .preTransform = supportDetails.capabilities.currentTransform,
+        .compositeAlpha = ::vk::CompositeAlphaFlagBitsKHR::eOpaque,
+        .presentMode = presentMode,
+        .clipped = ::vk::True,
+        .oldSwapchain = swapchain ? *swapchain : nullptr,
+    };
 
-    if (!desc->useHDRIfSupported || currentColorSpace == desc->preferredColorSpace)
+    swapchain = VEX_VK_CHECK <<= ctx->device->createSwapchainKHRUnique(swapChainCreateInfo);
+
+    auto newImages = VEX_VK_CHECK <<= ctx->device->getSwapchainImagesKHR(*swapchain);
+    if (newImages.size() != swapChainCreateInfo.minImageCount)
     {
-        VEX_LOG(Info, "SwapChain uses the format ({}) with color space {}.", surfaceFormat.format, currentColorSpace);
+        VEX_LOG(Warning, "Swapchain returned more images than requested for. This might cause instabilities");
+    }
+
+    // We're no longer out of date.
+    swapchainIsInErrorState = false;
+}
+
+::vk::SurfaceFormatKHR VkSwapChain::GetBestSurfaceFormat(const VkSwapChainSupportDetails& details)
+{
+    ::vk::Format requestedFormat =
+        TextureFormatToVulkan(ColorSpaceToSwapChainFormat(currentColorSpace, desc->useHDRIfSupported), false);
+
+    ::vk::ColorSpaceKHR requestedColorSpace;
+    switch (currentColorSpace)
+    {
+    case ColorSpace::HDR10:
+        requestedColorSpace = ::vk::ColorSpaceKHR::eHdr10St2084EXT;
+        break;
+    case ColorSpace::scRGB:
+        // Not 100% sure about if this is the one that maps to what we want (especially with the Linear/NonLinear
+        // aspect).
+        requestedColorSpace = ::vk::ColorSpaceKHR::eExtendedSrgbLinearEXT;
+        break;
+    case ColorSpace::sRGB:
+    default:
+        requestedColorSpace = ::vk::ColorSpaceKHR::eSrgbNonlinear;
+        break;
+    }
+
+    for (const ::vk::SurfaceFormatKHR& availableFormat : details.formats)
+    {
+        if (availableFormat.format == requestedFormat && availableFormat.colorSpace == requestedColorSpace)
+        {
+            return availableFormat;
+        }
+    }
+
+    VEX_LOG(Fatal, "Format \"{}\" not supported", ::vk::to_string(requestedFormat));
+    std::unreachable();
+}
+
+} // namespace vex::vk
+
+namespace vex
+{
+
+void RHISwapChain::RecreateSwapChain(u32 width, u32 height)
+{
+    auto& self = Impl();
+    VEX_ASSERT(width != 0 && height != 0);
+    self.supportDetails = vk::GetSwapChainSupportDetails(self.ctx->physicalDevice->physicalDevice, self.ctx->surface);
+    currentColorSpace = GetValidColorSpace(self.desc->preferredColorSpace);
+    self.surfaceFormat = self.GetBestSurfaceFormat(self.supportDetails);
+
+    self.presentMode = GetBestPresentMode(self.supportDetails, self.desc->useVSync);
+
+    if (!self.desc->useHDRIfSupported || currentColorSpace == self.desc->preferredColorSpace)
+    {
+        VEX_LOG(Info,
+                "SwapChain uses the format ({}) with color space {}.",
+                self.surfaceFormat.format,
+                currentColorSpace);
     }
     else
     {
@@ -116,60 +197,66 @@ void VkSwapChain::RecreateSwapChain(u32 width, u32 height)
                 "The user-preferred swapchain color space ({}) is not supported by your current display. Falling back "
                 "to format {} "
                 "with color space {} instead.",
-                desc->preferredColorSpace,
-                surfaceFormat.format,
+                self.desc->preferredColorSpace,
+                self.surfaceFormat.format,
                 currentColorSpace);
     }
 
-    if (supportDetails.capabilities.currentExtent.width == 0 || supportDetails.capabilities.currentExtent.height == 0)
+    if (self.supportDetails.capabilities.currentExtent.width == 0 ||
+        self.supportDetails.capabilities.currentExtent.height == 0)
     {
         return;
     }
 
-    InitSwapchainResource(width, height);
+    self.InitSwapchainResource(width, height);
 }
 
-bool VkSwapChain::NeedsRecreation() const
+bool RHISwapChain::NeedsRecreation() const
 {
+    auto& self = Impl();
     // Update support details.
-    const ::vk::PresentModeKHR newPresentMode = GetBestPresentMode(supportDetails, desc->useVSync);
-    const bool needsRecreationDueToVSync = newPresentMode != presentMode;
+    const ::vk::PresentModeKHR newPresentMode = GetBestPresentMode(self.supportDetails, self.desc->useVSync);
+    const bool needsRecreationDueToVSync = newPresentMode != self.presentMode;
 
-    return swapchainIsInErrorState || needsRecreationDueToVSync || !IsColorSpaceStillSupported(*desc) ||
-           (!desc->useHDRIfSupported && IsHDREnabled());
+    return self.swapchainIsInErrorState || needsRecreationDueToVSync || !IsColorSpaceStillSupported(*self.desc) ||
+           (!self.desc->useHDRIfSupported && IsHDREnabled());
 }
 
-bool VkSwapChain::CanRecreate()
+bool RHISwapChain::CanRecreate()
 {
-    supportDetails = GetSwapChainSupportDetails(ctx->physDevice, ctx->surface);
+    auto& self = Impl();
+    self.supportDetails = vk::GetSwapChainSupportDetails(self.ctx->physicalDevice->physicalDevice, self.ctx->surface);
 
-    return NeedsRecreation() && supportDetails.capabilities.currentExtent.width != 0 &&
-           supportDetails.capabilities.currentExtent.height != 0;
+    return NeedsRecreation() && self.supportDetails.capabilities.currentExtent.width != 0 &&
+           self.supportDetails.capabilities.currentExtent.height != 0;
 }
 
-TextureDesc VkSwapChain::GetBackBufferTextureDescription() const
+TextureDesc RHISwapChain::GetBackBufferTextureDescription() const
 {
+    auto& self = Impl();
     return TextureDesc{
         .name = "backbuffer",
         .type = TextureType::Texture2D,
-        .format = VulkanToTextureFormat(surfaceFormat.format),
-        .width = width,
-        .height = height,
+        .format = vk::VulkanToTextureFormat(self.surfaceFormat.format),
+        .width = self.width,
+        .height = self.height,
         .depthOrSliceCount = 1,
         .mips = 1,
         .usage = TextureUsage::RenderTarget | TextureUsage::ShaderRead,
     };
 }
 
-ColorSpace VkSwapChain::GetValidColorSpace(ColorSpace preferredColorSpace) const
+ColorSpace RHISwapChain::GetValidColorSpace(ColorSpace preferredColorSpace) const
 {
-    if (!desc->useHDRIfSupported)
+    auto& self = Impl();
+    if (!self.desc->useHDRIfSupported)
     {
         return ColorSpace::sRGB;
     }
 
     // Query current surface formats to see what's actually supported
-    auto surfaceFormats = VEX_VK_CHECK <<= ctx->physDevice.getSurfaceFormatsKHR(ctx->surface);
+    auto surfaceFormats = VEX_VK_CHECK <<=
+        self.ctx->physicalDevice->physicalDevice.getSurfaceFormatsKHR(self.ctx->surface);
 
     // Helper to check if a specific color space is supported
     auto IsColorSpaceSupported = [&surfaceFormats](::vk::ColorSpaceKHR colorSpace) -> bool
@@ -215,71 +302,77 @@ ColorSpace VkSwapChain::GetValidColorSpace(ColorSpace preferredColorSpace) const
     return ColorSpace::sRGB;
 }
 
-std::unique_ptr<RHITexture> VkSwapChain::AcquireBackBuffer(u8 frameIndex)
+std::unique_ptr<RHITexture> RHISwapChain::AcquireBackBuffer(u8 frameIndex)
 {
+    auto& self = Impl();
     // Acquire the next backbuffer image.
-    auto res = ctx->device.acquireNextImageKHR(*swapchain,
-                                               std::numeric_limits<u64>::max(),
-                                               *backbufferAcquisition[frameIndex],
-                                               VK_NULL_HANDLE,
-                                               &currentBackbufferId);
+    auto res = self.ctx->device->acquireNextImageKHR(*self.swapchain,
+                                                     std::numeric_limits<u64>::max(),
+                                                     *self.backbufferAcquisition[frameIndex],
+                                                     VK_NULL_HANDLE,
+                                                     &self.currentBackbufferId);
     if (res == ::vk::Result::eErrorOutOfDateKHR || res == ::vk::Result::eSuboptimalKHR)
     {
-        swapchainIsInErrorState = true;
+        self.swapchainIsInErrorState = true;
         return {};
     }
 
     VEX_VK_CHECK << res;
 
     // Return the acquired backbuffer.
-    auto backbufferImages = VEX_VK_CHECK <<= ctx->device.getSwapchainImagesKHR(*swapchain);
+    auto backbufferImages = VEX_VK_CHECK <<= self.ctx->device->getSwapchainImagesKHR(*self.swapchain);
 
     TextureDesc textureDesc = GetBackBufferTextureDescription();
-    textureDesc.name = std::format("backbuffer_{}", currentBackbufferId);
-    return std::make_unique<VkTexture>(ctx, std::move(textureDesc), backbufferImages[currentBackbufferId]);
+    textureDesc.name = std::format("backbuffer_{}", self.currentBackbufferId);
+    return std::make_unique<vk::VkTexture>(self.ctx,
+                                           std::move(textureDesc),
+                                           backbufferImages[self.currentBackbufferId]);
 }
 
-SyncToken VkSwapChain::Present(u8 frameIndex,
-                               RHI& rhi,
-                               NonNullPtr<RHICommandList> commandList,
-                               Span<const SyncToken> dependencies)
+SyncToken RHISwapChain::Present(u8 frameIndex,
+                                RHI& rhi,
+                                NonNullPtr<RHICommandList> commandList,
+                                Span<const SyncToken> dependencies)
 {
-    ::vk::CommandBufferSubmitInfo cmdBufferSubmitInfo{ .commandBuffer = commandList->GetNativeCommandList() };
+    auto& self = Impl();
+    ::vk::CommandBufferSubmitInfo cmdBufferSubmitInfo{ .commandBuffer = commandList->Impl().GetNativeCommandList() };
 
     // Before rendering the graphics queue, we must wait for acquireImage to be done.
     // This equates to waiting on the backbufferAcquisition binary semaphore of this backbuffer.
     std::vector<::vk::SemaphoreSubmitInfo> waitSemaphores{ {
-        .semaphore = *backbufferAcquisition[frameIndex],
+        .semaphore = *self.backbufferAcquisition[frameIndex],
         .stageMask = ::vk::PipelineStageFlagBits2::eColorAttachmentOutput,
     } };
     // Also wait for work on other queues which wrote to the present texture.
     for (const SyncToken& dependency : dependencies)
     {
-        rhi.AddDependencyWait(waitSemaphores, dependency);
+        rhi.Impl().AddDependencyWait(waitSemaphores, dependency);
     }
 
     // Signal the present binary semaphore (we only want to present once rendering work is done).
     ::vk::SemaphoreSubmitInfo presentSignalInfo = {
-        .semaphore = *presentSemaphore[currentBackbufferId],
+        .semaphore = *self.presentSemaphore[self.currentBackbufferId],
         .stageMask = ::vk::PipelineStageFlagBits2::eAllCommands,
     };
 
-    SyncToken syncToken =
-        rhi.SubmitToQueue(commandList->GetQueue(), { &cmdBufferSubmitInfo, 1 }, waitSemaphores, { presentSignalInfo });
+    SyncToken syncToken = rhi.Impl().SubmitToQueue(commandList->GetQueue(),
+                                                   { &cmdBufferSubmitInfo, 1 },
+                                                   waitSemaphores,
+                                                   { presentSignalInfo });
 
     // Present now that we've submitted the present copy work.
     ::vk::PresentInfoKHR presentInfo = {
         .waitSemaphoreCount = 1,
-        .pWaitSemaphores = &*presentSemaphore[currentBackbufferId],
+        .pWaitSemaphores = &*self.presentSemaphore[self.currentBackbufferId],
         .swapchainCount = 1,
-        .pSwapchains = &*swapchain,
-        .pImageIndices = &currentBackbufferId,
+        .pSwapchains = &*self.swapchain,
+        .pImageIndices = &self.currentBackbufferId,
     };
 
-    auto res = ctx->graphicsPresentQueue.queue.presentKHR(presentInfo);
+    auto res = self.ctx->graphicsPresentQueue->queue.presentKHR(presentInfo);
     if (res == ::vk::Result::eErrorOutOfDateKHR || res == ::vk::Result::eSuboptimalKHR)
     {
-        swapchainIsInErrorState = true;
+        self.swapchainIsInErrorState = true;
     }
     else
     {
@@ -289,76 +382,4 @@ SyncToken VkSwapChain::Present(u8 frameIndex,
     return syncToken;
 }
 
-void VkSwapChain::InitSwapchainResource(u32 inWidth, u32 inHeight)
-{
-    ::vk::Extent2D extent = GetBestSwapExtent(supportDetails, inWidth, inHeight);
-    width = extent.width;
-    height = extent.height;
-
-    const bool needsConcurrent = ctx->queueFamilyIndices.size() > 1;
-    ::vk::SwapchainCreateInfoKHR swapChainCreateInfo{
-        .surface = ctx->surface,
-        .minImageCount = std::to_underlying(desc->frameBuffering),
-        .imageFormat = surfaceFormat.format,
-        .imageColorSpace = surfaceFormat.colorSpace,
-        .imageExtent = extent,
-        .imageArrayLayers = 1,
-        .imageUsage = ::vk::ImageUsageFlagBits::eColorAttachment | ::vk::ImageUsageFlagBits::eTransferDst |
-                      ::vk::ImageUsageFlagBits::eTransferSrc,
-        .imageSharingMode = needsConcurrent ? ::vk::SharingMode::eConcurrent : ::vk::SharingMode::eExclusive,
-        .queueFamilyIndexCount = needsConcurrent ? static_cast<u32>(ctx->queueFamilyIndices.size()) : 0,
-        .pQueueFamilyIndices = needsConcurrent ? ctx->queueFamilyIndices.data() : nullptr,
-        .preTransform = supportDetails.capabilities.currentTransform,
-        .compositeAlpha = ::vk::CompositeAlphaFlagBitsKHR::eOpaque,
-        .presentMode = presentMode,
-        .clipped = ::vk::True,
-        .oldSwapchain = swapchain ? *swapchain : nullptr,
-    };
-
-    swapchain = VEX_VK_CHECK <<= ctx->device.createSwapchainKHRUnique(swapChainCreateInfo);
-
-    auto newImages = VEX_VK_CHECK <<= ctx->device.getSwapchainImagesKHR(*swapchain);
-    if (newImages.size() != swapChainCreateInfo.minImageCount)
-    {
-        VEX_LOG(Warning, "Swapchain returned more images than requested for. This might cause instabilities");
-    }
-
-    // We're no longer out of date.
-    swapchainIsInErrorState = false;
-}
-
-::vk::SurfaceFormatKHR VkSwapChain::GetBestSurfaceFormat(const VkSwapChainSupportDetails& details)
-{
-    ::vk::Format requestedFormat =
-        TextureFormatToVulkan(ColorSpaceToSwapChainFormat(currentColorSpace, desc->useHDRIfSupported), false);
-
-    ::vk::ColorSpaceKHR requestedColorSpace;
-    switch (currentColorSpace)
-    {
-    case ColorSpace::HDR10:
-        requestedColorSpace = ::vk::ColorSpaceKHR::eHdr10St2084EXT;
-        break;
-    case ColorSpace::scRGB:
-        // Not 100% sure about if this is the one that maps to what we want (especially with the Linear/NonLinear
-        // aspect).
-        requestedColorSpace = ::vk::ColorSpaceKHR::eExtendedSrgbLinearEXT;
-        break;
-    case ColorSpace::sRGB:
-    default:
-        requestedColorSpace = ::vk::ColorSpaceKHR::eSrgbNonlinear;
-        break;
-    }
-
-    for (const ::vk::SurfaceFormatKHR& availableFormat : details.formats)
-    {
-        if (availableFormat.format == requestedFormat && availableFormat.colorSpace == requestedColorSpace)
-        {
-            return availableFormat;
-        }
-    }
-
-    VEX_LOG(Fatal, "Format \"{}\" not supported", ::vk::to_string(requestedFormat));
-    std::unreachable();
-}
-
-} // namespace vex::vk
+} // namespace vex

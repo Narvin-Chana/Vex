@@ -2,12 +2,11 @@
 
 #include <functional>
 
+#include <Vex/Core/AccelerationStructure.h>
+#include <Vex/Core/Buffer.h>
+#include <Vex/Core/Texture.h>
 #include <Vex/Core/Utility/Handle.h>
 #include <Vex/Core/Utility/Hash.h>
-
-#include <Vex/RHI/AccelerationStructure.h>
-#include <Vex/RHI/Buffer.h>
-#include <Vex/RHI/Texture.h>
 
 namespace vex
 {

@@ -3,13 +3,8 @@
 #include <memory>
 #include <variant>
 
-#include <Vex/Core/Utility/MaybeUninitialized.h>
 
-#include <Vex/RHI/RHIAccelerationStructure.h>
-#include <Vex/RHI/RHIBuffer.h>
 #include <Vex/RHI/RHIFwd.h>
-#include <Vex/RHI/RHIImpl/RHIDeferredRelease.h>
-#include <Vex/RHI/RHITexture.h>
 
 namespace vex
 {
@@ -17,7 +12,7 @@ namespace vex
 using CleanupVariant = std::variant<std::unique_ptr<RHITexture>,
                                     std::unique_ptr<RHIBuffer>,
                                     std::unique_ptr<RHIAccelerationStructure>,
-                                    RHIDeferredRelease>;
+                                    std::unique_ptr<RHIObject>>;
 
 void CleanupResource(CleanupVariant&& resource, RHIDescriptorPool& descriptorPool);
 

@@ -8,14 +8,12 @@
 namespace vex::vk
 {
 
-class VkTimestampQueryPool final : public RHITimestampQueryPoolBase
+class VkTimestampQueryPool final : public RHITimestampQueryPool
 {
+public:
     ::vk::UniqueQueryPool queryPool;
 
     NonNullPtr<VkGPUContext> ctx;
-
-protected:
-    double GetTimestampPeriod(QueueType type) override;
 
 public:
     VkTimestampQueryPool(NonNullPtr<VkGPUContext> ctx, RHI& rhi, RHIAllocator& allocator);
@@ -24,8 +22,12 @@ public:
     {
         return *queryPool;
     }
-
-    friend VkCommandList;
 };
 
 } // namespace vex::vk
+
+template <>
+struct vex::RHIImplType<vex::RHITimestampQueryPool>
+{
+    using Type = vk::VkTimestampQueryPool;
+};
