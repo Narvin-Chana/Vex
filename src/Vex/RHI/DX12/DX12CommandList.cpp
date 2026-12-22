@@ -39,7 +39,8 @@ struct DX12BufferTextureCopyDesc
     D3D12_BOX box;
 };
 
-// TODO: only the first slice of the texture region is copied, the subresource's slice count is ignored.
+// TODO(https://trello.com/c/W3fdI0eN): only the first slice of the texture region is copied, the subresource's slice
+// count is ignored.
 static DX12BufferTextureCopyDesc GetCopyLocationsFromCopyDesc(RHIBuffer& buffer,
                                                               const RHITexture& texture,
                                                               const BufferTextureCopyDesc& desc)

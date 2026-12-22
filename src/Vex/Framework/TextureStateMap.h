@@ -26,8 +26,9 @@ struct TextureStateMap
 
     // Allows us to call the passed in func, with each function call representing a subresource section which has
     // uniform state. fn will always be called at least once.
-    // TODO: a section is emitted as a mip range x slice range, which is wrong when it starts or ends in the middle of a
-    // mip's slices: some subresources are then skipped. Only happens with several mips and slices in different states.
+    // TODO(https://trello.com/c/9TY66Mof): a section is emitted as a mip range x slice range, which is wrong when it
+    // starts or ends in the middle of a mip's slices: some subresources are then skipped. Only happens with several
+    // mips and slices (or planes) in different states.
     template <typename Fn>
     void ForEachStateSection(const TextureDesc& desc, const TextureSubresource& subresource, Fn&& fn) const
     {

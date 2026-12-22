@@ -155,7 +155,8 @@ void Graphics::Present(Span<const SyncToken> dependencies)
     if (std::unique_ptr<RHITexture> backBuffer = swapChain->AcquireBackBuffer(currentFrameIndex))
     {
         // Open a new command list that will be used to copy the presentTexture to the backbuffer, and presenting.
-        // TODO: revisit this, a present texture that no submission has used yet is still in the Undefined layout.
+        // TODO(https://trello.com/c/zXLl65C9): a present texture that no submission has initialized yet is still in the
+        // Undefined layout.
         RHITexture& presentTexture = GetRHITexture(GetCurrentPresentTexture().handle);
 
         // Validate backbuffer/present texture dimensions, a copy won't work if the textures don't have the same size.
