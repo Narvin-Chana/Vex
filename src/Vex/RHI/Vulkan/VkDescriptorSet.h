@@ -40,6 +40,7 @@ public:
     void UpdateDescriptor(BindlessHandle targetDescriptor,
                           ::vk::DescriptorImageInfo createInfo,
                           ::vk::DescriptorType descType);
+    void UpdateDescriptor(BindlessHandle targetDescriptor, ::vk::AccelerationStructureKHR accelerationStructure);
     void SetDescriptorToNull(u32 index);
 
     ::vk::UniqueDescriptorSet descriptorSet;
