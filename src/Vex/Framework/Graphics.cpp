@@ -741,6 +741,8 @@ std::optional<SyncToken> Graphics::FlushPendingInitializations(Span<const Comman
 void Graphics::PrepareCommandContextForSubmission(CommandContext& ctx)
 {
     VEX_ASSERT(ctx.cmdList->IsOpen(), "Error on submit: attempting to submit an already closed command context...");
+    VEX_CHECK(!ctx.currentRenderTargetState,
+              "Error on submit: BeginRendering was called without calling EndRendering afterwards.");
 
     // Reset all touched textures to the universal default texture layout.
     for (auto& touchedTex : ctx.touchedTextures)

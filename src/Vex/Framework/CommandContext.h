@@ -9,6 +9,7 @@
 #include <Vex/Core/Barrier.h>
 #include <Vex/Core/Containers/Span.h>
 #include <Vex/Core/DrawHelpers.h>
+#include <Vex/Core/GraphicsPipeline.h>
 #include <Vex/Core/Query.h>
 #include <Vex/Core/QueueType.h>
 #include <Vex/Core/ResourceCopy.h>
@@ -63,9 +64,15 @@ public:
                       const TextureSubresource& subresource = {},
                       Span<const TextureClearRect> clearRects = {});
 
+    // Starts a rendering scope, must be eventually followed up by calling EndRendering.
+    void BeginRendering(const RenderingDesc& renderingDesc, Span<const ResourceBinding> trackedResources = {});
+
+    // Ends a rendering scope.
+    void EndRendering();
+
     // Performs a draw call.
     void Draw(const DrawDesc& drawDesc,
-              const DrawResourceBinding& drawBindings,
+              const RenderingDesc& drawBindings,
               ConstantBinding constants,
               Span<const ResourceBinding> trackedResources,
               u32 vertexCount,
@@ -73,11 +80,10 @@ public:
               u32 vertexOffset = 0,
               u32 instanceOffset = 0);
 
-    // Performs an indexed draw call.
+    // Performs an indexed draw call, must be called in a rendering scope.
     void DrawIndexed(const DrawDesc& drawDesc,
-                     const DrawIndexedResourceBinding& drawBindings,
+                     const IndexBufferBinding& indexBuffer,
                      ConstantBinding constants,
-                     Span<const ResourceBinding> trackedResources,
                      u32 indexCount,
                      u32 instanceCount = 1,
                      u32 indexOffset = 0,
@@ -101,7 +107,7 @@ public:
 
     // Dispatches a mesh shader draw call.
     void DispatchMesh(const DispatchMeshDesc& drawDesc,
-                      const DrawResourceBinding& drawBindings,
+                      const RenderingDesc& drawBindings,
                       const std::array<u32, 3>& groupCount,
                       ConstantBinding constants,
                       Span<const ResourceBinding> trackedResources);
@@ -202,7 +208,7 @@ public:
 
     // Useful for calling native API draws when wanting to render to a specific Render Target. Allows the passed in
     // lambda to be executed in a draw scope.
-    void ExecuteInDrawContext(const DrawResourceBinding& drawBindings,
+    void ExecuteInDrawContext(const RenderingDesc& drawBindings,
                               Span<const ResourceBinding> trackedResources,
                               const std::function<void()>& callback);
 
@@ -255,8 +261,6 @@ private:
                                    bool readsAccelerationStructure = false);
 
     void InferResourceBarriers(BarrierSync syncStage, Span<const ResourceBinding> resources);
-    void BarrierDrawResources(const DrawResourceBinding& drawBindings,
-                              const DepthStencilState* depthStencilState = nullptr);
 
     // Creates a temporary staging buffer that will be destroyed once the command context is done executing.
     Buffer CreateTemporaryStagingBuffer(const std::string& name,
@@ -266,17 +270,16 @@ private:
     // Creates a temporary buffer that will be destroyed once the command context is done executing.
     Buffer CreateTemporaryBuffer(const BufferDesc& desc);
 
-    std::optional<RHIDrawResources> PrepareDrawCall(DrawDesc desc,
-                                                    const DrawResourceBinding& drawBindings,
-                                                    ConstantBinding constants,
-                                                    Span<const ResourceBinding> trackedResources,
-                                                    std::optional<IndexFormat> indexFormat = std::nullopt);
+    // Validates the targets, enqueues their barriers and obtains their views.
+    RHIDrawResources PrepareDrawResources(const RenderingDesc& renderingDesc);
 
-    std::optional<RHIDrawResources> PrepareDispatchMeshCall(DispatchMeshDesc desc,
-                                                            const DrawResourceBinding& drawBindings,
-                                                            ConstantBinding constants,
-                                                            Span<const ResourceBinding> trackedResources);
+    // Bind the pipeline and state of a draw, return false if the draw should be skipped (eg: errored shader).
+    bool PrepareDrawCall(DrawDesc desc,
+                         const ConstantBinding& constants,
+                         std::optional<IndexFormat> indexFormat = std::nullopt);
+    bool PrepareDispatchMeshCall(DispatchMeshDesc desc, const ConstantBinding& constants);
 
+    void CheckRenderingScope(bool hasPixelShader) const;
     void CheckViewportAndScissor() const;
 
     void SetIndexBuffer(const IndexBufferBinding& indexBuffer) const;
@@ -329,6 +332,9 @@ private:
     };
     std::optional<Viewport> currentViewport;
     std::optional<Scissor> currentScissor;
+
+    // Formats of the bound targets, only set inside of a rendering scope.
+    std::optional<RenderTargetState> currentRenderTargetState;
 
     friend class Graphics;
     friend struct NativeAccess;

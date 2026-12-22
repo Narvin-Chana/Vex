@@ -98,6 +98,26 @@ static DX12BufferTextureCopyDesc GetCopyLocationsFromCopyDesc(RHIBuffer& buffer,
     return { .bufferLoc = bufferLoc, .textureLoc = textureLoc, .box = box };
 }
 
+static D3D12_RENDER_PASS_BEGINNING_ACCESS GetBeginningAccess(LoadOp loadOp, const D3D12_CLEAR_VALUE& clearValue)
+{
+    switch (loadOp)
+    {
+    case LoadOp::Load:
+        return { .Type = D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE_PRESERVE };
+    case LoadOp::Clear:
+        return { .Type = D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE_CLEAR, .Clear = { .ClearValue = clearValue } };
+    case LoadOp::Discard:
+        return { .Type = D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE_DISCARD };
+    }
+    std::unreachable();
+}
+
+static D3D12_RENDER_PASS_ENDING_ACCESS GetEndingAccess(StoreOp storeOp)
+{
+    return { .Type = storeOp == StoreOp::Store ? D3D12_RENDER_PASS_ENDING_ACCESS_TYPE_PRESERVE
+                                               : D3D12_RENDER_PASS_ENDING_ACCESS_TYPE_DISCARD };
+}
+
 } // namespace CommandList_Internal
 
 DX12CommandList::DX12CommandList(NonNullPtr<DX12GPUContext> ctx, QueueType type)
@@ -555,46 +575,78 @@ void RHICommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
 
 void RHICommandList::BeginRendering(const RHIDrawResources& resources)
 {
+    using namespace dx12::CommandList_Internal;
+
     auto& self = Impl();
-    InlineVector<CD3DX12_CPU_DESCRIPTOR_HANDLE, GMaxSimultaneousRenderTargetCount> rtvHandles;
+    VEX_ASSERT(!self.isInRenderPass,
+               "Cannot call BeginRendering when already rendering, you must have forgotten to call EndRendering!");
+    VEX_ASSERT(type == QueueType::Graphics, "Cannot begin rendering on a non-graphics queue CommandList.");
 
-    std::optional<CD3DX12_CPU_DESCRIPTOR_HANDLE> dsvHandle;
-
-    for (const NonNullPtr<RHITextureView> renderTarget : resources.renderTargets)
+    InlineVector<D3D12_RENDER_PASS_RENDER_TARGET_DESC, GMaxSimultaneousRenderTargetCount> renderTargets;
+    for (const RHIRenderTarget& renderTarget : resources.renderTargets)
     {
-        VEX_ASSERT(renderTarget->GetDesc().usage == TextureUsage::RenderTarget,
+        RHITextureView& view = *renderTarget.view;
+        const TextureDesc& textureDesc = view.GetTexture().GetDesc();
+        VEX_ASSERT(view.GetDesc().usage == TextureUsage::RenderTarget,
                    "The view of texture \"{}\" bound as a render target was not created with the RenderTarget usage.",
-                   renderTarget->GetTexture().GetDesc().name);
-        rtvHandles.emplace_back(renderTarget->Impl().GetCPUDescriptor());
+                   textureDesc.name);
+        const CD3DX12_CLEAR_VALUE clearValue{ dx12::TextureViewToDXGIFormat(textureDesc, view.GetDesc()),
+                                              renderTarget.clearValue.color.data() };
+        renderTargets.push_back({
+            .cpuDescriptor = view.Impl().GetCPUDescriptor(),
+            .BeginningAccess = GetBeginningAccess(renderTarget.loadOp, clearValue),
+            .EndingAccess = GetEndingAccess(renderTarget.storeOp),
+        });
     }
 
+    std::optional<D3D12_RENDER_PASS_DEPTH_STENCIL_DESC> depthStencil;
     if (resources.depthStencil)
     {
-        VEX_ASSERT(resources.depthStencil->GetDesc().usage == TextureUsage::DepthStencil,
+        RHITextureView& view = *resources.depthStencil->view;
+        const TextureDesc& textureDesc = view.GetTexture().GetDesc();
+        VEX_ASSERT(view.GetDesc().usage == TextureUsage::DepthStencil,
                    "The view of texture \"{}\" bound as a depth stencil was not created with the DepthStencil usage.",
-                   resources.depthStencil->GetTexture().GetDesc().name);
-        dsvHandle = resources.depthStencil->Impl().GetCPUDescriptor();
+                   textureDesc.name);
+        const CD3DX12_CLEAR_VALUE clearValue{ dx12::TextureViewToDXGIFormat(textureDesc, view.GetDesc()),
+                                              resources.depthStencil->clearValue.depth,
+                                              resources.depthStencil->clearValue.stencil };
+        depthStencil = {
+            .cpuDescriptor = view.Impl().GetCPUDescriptor(),
+            .DepthBeginningAccess = GetBeginningAccess(resources.depthStencil->depthLoadOp, clearValue),
+            .StencilBeginningAccess = { .Type = D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE_NO_ACCESS },
+            .DepthEndingAccess = GetEndingAccess(resources.depthStencil->depthStoreOp),
+            .StencilEndingAccess = { .Type = D3D12_RENDER_PASS_ENDING_ACCESS_TYPE_NO_ACCESS },
+        };
+        if (FormatUtil::IsDepthAndStencilFormat(textureDesc.format))
+        {
+            depthStencil->StencilBeginningAccess =
+                GetBeginningAccess(resources.depthStencil->stencilLoadOp, clearValue);
+            depthStencil->StencilEndingAccess = GetEndingAccess(resources.depthStencil->stencilStoreOp);
+        }
     }
 
-    // Bind RTV and DSVs
-    if (type == QueueType::Graphics)
+    // Render passes require at least one target.
+    if (renderTargets.empty() && !depthStencil)
     {
-        CD3DX12_CPU_DESCRIPTOR_HANDLE* dsvHandlePtr = dsvHandle.has_value() ? &dsvHandle.value() : nullptr;
-        self.commandList->OMSetRenderTargets(static_cast<u32>(rtvHandles.size()),
-                                             rtvHandles.data(),
-                                             false,
-                                             dsvHandlePtr);
+        self.commandList->OMSetRenderTargets(0, nullptr, false, nullptr);
+        return;
     }
-    else
-    {
-        VEX_ASSERT(!dsvHandle.has_value() && rtvHandles.empty(),
-                   "Cannot bind a depth stencil or render target to a non-graphics queue CommandList.");
-    }
+
+    self.commandList->BeginRenderPass(static_cast<u32>(renderTargets.size()),
+                                      renderTargets.data(),
+                                      depthStencil ? &*depthStencil : nullptr,
+                                      D3D12_RENDER_PASS_FLAG_ALLOW_UAV_WRITES);
+    self.isInRenderPass = true;
 }
 
 void RHICommandList::EndRendering()
 {
-    // Nothing to do here
+    auto& self = Impl();
+    if (self.isInRenderPass)
+    {
+        self.commandList->EndRenderPass();
+        self.isInRenderPass = false;
+    }
 }
 
 void RHICommandList::Draw(u32 vertexCount, u32 instanceCount, u32 vertexOffset, u32 instanceOffset)

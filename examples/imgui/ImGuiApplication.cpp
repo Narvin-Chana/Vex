@@ -93,7 +93,7 @@ void ImGuiApplication::RenderImGui()
     // directly to the present texture. For this we use the ExecuteInDrawContext function, which will take care of
     // binding the render targets/depth stencil and then execute the passed in callback.
     ctx.ExecuteInDrawContext(
-        vex::DrawResourceBinding{
+        vex::RenderingDesc{
             .renderTargets = { vex::RenderTargetBinding{ .texture = presentTexture } },
         },
         { vex::TextureBinding{ lastFrameTexture, vex::TextureBindingUsage::ShaderRead } },

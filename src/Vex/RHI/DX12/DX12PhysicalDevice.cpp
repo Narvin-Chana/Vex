@@ -238,6 +238,12 @@ bool RHIPhysicalDevice::SupportsMinimalRequirements() const
         return false;
     }
 
+    // Vex requires functional render passes, only outdated D3D12 runtimes do not have them.
+    if (!self.featureSupport.RenderPassesValid())
+    {
+        return false;
+    }
+
     // Vex requires SM6_6 for bindless (currently a hard requirement due to Vex not supporting "bindful" code).
     if (self.featureSupport.HighestShaderModel() < dx12::GMinimumShaderModel)
     {
