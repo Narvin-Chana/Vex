@@ -4,7 +4,6 @@
 #include <Vex/Core/Platform/PlatformWindow.h>
 #include <Vex/Core/Platform/Windows/HRChecker.h>
 #include <Vex/Core/Synchronization.h>
-#include <Vex/Core/Utility/WString.h>
 
 #include <Vex/RHI/DX12/DX12AccelerationStructure.h>
 #include <Vex/RHI/DX12/DX12Allocator.h>
@@ -158,10 +157,7 @@ void RHI::InitDevice(std::unique_ptr<RHIPhysicalDevice> selectedDevice)
                                        .Flags = D3D12_COMMAND_QUEUE_FLAG_NONE,
                                        .NodeMask = 0 };
         chk << device->CreateCommandQueue(&desc, IID_PPV_ARGS(&self.GetNativeQueue(QueueType::Graphics)));
-        if (settings.creation.enableNamedGPUResources)
-        {
-            chk << self.GetNativeQueue(QueueType::Graphics)->SetName(L"CommandQueue: Graphics");
-        }
+        dx12::SetDebugName(*self.ctx, self.GetNativeQueue(QueueType::Graphics).Get(), "CommandQueue: Graphics");
     }
 
     {
@@ -170,10 +166,7 @@ void RHI::InitDevice(std::unique_ptr<RHIPhysicalDevice> selectedDevice)
                                        .Flags = D3D12_COMMAND_QUEUE_FLAG_NONE,
                                        .NodeMask = 0 };
         chk << device->CreateCommandQueue(&desc, IID_PPV_ARGS(&self.GetNativeQueue(QueueType::Compute)));
-        if (settings.creation.enableNamedGPUResources)
-        {
-            chk << self.GetNativeQueue(QueueType::Compute)->SetName(L"CommandQueue: Compute");
-        }
+        dx12::SetDebugName(*self.ctx, self.GetNativeQueue(QueueType::Compute).Get(), "CommandQueue: Compute");
     }
 
     {
@@ -182,10 +175,7 @@ void RHI::InitDevice(std::unique_ptr<RHIPhysicalDevice> selectedDevice)
                                        .Flags = D3D12_COMMAND_QUEUE_FLAG_NONE,
                                        .NodeMask = 0 };
         chk << device->CreateCommandQueue(&desc, IID_PPV_ARGS(&self.GetNativeQueue(QueueType::Copy)));
-        if (settings.creation.enableNamedGPUResources)
-        {
-            chk << self.GetNativeQueue(QueueType::Copy)->SetName(L"CommandQueue: Copy");
-        }
+        dx12::SetDebugName(*self.ctx, self.GetNativeQueue(QueueType::Copy).Get(), "CommandQueue: Copy");
     }
 
     for (std::unique_ptr<RHIFence>& fence : fences)
@@ -211,10 +201,7 @@ std::unique_ptr<RHICommandList> RHI::CreateCommandList(QueueType queueType, std:
 {
     auto& self = Impl();
     auto commandList = std::make_unique<dx12::DX12CommandList>(self.ctx, queueType);
-    if (settings.creation.enableNamedGPUResources)
-    {
-        chk << commandList->GetNativeCommandList()->SetName(PlatformUtil::StringToWString(std::string(name)).c_str());
-    }
+    dx12::SetDebugName(*self.ctx, commandList->GetNativeCommandList().Get(), std::string(name));
     return commandList;
 }
 
