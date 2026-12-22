@@ -14,6 +14,8 @@ RHICommandPoolBase::RHICommandPoolBase(RHI& rhi)
 void RHICommandPoolBase::OnCommandListsSubmitted(Span<const NonNullPtr<RHICommandList>> submits,
                                                  Span<const SyncToken> syncTokens)
 {
+    const std::scoped_lock lock{ *mutex };
+
     // Save the state of the newly submitted command lists
     for (u32 i = 0; i < submits.size(); ++i)
     {
@@ -25,6 +27,8 @@ void RHICommandPoolBase::OnCommandListsSubmitted(Span<const NonNullPtr<RHIComman
 
 void RHICommandPoolBase::ReclaimCommandLists()
 {
+    const std::scoped_lock lock{ *mutex };
+
     for (u32 i = 0; i < QueueTypes::Count; ++i)
     {
         for (auto& pool = GetCommandLists(static_cast<QueueType>(i)); auto& cmdList : pool)

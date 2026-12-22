@@ -786,24 +786,28 @@ void VkCommandList::Copy(RHITexture& src, RHITexture& dst, Span<const TextureCop
     const ::vk::ImageAspectFlags dstAspectMask = VkTextureUtil::GetFormatAspectFlags(dstDesc.format);
 
     copyRegions.reserve(textureCopyDescriptions.size());
-    for (const auto& [bufferRegion, textureRegion] : textureCopyDescriptions)
+    for (const auto& [srcRegion, dstRegion] : textureCopyDescriptions)
     {
-        copyRegions.push_back(::vk::ImageCopy{
-            .srcSubresource = { .aspectMask = srcAspectMask,
-                                .mipLevel = bufferRegion.subresource.startMip,
-                                .baseArrayLayer = bufferRegion.subresource.startSlice,
-                                .layerCount = bufferRegion.subresource.GetSliceCount(src.desc) },
-            .srcOffset = ::vk::Offset3D(bufferRegion.offset.x, bufferRegion.offset.y, bufferRegion.offset.z),
-            .dstSubresource = { .aspectMask = dstAspectMask,
-                                .mipLevel = textureRegion.subresource.startMip,
-                                .baseArrayLayer = textureRegion.subresource.startSlice,
-                                .layerCount = textureRegion.subresource.GetSliceCount(dst.desc) },
-            .dstOffset = ::vk::Offset3D(textureRegion.offset.x, textureRegion.offset.y, textureRegion.offset.z),
-            .extent = ::vk::Extent3D{
-                textureRegion.extent.GetWidth(dstDesc, textureRegion.subresource.startMip),
-                textureRegion.extent.GetHeight(dstDesc, textureRegion.subresource.startMip),
-                textureRegion.extent.GetDepth(dstDesc, textureRegion.subresource.startMip),
-            } });
+        for (u16 i = 0; i < srcRegion.subresource.GetMipCount(srcDesc); ++i)
+        {
+            const u16 srcMip = srcRegion.subresource.startMip + i;
+            const u16 dstMip = dstRegion.subresource.startMip + i;
+            copyRegions.push_back(::vk::ImageCopy{
+                .srcSubresource = { .aspectMask = srcAspectMask,
+                                    .mipLevel = srcMip,
+                                    .baseArrayLayer = srcRegion.subresource.startSlice,
+                                    .layerCount = srcRegion.subresource.GetSliceCount(srcDesc) },
+                .srcOffset = ::vk::Offset3D(srcRegion.offset.x, srcRegion.offset.y, srcRegion.offset.z),
+                .dstSubresource = { .aspectMask = dstAspectMask,
+                                    .mipLevel = dstMip,
+                                    .baseArrayLayer = dstRegion.subresource.startSlice,
+                                    .layerCount = dstRegion.subresource.GetSliceCount(dstDesc) },
+                .dstOffset = ::vk::Offset3D(dstRegion.offset.x, dstRegion.offset.y, dstRegion.offset.z),
+                .extent = ::vk::Extent3D{ dstRegion.extent.GetWidth(dstDesc, dstMip),
+                                          dstRegion.extent.GetHeight(dstDesc, dstMip),
+                                          dstRegion.extent.GetDepth(dstDesc, dstMip) },
+            });
+        }
     }
 
     commandBuffer->copyImage(src.GetRawTexture(),
@@ -847,9 +851,13 @@ RHIScopedGPUEvent VkCommandList::CreateScopedMarker(const char* label, std::arra
     return { *this, label, labelColor };
 }
 
-VkCommandList::VkCommandList(NonNullPtr<VkGPUContext> ctx, ::vk::UniqueCommandBuffer&& commandBuffer, QueueType type)
+VkCommandList::VkCommandList(NonNullPtr<VkGPUContext> ctx,
+                             ::vk::UniqueCommandPool&& commandPool,
+                             ::vk::UniqueCommandBuffer&& commandBuffer,
+                             QueueType type)
     : RHICommandListBase{ type }
     , ctx{ ctx }
+    , commandPool{ std::move(commandPool) }
     , commandBuffer{ std::move(commandBuffer) }
 {
 }

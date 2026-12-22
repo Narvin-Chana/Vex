@@ -32,6 +32,16 @@ TEST_F(SynchronizationTest, ImmediateSubmission)
     graphics.Submit(ctx3);
 }
 
+TEST_F(SynchronizationTest, SubmissionOfListOfCommandContexts)
+{
+    std::vector<CommandContext> ctxs;
+    for (int i = 0; i < 32; ++i)
+    {
+        ctxs.push_back(graphics.CreateCommandContext(QueueType::Graphics));
+    }
+    graphics.Submit(ctxs);
+}
+
 TEST_F(SynchronizationTest, ImmediateSubmissionBatched)
 {
     CommandContext ctx1 = graphics.CreateCommandContext(QueueType::Graphics);

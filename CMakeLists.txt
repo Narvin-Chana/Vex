@@ -206,6 +206,7 @@ add_library(Vex STATIC
     "src/Vex/Utility/MoveOnlyFunction.h"
     "src/Vex/Utility/MagicEnum.h"
     "src/Vex/Utility/UniqueResource.h"
+    "src/Vex/Utility/MovablePtr.h"
     # Vex Platform
     "src/Vex/Platform/PlatformWindow.h"
     # Vex Containers
