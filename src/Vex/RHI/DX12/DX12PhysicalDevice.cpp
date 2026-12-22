@@ -244,6 +244,14 @@ bool RHIPhysicalDevice::SupportsMinimalRequirements() const
         return false;
     }
 
+    // Vex requires async commands for texture clears, either supported by the driver or emulated by the D3D12 runtime.
+    D3D12_FEATURE_DATA_ASYNC_COMMANDS asyncCommands{};
+    if (FAILED(self.device->CheckFeatureSupport(D3D12_FEATURE_ASYNC_COMMANDS, &asyncCommands, sizeof(asyncCommands))) ||
+        asyncCommands.Impl == D3D12_ASYNC_COMMANDS_IMPL_NOT_SUPPORTED)
+    {
+        return false;
+    }
+
     // Vex requires SM6_6 for bindless (currently a hard requirement due to Vex not supporting "bindful" code).
     if (self.featureSupport.HighestShaderModel() < dx12::GMinimumShaderModel)
     {

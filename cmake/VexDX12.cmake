@@ -10,10 +10,10 @@ FetchContent_Declare(winpixevent
     FIND_PACKAGE_ARGS ${PIX_VERSION}...<${PIX_MAX_VERSION} CONFIG GLOBAL
 )
 
-set(D3D12_AGILITY_SDK_MIN_VERSION 1.618.4)
+set(D3D12_AGILITY_SDK_MIN_VERSION 1.620.2)
 FetchContent_Declare(d3d12_agility_sdk
     URL "https://www.nuget.org/api/v2/package/Microsoft.Direct3D.D3D12/${D3D12_AGILITY_SDK_MIN_VERSION}"
-    URL_HASH SHA256=e2049bccbc506a49e3f495c07ee1f97b05a1b833cf8b3db1cf93da56baf2ec53
+    URL_HASH SHA256=70489669c2bbeaf318b62d72b0ac3e753d521387bfc848c9763791c4e920bfcc
     DOWNLOAD_NAME Microsoft.Direct3D.D3D12.zip
 )
 FetchContent_MakeAvailable(winpixevent d3d12_agility_sdk)

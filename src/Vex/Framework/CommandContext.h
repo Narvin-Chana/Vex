@@ -59,10 +59,10 @@ public:
     void SetScissor(i32 x, i32 y, u32 width, u32 height);
 
     // Clears a texture, by default will use the texture's ClearColor and clear the entire texture.
+    // Must be called outside of a rendering scope, to clear the targets of a scope use LoadOp::Clear instead.
     void ClearTexture(const Texture& texture,
                       const std::optional<TextureClearValue>& textureClearValue = std::nullopt,
-                      const TextureSubresource& subresource = {},
-                      Span<const TextureClearRect> clearRects = {});
+                      const TextureSubresource& subresource = {});
 
     // Starts a rendering scope, must be eventually followed up by calling EndRendering.
     void BeginRendering(const RenderingDesc& renderingDesc, Span<const ResourceBinding> trackedResources = {});
