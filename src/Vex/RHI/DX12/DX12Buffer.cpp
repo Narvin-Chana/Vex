@@ -8,6 +8,7 @@
 #include <VexMacros.h>
 
 #include <Vex/RHI/DX12/DX12Allocator.h>
+#include <Vex/RHI/DX12/DX12Debug.h>
 #include <Vex/RHI/DX12/DX12GPUContext.h>
 #include <Vex/RHI/DX12/DX12PhysicalDevice.h>
 
@@ -105,10 +106,7 @@ DX12Buffer::DX12Buffer(NonNullPtr<DX12GPUContext> ctx, RHIAllocator& allocator, 
         // Meaning we don't have to ever call Unmap.
     }
 
-    if (ctx->settings->creation.enableNamedGPUResources)
-    {
-        chk << buffer->SetName(PlatformUtil::StringToWString(std::format("Buffer: {}", desc.name)).data());
-    }
+    SetDebugName(*ctx, buffer.Get(), std::format("Buffer: {}", desc.name));
 }
 
 } // namespace vex::dx12

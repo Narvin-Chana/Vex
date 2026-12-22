@@ -3,9 +3,9 @@
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Platform/Windows/HRChecker.h>
 #include <Vex/Core/Utility/MagicEnum.h>
-#include <Vex/Core/Utility/WString.h>
 
 #include <Vex/RHI/DX12/DX12Allocator.h>
+#include <Vex/RHI/DX12/DX12Debug.h>
 #include <Vex/RHI/DX12/DX12Formats.h>
 #include <Vex/RHI/DX12/DX12GPUContext.h>
 #include <Vex/RHI/DX12/DX12PhysicalDevice.h>
@@ -119,11 +119,7 @@ DX12Texture::DX12Texture(NonNullPtr<DX12GPUContext> ctx, RHIAllocator& allocator
                                                  IID_PPV_ARGS(&texture));
 #endif
 
-    if (ctx->settings->creation.enableNamedGPUResources)
-    {
-        chk << texture->SetName(
-            PlatformUtil::StringToWString(std::format("{}: {}", magic_enum::enum_name(desc.type), desc.name)).data());
-    }
+    SetDebugName(*ctx, texture.Get(), std::format("{}: {}", magic_enum::enum_name(desc.type), desc.name));
 }
 
 DX12Texture::DX12Texture(NonNullPtr<DX12GPUContext> ctx, std::string name, ComPtr<ID3D12Resource> nativeTex)
@@ -177,11 +173,7 @@ DX12Texture::DX12Texture(NonNullPtr<DX12GPUContext> ctx, std::string name, ComPt
         desc.usage |= TextureUsage::DepthStencil;
     }
 
-    if (ctx->settings->creation.enableNamedGPUResources)
-    {
-        chk << texture->SetName(
-            PlatformUtil::StringToWString(std::format("{}: {}", magic_enum::enum_name(desc.type), desc.name)).data());
-    }
+    SetDebugName(*ctx, texture.Get(), std::format("{}: {}", magic_enum::enum_name(desc.type), desc.name));
 }
 
 } // namespace vex::dx12

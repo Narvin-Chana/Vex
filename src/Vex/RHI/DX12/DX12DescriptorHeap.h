@@ -5,9 +5,9 @@
 #include <Vex/Core/Platform/Platform.h>
 #include <Vex/Core/Platform/Windows/HRChecker.h>
 #include <Vex/Core/Types.h>
-#include <Vex/Core/Utility/WString.h>
 #include <VexMacros.h>
 
+#include <Vex/RHI/DX12/DX12Debug.h>
 #include <Vex/RHI/DX12/DX12GPUContext.h>
 #include <Vex/RHI/DX12/DX12Headers.h>
 
@@ -93,14 +93,12 @@ private:
         heapDesc.NodeMask = 0;
         chk << ctx->device->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&heap));
 
-        if (ctx->settings->creation.enableNamedGPUResources)
-        {
-            chk << heap->SetName(PlatformUtil::StringToWString(std::format("DescriptorHeap: {} {} ({})",
-                                                                           name,
-                                                                           magic_enum::enum_name(Type),
-                                                                           magic_enum::enum_name(Flags)))
-                                     .c_str());
-        }
+        SetDebugName(*ctx,
+                     heap.Get(),
+                     std::format("DescriptorHeap: {} {} ({})",
+                                 name,
+                                 magic_enum::enum_name(Type),
+                                 magic_enum::enum_name(Flags)));
         return heap;
     }
 
