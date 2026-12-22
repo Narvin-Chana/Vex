@@ -1,5 +1,6 @@
 ﻿#include "VkDescriptorSet.h"
 
+#include <Vex/Core/Logger.h>
 #include <Vex/Core/Utility/Formattable.h>
 #include <VexMacros.h>
 
@@ -224,6 +225,18 @@ VkBindlessDescriptorSet::VkBindlessDescriptorSet(NonNullPtr<VkGPUContext> ctx,
         .bindingCount = 1,
         .pBindings = &descriptorSetLayoutBinding,
     };
+
+    // Some drivers support ray tracing, but not acceleration structures in mutable descriptors (eg: older RADV).
+    if (ctx->physicalDevice->IsFeatureSupported(Feature::RayTracing) &&
+        !ctx->device->getDescriptorSetLayoutSupport(createInfo).supported)
+    {
+        VEX_LOG(Warning,
+                "The device \"{}\" does not support bindless acceleration structures, ray tracing will be disabled.",
+                ctx->physicalDevice->info.deviceName);
+        ctx->physicalDevice->rayTracingFeatures.rayTracingPipeline = false;
+        descriptorTypes.pop_back();
+        mutableDescriptorTypeList.descriptorTypeCount = static_cast<u32>(descriptorTypes.size());
+    }
 
     // Create layout
     descriptorLayout = VEX_VK_CHECK <<= ctx->device->createDescriptorSetLayoutUnique(createInfo);

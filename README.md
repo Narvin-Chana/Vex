@@ -48,8 +48,8 @@ subject to risk.
 **DirectX**: Windows 10/11 SDK, with feature level 12_1 and DirectX Raytracing (DXR) tier 1.1 for inline RayTracing and
 Bindless Resources.
 
-**Vulkan**: Vulkan LunarG SDK (1.4.321+), with compatibility for Vulkan 1.3 for Dynamic Rendering purposes and the
-`VK_KHR_unified_image_layouts` extension.
+**Vulkan**: Vulkan LunarG SDK (1.4.321+), with compatibility for Vulkan 1.3 for Dynamic Rendering purposes. The
+`VK_KHR_unified_image_layouts` extension is recommended, devices without it are supported but will perform worse.
 
 You can use DirectX and/or Vulkan separately, by changing the `VEX_GRAPHICS_BACKEND` CMake property to either `DX12` or
 `VULKAN`. The default value is `AUTO` which will default to DX12 on Windows and Vulkan on Linux.
@@ -94,8 +94,8 @@ the Vulkan SDK and SPIRV-Reflect), otherwise the pinned version is downloaded:
 
 | Dependency         | Version        | Notes                                   |
 |--------------------|----------------|-----------------------------------------|
-| DXC                | 1.9.2602+      | Requires `VEX_ENABLE_DXC`.              |
-| Slang              | 2026.18+       | Requires `VEX_ENABLE_SLANG`.            |
+| DXC                | 1.10.2611+     | Requires `VEX_ENABLE_DXC`.              |
+| Slang              | 2026.24.2+     | Requires `VEX_ENABLE_SLANG`.            |
 | WinPixEventRuntime | 1.0.240308001+ | DX12 backend only.                      |
 | D3D12 Agility SDK  | 1.618.4+       | DX12 backend only.                      |
 | SPIRV-Reflect      | 1.4.321.0+     | Vulkan backend only.                    |

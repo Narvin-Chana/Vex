@@ -383,8 +383,21 @@ void RHI::InitDevice(std::unique_ptr<RHIPhysicalDevice> selectedDevice)
     ValidateAndAddExtension(VK_KHR_FRAGMENT_SHADER_BARYCENTRIC_EXTENSION_NAME);
     ValidateAndAddExtension(VK_KHR_COMPUTE_SHADER_DERIVATIVES_EXTENSION_NAME);
     ValidateAndAddExtension(VK_GOOGLE_HLSL_FUNCTIONALITY1_EXTENSION_NAME);
-    ValidateAndAddExtension(VK_KHR_UNIFIED_IMAGE_LAYOUTS_EXTENSION_NAME);
     ValidateAndAddExtension(VK_EXT_CUSTOM_BORDER_COLOR_EXTENSION_NAME);
+
+    const bool supportsUnifiedImageLayouts =
+        vk::SupportsExtension(extensionProperties, VK_KHR_UNIFIED_IMAGE_LAYOUTS_EXTENSION_NAME);
+    if (supportsUnifiedImageLayouts)
+    {
+        extensions.push_back(VK_KHR_UNIFIED_IMAGE_LAYOUTS_EXTENSION_NAME);
+    }
+    else
+    {
+        VEX_LOG(Warning,
+                "The device \"{}\" does not support unified image layouts ({}), GPU performance will be worse.",
+                physicalDevice->info.deviceName,
+                VK_KHR_UNIFIED_IMAGE_LAYOUTS_EXTENSION_NAME);
+    }
 
     if (physicalDevice->IsFeatureSupported(Feature::RayTracing))
     {
@@ -477,6 +490,11 @@ void RHI::InitDevice(std::unique_ptr<RHIPhysicalDevice> selectedDevice)
         ::vk::PhysicalDeviceRayTracingPipelineFeaturesKHR{ .rayTracingPipeline = true },
         ::vk::PhysicalDeviceRayQueryFeaturesKHR{ .rayQuery = true }
     };
+
+    if (!supportsUnifiedImageLayouts)
+    {
+        deviceCreateInfoChain.unlink<::vk::PhysicalDeviceUnifiedImageLayoutsFeaturesKHR>();
+    }
 
     if (!physicalDevice->IsFeatureSupported(Feature::RayTracing))
     {

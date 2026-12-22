@@ -26,11 +26,11 @@ function(install_package package version content)
 endfunction()
 
 # directx-dxc
-set(dxc_release "https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.9.2602")
+set(dxc_release "https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.10.2611")
 if(WIN32)
     FetchContent_Declare(pkg_dxc
-        URL "${dxc_release}/dxc_2026_02_20.zip"
-        URL_HASH SHA256=a1e89031421cf3c1fca6627766ab3020ca4f962ac7e2caa7fab2b33a8436151e
+        URL "${dxc_release}/dxc_2026_11_26.zip"
+        URL_HASH SHA256=c3a3a2ae487b80907671eb2b141749a875fe316f50de228d1bf20eb96374f113
     )
     FetchContent_MakeAvailable(pkg_dxc)
     install(DIRECTORY "${pkg_dxc_SOURCE_DIR}/inc/" DESTINATION include)
@@ -39,15 +39,15 @@ if(WIN32)
     set(dxc_properties "IMPORTED_LOCATION \"\${_prefix}/bin/dxcompiler.dll\" IMPORTED_IMPLIB \"\${_prefix}/lib/dxcompiler.lib\"")
 else()
     FetchContent_Declare(pkg_dxc
-        URL "${dxc_release}/linux_dxc_2026_02_20.x86_64.tar.gz"
-        URL_HASH SHA256=a1d3e3b5e1c5685b3eb27d5e8890e41d87df45def05112a2d6f1a63a931f7d60
+        URL "${dxc_release}/linux_dxc_2026_11_25.x86_x64.tar.gz"
+        URL_HASH SHA256=71ee050836a94a9086dd8dfae37c7aa82e7bec55743f4601c3c38d6fb648f005
     )
     FetchContent_MakeAvailable(pkg_dxc)
     install(DIRECTORY "${pkg_dxc_SOURCE_DIR}/include/" DESTINATION include)
     install(FILES "${pkg_dxc_SOURCE_DIR}/lib/libdxcompiler.so" "${pkg_dxc_SOURCE_DIR}/lib/libdxil.so" DESTINATION lib)
     set(dxc_properties "IMPORTED_LOCATION \"\${_prefix}/lib/libdxcompiler.so\"")
 endif()
-install_package(directx-dxc 1.9.2602 "
+install_package(directx-dxc 1.10.2611 "
 if(NOT TARGET Microsoft::DirectXShaderCompiler)
     add_library(Microsoft::DirectXShaderCompiler SHARED IMPORTED)
     set_target_properties(Microsoft::DirectXShaderCompiler PROPERTIES
@@ -56,16 +56,16 @@ endif()
 ")
 
 # slang: the release is already a CMake package, installed as is.
-set(slang_release "https://github.com/shader-slang/slang/releases/download/v2026.18/slang-2026.18")
+set(slang_release "https://github.com/shader-slang/slang/releases/download/v2026.24.2/slang-2026.24.2")
 if(WIN32)
     FetchContent_Declare(pkg_slang
         URL "${slang_release}-windows-x86_64.zip"
-        URL_HASH SHA256=6ffa4827b519fd0a85b38407049d87ab0c1f045fe2289cb1e6831f965169f8a1
+        URL_HASH SHA256=fb138ece3d9d67ecd34006a19cd08e60e089e3bbe2fab6949f6ae7f09bada757
     )
 else()
     FetchContent_Declare(pkg_slang
         URL "${slang_release}-linux-x86_64.tar.gz"
-        URL_HASH SHA256=03acde8d19ad17f7b94312078ed945bed554a220feff084898a1bc94a9c998f5
+        URL_HASH SHA256=3f44ec49175057f46ec4391d632c0ee32088e44c84b621694f744684cf39bafc
     )
 endif()
 FetchContent_MakeAvailable(pkg_slang)
