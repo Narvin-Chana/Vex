@@ -76,9 +76,9 @@
     {                                                                                                                  \
         if (!(cond))                                                                                                   \
         {                                                                                                              \
-            VEX_DEBUG_BREAK();                                                                                         \
             VEX_LOG(vex::Error, "Assertion `{}` failed at {}:{}", #cond, __FILE__, __LINE__);                          \
             VEX_LOG(vex::Error, "Assert message: " __VA_ARGS__);                                                       \
+            VEX_DEBUG_BREAK();                                                                                         \
         }                                                                                                              \
     }                                                                                                                  \
     while (0)
