@@ -154,7 +154,12 @@ inline ImTextureID ImGui_ImplVex_ResolveTextureId(const vex::TextureBinding& bin
     }
     return GImGuiVexContext.imageCache[img];
 #elif VEX_DX12
-    vex::BindlessHandle handle = GImGuiVexContext.graphics->GetBindlessHandle(binding);
+    vex::BindlessHandle handle =
+        binding.texture.GetBindlessView(vex::TextureViewDesc::Create(binding.texture.GetDesc(),
+                                                                     binding.subresource,
+                                                                     static_cast<vex::TextureUsage>(binding.usage),
+                                                                     binding.isSRGB,
+                                                                     binding.viewTypeOverride));
     return static_cast<ImTextureID>(vex::GetNativeGPUDescriptor(*GImGuiVexContext.graphics, handle).ptr);
 #endif
 }

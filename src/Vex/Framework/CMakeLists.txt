@@ -10,6 +10,7 @@ add_library(VexFramework OBJECT
     ResourceReadbackContext.cpp
     TextureStateMap.cpp
     TimestampQueryPool.cpp
+    Utility/UniqueResource.cpp
     Validation.cpp
 )
 vex_setup_module(VexFramework

@@ -9,29 +9,6 @@
 namespace vex
 {
 
-TextureViewDesc ResourceBindingUtils::GetViewDesc(const TextureBinding& textureBinding)
-{
-    return TextureViewDesc::Create(textureBinding.texture.GetDesc(),
-                                   textureBinding.subresource,
-                                   static_cast<TextureUsage>(textureBinding.usage),
-                                   textureBinding.isSRGB,
-                                   textureBinding.viewTypeOverride);
-}
-
-BufferViewDesc ResourceBindingUtils::GetViewDesc(const BufferBinding& bufferBinding)
-{
-    const BufferDesc& bufferDesc = bufferBinding.buffer.GetDesc();
-    return {
-        .usage = bufferBinding.usage,
-        .region = {
-            .byteOffset = bufferBinding.region.byteOffset,
-            .byteSize = bufferBinding.region.GetByteSize(bufferDesc),
-        },
-        .strideByteSize = bufferBinding.strideByteSize,
-        .isAccelerationStructure = bufferDesc.usage.IsSet(BufferUsage::AccelerationStructure),
-    };
-}
-
 RHIBufferRange ResourceBindingUtils::GetBufferRange(Graphics& graphics, const BufferBinding& bufferBinding)
 {
     return {

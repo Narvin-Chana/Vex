@@ -836,7 +836,7 @@ void RHICommandList::Copy(RHIBuffer& src, RHIBuffer& dst, const BufferCopyDesc& 
     auto& self = Impl();
     const ::vk::BufferCopy copy{ .srcOffset = bufferCopyDescription.srcOffset,
                                  .dstOffset = bufferCopyDescription.dstOffset,
-                                 .size = bufferCopyDescription.byteSize };
+                                 .size = bufferCopyDescription.GetByteSize(src.GetDesc()) };
     self.commandBuffer->copyBuffer(src.Impl().GetNativeBuffer(), dst.Impl().GetNativeBuffer(), 1, &copy);
 }
 

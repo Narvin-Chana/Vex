@@ -168,8 +168,8 @@ void HelloRayTracing::Run()
                 vex::BindlessHandle outputHandle;
                 vex::BindlessHandle accelerationStructureHandle;
             } data{
-                .outputHandle = graphics->GetBindlessHandle(outputTextureBinding),
-                .accelerationStructureHandle = graphics->GetBindlessHandle(tlas),
+                .outputHandle = workingTexture.GetBindlessReadWrite(),
+                .accelerationStructureHandle = tlas.GetBindlessRead(),
             };
 
             // Two ray generation invocations, one for the HLSL shader, and one for the Slang shader.

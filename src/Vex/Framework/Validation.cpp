@@ -10,6 +10,8 @@
 namespace vex
 {
 
+static constexpr u64 UniformBufferOffsetMultiple = 256;
+
 bool ValidationUtil::IsBindingUsageCompatibleWithBufferUsage(Flags<BufferUsage> usages, BufferBindingUsage bindingUsage)
 {
     if (bindingUsage == BufferBindingUsage::UniformBuffer)
@@ -41,17 +43,9 @@ void ValidationUtil::ValidateBufferCopyDesc(const BufferDesc& srcDesc,
                                             const BufferDesc& dstDesc,
                                             const BufferCopyDesc& copyDesc)
 {
-    VEX_CHECK(srcDesc.byteSize >= copyDesc.byteSize,
-              "Invalid BufferCopyDesc for resources \"{}\" and \"{}\": The source buffer's byteSize should be at least "
-              "larger than the copyDesc byteSize "
-              "(currently {} bytes vs {} bytes)!",
-              srcDesc.name,
-              dstDesc.name,
-              srcDesc.byteSize,
-              copyDesc.byteSize);
-
-    ValidateBufferRegion(srcDesc, { copyDesc.srcOffset, copyDesc.byteSize });
-    ValidateBufferRegion(dstDesc, { copyDesc.dstOffset, copyDesc.byteSize });
+    const u64 byteSize = copyDesc.GetByteSize(srcDesc);
+    ValidateBufferRegion(srcDesc, { copyDesc.srcOffset, byteSize });
+    ValidateBufferRegion(dstDesc, { copyDesc.dstOffset, byteSize });
 }
 
 void ValidationUtil::ValidateBufferRegion(const BufferDesc& desc, const BufferRegion& region)
@@ -73,6 +67,79 @@ void ValidationUtil::ValidateBufferRegion(const BufferDesc& desc, const BufferRe
                   region.byteOffset,
                   region.GetByteSize(desc),
                   desc.byteSize);
+    }
+}
+
+void ValidationUtil::ValidateBufferShaderView(const BufferDesc& desc,
+                                              const BufferViewDesc& viewDesc,
+                                              const RHIPhysicalDevice& physicalDevice)
+{
+    if (viewDesc.isAccelerationStructure)
+    {
+        VEX_CHECK(desc.usage.IsSet(BufferUsage::AccelerationStructure),
+                  "Invalid shader view for buffer \"{}\": The buffer does not store an acceleration structure.",
+                  desc.name);
+        return;
+    }
+
+    const BufferBindingUsage usage = viewDesc.usage;
+    const BufferRegion& region = viewDesc.region;
+
+    VEX_CHECK(usage != BufferBindingUsage::Invalid,
+              "Invalid shader view for buffer \"{}\": The view's usage must be set.",
+              desc.name);
+    VEX_CHECK(IsBindingUsageCompatibleWithBufferUsage(desc.usage, usage),
+              "Invalid shader view for buffer \"{}\": The buffer was not created with a usage that allows {} views.",
+              desc.name,
+              usage);
+
+    ValidateBufferRegion(desc, region);
+    const u64 byteSize = region.GetByteSize(desc);
+
+    if (usage == BufferBindingUsage::UniformBuffer)
+    {
+        VEX_CHECK(region.byteOffset % UniformBufferOffsetMultiple == 0,
+                  "Invalid shader view for buffer \"{}\": The offset of a uniform buffer ({}) must be a multiple of {} "
+                  "bytes.",
+                  desc.name,
+                  region.byteOffset,
+                  UniformBufferOffsetMultiple);
+    }
+    else if (usage == BufferBindingUsage::StructuredBuffer || usage == BufferBindingUsage::RWStructuredBuffer)
+    {
+        VEX_CHECK(viewDesc.strideByteSize > 0,
+                  "Invalid shader view for buffer \"{}\": The stride of a structured buffer must be non-zero.",
+                  desc.name);
+        VEX_CHECK(region.byteOffset % viewDesc.strideByteSize == 0 && byteSize % viewDesc.strideByteSize == 0,
+                  "Invalid shader view for buffer \"{}\": The offset ({}) and size ({}) of a structured buffer must be "
+                  "multiples of its stride ({}).",
+                  desc.name,
+                  region.byteOffset,
+                  byteSize,
+                  viewDesc.strideByteSize);
+    }
+    else
+    {
+        VEX_CHECK(
+            region.byteOffset % GByteAddressBufferOffsetMultiple == 0 &&
+                (byteSize % GByteAddressBufferOffsetMultiple == 0 || region.byteOffset + byteSize == desc.byteSize),
+            "Invalid shader view for buffer \"{}\": The offset ({}) and size ({}) of a byte address buffer must be "
+            "multiples of {} bytes.",
+            desc.name,
+            region.byteOffset,
+            byteSize,
+            GByteAddressBufferOffsetMultiple);
+    }
+
+    if (usage != BufferBindingUsage::UniformBuffer)
+    {
+        const u64 offsetAlignment = physicalDevice.GetMinStorageBufferOffsetAlignment();
+        VEX_CHECK(
+            region.byteOffset % offsetAlignment == 0,
+            "Invalid shader view for buffer \"{}\": The offset ({}) must be a multiple of {} bytes on this device.",
+            desc.name,
+            region.byteOffset,
+            offsetAlignment);
     }
 }
 
@@ -384,6 +451,32 @@ void ValidationUtil::ValidateTextureViewTypeOverride(const TextureDesc& desc,
                   desc.name);
         break;
     }
+}
+
+void ValidationUtil::ValidateTextureShaderView(const TextureDesc& desc, TextureUsage usage, bool isSRGB)
+{
+    VEX_CHECK(desc.usage.IsSet(usage),
+              "Invalid shader view for texture \"{}\": The texture was not created with the {} usage.",
+              desc.name,
+              usage);
+    VEX_CHECK(!isSRGB || usage == TextureUsage::ShaderRead,
+              "Invalid shader view for texture \"{}\": A ShaderReadWrite view cannot be SRGB.",
+              desc.name);
+    VEX_CHECK(!isSRGB || FormatUtil::HasSRGBEquivalent(desc.format),
+              "Invalid shader view for texture \"{}\": The texture's format ({}) has no SRGB equivalent.",
+              desc.name,
+              desc.format);
+}
+
+void ValidationUtil::ValidateTextureShaderView(const TextureDesc& desc, const TextureViewDesc& viewDesc)
+{
+    ValidateTextureShaderView(desc, viewDesc.usage, viewDesc.isSRGB);
+    ValidateTextureSubresource(desc, viewDesc.subresource);
+    VEX_CHECK(viewDesc.format == desc.format && viewDesc.subresource == viewDesc.subresource.Resolve(desc),
+              "Invalid shader view for texture \"{}\": The view description must be obtained from "
+              "TextureViewDesc::Create.",
+              desc.name);
+    ValidateTextureViewTypeOverride(desc, viewDesc.subresource, viewDesc.usage, viewDesc.viewType);
 }
 
 void ValidationUtil::ValidateBufferTextureCopyDesc(const BufferDesc& srcDesc,

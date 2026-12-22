@@ -465,6 +465,12 @@ void CommandContext::GenerateMips(const TextureBinding& textureBinding)
                           BarrierAccess::ShaderReadWrite,
                           TextureLayout::ShaderReadWrite);
 
+    const auto GetMipHandle = [&texture, &desc](u16 mip, TextureUsage usage, bool isSRGB)
+    {
+        return texture.GetBindlessView(
+            TextureViewDesc::Create(desc, { .startMip = mip, .mipCount = 1 }, usage, isSRGB));
+    };
+
     auto [width, height, depth] = TextureUtil::GetMipSize(desc, sourceMip);
     bool isLastIteration = false;
 
@@ -495,11 +501,7 @@ void CommandContext::GenerateMips(const TextureBinding& textureBinding)
                 .subresource = { .startMip = static_cast<u16>(mip + 1u), .mipCount = 1 },
             }
         };
-        const u32 bindingCount = isLastIteration ? 2 : 3;
-        InlineVector<BindlessHandle, 3> handles;
-        handles.resize(bindingCount);
-        const std::span<const ResourceBinding> activeBindings = std::span(bindings).first(bindingCount);
-        graphics->GetBindlessHandles(activeBindings, handles);
+        const std::span<const ResourceBinding> activeBindings = std::span(bindings).first(isLastIteration ? 2 : 3);
 
         Uniforms uniforms{
             .linearSamplerHandle = linearSamplerHandle,
@@ -508,11 +510,14 @@ void CommandContext::GenerateMips(const TextureBinding& textureBinding)
                 2.0f / height,
                 2.0f / depth,
             },
-            .sourceMipHandle = handles[0],
+            .sourceMipHandle =
+                GetMipHandle(static_cast<u16>(mip - 1u), TextureUsage::ShaderRead, textureBinding.isSRGB),
             .sourceMipLevel = mip - 1u,
             .numMips = 1u + !isLastIteration,
-            .destinationMip0 = handles[1],
-            .destinationMip1 = !isLastIteration ? handles[2] : BindlessHandle{},
+            .destinationMip0 = GetMipHandle(mip, TextureUsage::ShaderReadWrite, false),
+            .destinationMip1 = !isLastIteration
+                                   ? GetMipHandle(static_cast<u16>(mip + 1u), TextureUsage::ShaderReadWrite, false)
+                                   : BindlessHandle{},
             .npotFlag = ComputeNPOTFlag(width, height, depth, desc.type == TextureType::Texture3D),
             .convertToSRGB = textureBinding.isSRGB,
             .numChannels = FormatUtil::GetNumChannels(desc.format),
@@ -718,18 +723,25 @@ void CommandContext::EnqueueDataUpload(const Buffer& buffer, Span<const byte> da
 
     ValidationUtil::ValidateBufferRegion(buffer.GetDesc(), region);
 
-    Buffer stagingBuffer = CreateTemporaryStagingBuffer(buffer.GetDesc().name, region.GetByteSize(buffer.GetDesc()));
+    const u64 uploadByteSize = region.GetByteSize(buffer.GetDesc());
+    VEX_CHECK(data.size_bytes() >= uploadByteSize,
+              "Cannot upload to buffer \"{}\": The passed in data ({} bytes) is smaller than the upload region ({} "
+              "bytes).",
+              buffer.GetDesc().name,
+              data.size_bytes(),
+              uploadByteSize);
+
+    Buffer stagingBuffer = CreateTemporaryStagingBuffer(buffer.GetDesc().name, uploadByteSize);
 
     RHIBuffer& rhiStagingBuffer = graphics->GetRHIBuffer(stagingBuffer.handle);
-    MappedMemory(rhiStagingBuffer.GetMappedData())
-        .WriteData({ data.begin(), data.begin() + region.GetByteSize(buffer.GetDesc()) });
+    MappedMemory(rhiStagingBuffer.GetMappedData()).WriteData({ data.begin(), data.begin() + uploadByteSize });
 
     Copy(stagingBuffer,
          buffer,
          BufferCopyDesc{
              .srcOffset = 0,
              .dstOffset = region.byteOffset,
-             .byteSize = region.GetByteSize(buffer.GetDesc()),
+             .byteSize = uploadByteSize,
          });
 }
 

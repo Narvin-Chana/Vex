@@ -33,6 +33,7 @@ public:
     ResourceBindingTier GetResourceBindingTier() const;
     ShaderModel GetShaderModel() const;
     u32 GetMaxLocalConstantsByteSize() const;
+    u64 GetMinStorageBufferOffsetAlignment() const;
     bool FormatSupportsLinearFiltering(TextureFormat format, bool isSRGB) const;
     GPUDeviceType GetDeviceType() const;
 

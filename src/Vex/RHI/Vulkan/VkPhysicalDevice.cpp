@@ -271,6 +271,11 @@ u32 RHIPhysicalDevice::GetMaxLocalConstantsByteSize() const
     return std::min<u32>(self.deviceProperties.limits.maxPushConstantsSize, GMaxTheoreticalLocalConstantsByteSize);
 }
 
+u64 RHIPhysicalDevice::GetMinStorageBufferOffsetAlignment() const
+{
+    return Impl().deviceProperties.limits.minStorageBufferOffsetAlignment;
+}
+
 bool RHIPhysicalDevice::FormatSupportsLinearFiltering(TextureFormat format, bool isSRGB) const
 {
     const auto& self = Impl();

@@ -92,7 +92,7 @@ void HDRApplication::Run()
             } data{
                 .linearSamplerHandle = graphics->GetBindlessSampler(
                     vex::BindlessTextureSampler::CreateSampler(vex::FilterMode::Linear, vex::AddressMode::Clamp)),
-                .hdrTextureHandle = graphics->GetBindlessHandle(shaderRead),
+                .hdrTextureHandle = hdrTexture.GetBindlessRead(),
             };
 
             ctx.Draw(drawDesc,

@@ -81,8 +81,12 @@ int main()
             .subresource = { .startMip = 1, .mipCount = 1 },
         },
     };
-    std::array<vex::BindlessHandle, 2> handles;
-    graphics.GetBindlessHandles(bindings, handles);
+    std::array handles{
+        srcTexture.GetBindlessRead(),
+        dstTexture.GetBindlessView(vex::TextureViewDesc::Create(dstTexture.GetDesc(),
+                                                                { .startMip = 1, .mipCount = 1 },
+                                                                vex::TextureUsage::ShaderReadWrite)),
+    };
 
     ctx.Dispatch(shaderCompiler.GetShaderView(vex::ShaderKey{
                      .filepath = (WorkingDir / "BoxBlur.hlsl").string(),
