@@ -92,10 +92,12 @@ public:
         return accelerationStructure != nullptr;
     }
 
+#pragma region API-Specific
     const RHIAccelerationStructureBuildInfo& SetupBLASBuild(const RHIBLASBuildDesc& blasBuildDesc);
     const RHIAccelerationStructureBuildInfo& SetupTLASBuild(const RHITLASBuildDesc& tlasBuildDesc);
 
     std::vector<std::byte> GetInstanceBufferData(const RHITLASBuildDesc& tlasBuildDesc);
+#pragma endregion
 
 protected:
     explicit RHIAccelerationStructure(const AccelerationStructureDesc& desc);

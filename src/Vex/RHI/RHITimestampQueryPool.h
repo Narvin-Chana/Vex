@@ -29,8 +29,10 @@ public:
     // Holds the resolved timestamps, two per query.
     RHIBuffer& GetTimestampBuffer();
 
+#pragma region API-Specific
     // Returns the tick rate in ticks/seconds.
     double GetTimestampPeriod(QueueType queueType);
+#pragma endregion
 
 protected:
     explicit RHITimestampQueryPool(RHI& rhi);

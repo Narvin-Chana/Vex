@@ -17,7 +17,9 @@ public:
     RHIAllocator(RHIAllocator&&) = delete;
     RHIAllocator& operator=(RHIAllocator&&) = delete;
 
+#pragma region API-Specific
     void FreeResource(const Allocation& allocation);
+#pragma endregion
 
 protected:
     explicit RHIAllocator(u32 memoryTypeCount)

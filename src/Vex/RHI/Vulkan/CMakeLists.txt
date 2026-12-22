@@ -21,7 +21,6 @@ add_library(VexVulkan OBJECT
     VkTexture.cpp
     VkTextureView.cpp
     VkTimestampQueryPool.cpp
-    VkGPUContext.h
 )
 vex_setup_module(VexVulkan
     MODULES VexRHI
