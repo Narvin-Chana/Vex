@@ -59,8 +59,15 @@ static D3D12_RENDER_TARGET_VIEW_DESC CreateRenderTargetViewDesc(const TextureDes
 
 static D3D12_DEPTH_STENCIL_VIEW_DESC CreateDepthStencilViewDesc(const TextureViewDesc& view, DXGI_FORMAT format)
 {
-    // TODO: could eventually investigate setting the DepthRead / StencilRead flags for further optimization.
     D3D12_DEPTH_STENCIL_VIEW_DESC desc{ .Format = format };
+    if (view.readOnlyDepth)
+    {
+        desc.Flags |= D3D12_DSV_FLAG_READ_ONLY_DEPTH;
+    }
+    if (view.readOnlyStencil)
+    {
+        desc.Flags |= D3D12_DSV_FLAG_READ_ONLY_STENCIL;
+    }
     switch (view.viewType)
     {
     case TextureViewType::Texture2D:

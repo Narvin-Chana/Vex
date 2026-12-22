@@ -1364,13 +1364,28 @@ RHIDrawResources CommandContext::PrepareDrawResources(const RenderingDesc& rende
                               BarrierAccess::RenderTarget,
                               TextureLayout::RenderTarget);
     }
-    if (renderingDesc.depthStencil)
+    if (const DepthStencilBinding* depthStencil = renderingDesc.depthStencil)
     {
-        EnqueueTextureBarrier(renderingDesc.depthStencil->texture,
-                              renderingDesc.depthStencil->GetSubresourceForBarrier(),
-                              BarrierSync::DepthStencil,
-                              BarrierAccess::DepthStencilReadWrite,
-                              TextureLayout::DepthStencilWrite);
+        const auto EnqueueDepthStencilBarrier = [&](Flags<TextureAspect> aspect, bool isReadOnly)
+        {
+            TextureSubresource subresource = depthStencil->GetSubresourceForBarrier();
+            subresource.aspect = aspect;
+            EnqueueTextureBarrier(depthStencil->texture,
+                                  subresource,
+                                  isReadOnly ? BarrierSync::AllGraphics : BarrierSync::DepthStencil,
+                                  isReadOnly ? BarrierAccess::DepthStencilRead : BarrierAccess::DepthStencilReadWrite,
+                                  isReadOnly ? TextureLayout::DepthStencilRead : TextureLayout::DepthStencilWrite);
+        };
+        if (FormatUtil::IsDepthAndStencilFormat(depthStencil->texture.GetDesc().format) &&
+            depthStencil->readOnlyDepth != depthStencil->readOnlyStencil)
+        {
+            EnqueueDepthStencilBarrier(TextureAspect::Depth, depthStencil->readOnlyDepth);
+            EnqueueDepthStencilBarrier(TextureAspect::Stencil, depthStencil->readOnlyStencil);
+        }
+        else
+        {
+            EnqueueDepthStencilBarrier(depthStencil->aspect, depthStencil->readOnlyDepth);
+        }
     }
 
     return ResourceBindingUtils::CollectRHIDrawResources(*graphics,

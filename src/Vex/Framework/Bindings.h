@@ -217,13 +217,19 @@ struct DepthStencilBinding
     u32 depthSliceCount = 1;
     // Which depth-stencil aspects to bind.
     Flags<TextureAspect> aspect = TextureAspect::All;
-    // Determines what operations to apply when loading and storing the depth.
+    // Determines what operations to apply when loading the depth.
     LoadOp depthLoadOp = LoadOp::Load;
+    // Determines what operations to apply when storing the depth.
     StoreOp depthStoreOp = StoreOp::Store;
-    // Determines what operations to apply when loading and storing the stencil, ignored if the format has no stencil.
+    // Determines what operations to apply when loading the stencil, ignored if the format has no stencil.
     LoadOp stencilLoadOp = LoadOp::Load;
+    // Determines what operations to apply when storing the stencil, ignored if the format has no stencil.
     StoreOp stencilStoreOp = StoreOp::Store;
-    // Value used by LoadOp::Clear, defaults to the clear value of the texture.
+    // Determines if depth is read-only.
+    bool readOnlyDepth = false;
+    // Determines if the stencil is read-only.
+    bool readOnlyStencil = false;
+    // Value used by LoadOp::Clear, if not specified defaults to the clear value of the texture.
     std::optional<TextureClearValue> clearValue;
 
     // Returns the subresource to use for barrier purposes.

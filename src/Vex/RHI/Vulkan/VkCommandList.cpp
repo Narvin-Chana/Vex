@@ -88,8 +88,13 @@ static ::vk::AttachmentLoadOp GetAttachmentLoadOp(LoadOp loadOp)
     std::unreachable();
 }
 
-static ::vk::AttachmentStoreOp GetAttachmentStoreOp(StoreOp storeOp)
+static ::vk::AttachmentStoreOp GetAttachmentStoreOp(StoreOp storeOp, bool isReadOnly = false)
 {
+    // Storing counts as a write, even if the contents have not changed.
+    if (isReadOnly)
+    {
+        return ::vk::AttachmentStoreOp::eNone;
+    }
     return storeOp == StoreOp::Store ? ::vk::AttachmentStoreOp::eStore : ::vk::AttachmentStoreOp::eDontCare;
 }
 
@@ -546,7 +551,7 @@ void RHICommandList::BeginRendering(const RHIDrawResources& resources)
             .imageView = depthStencil.view->Impl().GetNativeImageView(),
             .imageLayout = ::vk::ImageLayout::eGeneral,
             .loadOp = GetAttachmentLoadOp(depthStencil.depthLoadOp),
-            .storeOp = GetAttachmentStoreOp(depthStencil.depthStoreOp),
+            .storeOp = GetAttachmentStoreOp(depthStencil.depthStoreOp, depthStencil.view->GetDesc().readOnlyDepth),
             .clearValue = { .depthStencil = { .depth = depthStencil.clearValue.depth,
                                               .stencil = depthStencil.clearValue.stencil } },
         };
@@ -554,7 +559,8 @@ void RHICommandList::BeginRendering(const RHIDrawResources& resources)
         {
             stencilInfo = depthInfo;
             stencilInfo->loadOp = GetAttachmentLoadOp(depthStencil.stencilLoadOp);
-            stencilInfo->storeOp = GetAttachmentStoreOp(depthStencil.stencilStoreOp);
+            stencilInfo->storeOp =
+                GetAttachmentStoreOp(depthStencil.stencilStoreOp, depthStencil.view->GetDesc().readOnlyStencil);
         }
     }
 
