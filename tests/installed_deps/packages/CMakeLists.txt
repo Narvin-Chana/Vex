@@ -102,8 +102,8 @@ endif()
 
 # The Agility SDK has no CMake package, Vex takes it from FETCHCONTENT_SOURCE_DIR_D3D12_AGILITY_SDK.
 FetchContent_Declare(pkg_agility
-    URL "https://www.nuget.org/api/v2/package/Microsoft.Direct3D.D3D12/1.618.4"
-    URL_HASH SHA256=e2049bccbc506a49e3f495c07ee1f97b05a1b833cf8b3db1cf93da56baf2ec53
+    URL "https://www.nuget.org/api/v2/package/Microsoft.Direct3D.D3D12/1.620.2"
+    URL_HASH SHA256=70489669c2bbeaf318b62d72b0ac3e753d521387bfc848c9763791c4e920bfcc
     DOWNLOAD_NAME Microsoft.Direct3D.D3D12.zip
 )
 FetchContent_MakeAvailable(pkg_agility)

@@ -81,14 +81,7 @@ public:
     void SetStencilReference(u8 frontStencilReference, u8 backStencilReference);
     void SetDepthBounds(float minDepthBounds, float maxDepthBounds);
 
-    // TODO: remove from the RHI, clears will always use the render target or depth write access.
-    TextureState GetClearTextureBarrierState(const TextureDesc& desc, Span<const TextureClearRect> clearRects);
-    void ClearTexture(RHITexture& texture,
-                      const TextureSubresource& subresource,
-                      TextureUsage usage,
-                      Span<const NonNullPtr<RHITextureView>> mipViews,
-                      const TextureClearValue& clearValue,
-                      Span<const TextureClearRect> clearRects);
+    void ClearTexture(RHITexture& texture, const TextureSubresource& subresource, const TextureClearValue& clearValue);
 
     void EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
                       Span<const RHITextureBarrier> textureBarriers,

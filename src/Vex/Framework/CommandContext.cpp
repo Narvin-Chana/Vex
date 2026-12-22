@@ -164,43 +164,18 @@ void CommandContext::SetScissor(i32 x, i32 y, u32 width, u32 height)
 
 void CommandContext::ClearTexture(const Texture& texture,
                                   const std::optional<TextureClearValue>& textureClearValue,
-                                  const TextureSubresource& subresource,
-                                  Span<const TextureClearRect> clearRects)
+                                  const TextureSubresource& subresource)
 {
     const TextureDesc& desc = texture.GetDesc();
 
-    ValidationUtil::ValidateTextureClear(desc, subresource, clearRects);
+    ValidationUtil::ValidateTextureClear(desc, subresource, GetQueue());
 
-    RHITexture& rhiTexture = graphics->GetRHITexture(texture.handle);
-
-    const auto [dstSync, dstAccess, dstLayout] = cmdList->GetClearTextureBarrierState(desc, clearRects);
-    EnqueueTextureBarrier(texture, subresource, dstSync, dstAccess, dstLayout);
+    EnqueueTextureBarrier(texture, subresource, BarrierSync::Copy, BarrierAccess::CopyDest, TextureLayout::CopyDest);
     FlushBarriers();
 
-    // This is a safe cast, textures can only contain one of the two usages (RT/DS).
-    const TextureUsage usage =
-        static_cast<TextureUsage>((desc.usage & (TextureUsage::RenderTarget | TextureUsage::DepthStencil)).data);
-
-    std::vector<NonNullPtr<RHITextureView>> mipViews;
-    if (usage != TextureUsage::None)
-    {
-        const bool is3D = desc.type == TextureType::Texture3D;
-        const u16 endMip = subresource.startMip + subresource.GetMipCount(desc);
-        for (u16 mip = subresource.startMip; mip < endMip; ++mip)
-        {
-            const TextureSubresource mipSubresource{
-                .startMip = mip,
-                .mipCount = 1,
-                .startSlice = is3D ? 0u : subresource.startSlice,
-                .sliceCount = is3D ? GTextureAllSlices : subresource.GetSliceCount(desc),
-            };
-            mipViews.push_back(
-                graphics->GetRHIView(texture.handle, TextureViewDesc::Create(desc, mipSubresource, usage)));
-        }
-    }
-
-    TextureClearValue clearValue = textureClearValue.value_or(desc.clearValue);
-    cmdList->ClearTexture(rhiTexture, subresource, usage, mipViews, std::move(clearValue), clearRects);
+    cmdList->ClearTexture(graphics->GetRHITexture(texture.handle),
+                          subresource,
+                          textureClearValue.value_or(desc.clearValue));
 }
 
 void CommandContext::BeginRendering(const RenderingDesc& renderingDesc, Span<const ResourceBinding> trackedResources)

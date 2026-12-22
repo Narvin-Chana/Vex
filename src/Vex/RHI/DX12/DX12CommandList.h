@@ -13,13 +13,13 @@ class DX12CommandList final : public RHICommandList
 public:
     DX12CommandList(NonNullPtr<DX12GPUContext> ctx, QueueType type);
 
-    ComPtr<ID3D12GraphicsCommandList10>& GetNativeCommandList()
+    ComPtr<ID3D12GraphicsCommandList12>& GetNativeCommandList()
     {
         return commandList;
     }
 
     NonNullPtr<DX12GPUContext> ctx;
-    ComPtr<ID3D12GraphicsCommandList10> commandList;
+    ComPtr<ID3D12GraphicsCommandList12> commandList;
 
     // Underlying memory of the command list.
     ComPtr<ID3D12CommandAllocator> commandAllocator;

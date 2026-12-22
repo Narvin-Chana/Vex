@@ -1,5 +1,6 @@
 #include "DX12CommandList.h"
 
+#include <algorithm>
 #include <optional>
 
 #include <WinPixEventRuntime/pix3.h>
@@ -331,95 +332,44 @@ void RHICommandList::SetDepthBounds(float minDepthBounds, float maxDepthBounds)
     self.commandList->OMSetDepthBounds(minDepthBounds, maxDepthBounds);
 }
 
-TextureState RHICommandList::GetClearTextureBarrierState(const TextureDesc& desc,
-                                                         [[maybe_unused]] Span<const TextureClearRect> clearRects)
-{
-    const bool isDS = desc.usage & TextureUsage::DepthStencil;
-    return {
-        isDS ? BarrierSync::DepthStencil : BarrierSync::RenderTarget,
-        isDS ? BarrierAccess::DepthStencilReadWrite : BarrierAccess::RenderTarget,
-        isDS ? TextureLayout::DepthStencilWrite : TextureLayout::RenderTarget,
-    };
-}
-
 void RHICommandList::ClearTexture(RHITexture& texture,
                                   const TextureSubresource& subresource,
-                                  TextureUsage usage,
-                                  Span<const NonNullPtr<RHITextureView>> mipViews,
-                                  const TextureClearValue& clearValue,
-                                  Span<const TextureClearRect> clearRects)
+                                  const TextureClearValue& clearValue)
 {
     auto& self = Impl();
-
     const TextureDesc& desc = texture.GetDesc();
-    const u16 startMip = subresource.startMip;
-    const u16 endMip = startMip + subresource.GetMipCount(desc);
 
-    std::vector<D3D12_RECT> dxClearRects;
-    dxClearRects.reserve(clearRects.size());
-
-    for (const TextureClearRect& clearRect : clearRects)
+    D3D12_CLEAR_TEXTURE_DESC clearDesc{
+        .pTexture = texture.Impl().GetNativeTexture(),
+        .SubresourceIndex = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES,
+        .Format = dx12::TextureFormatToDXGI(desc.format, false),
+    };
+    if (FormatUtil::IsDepthOrDepthStencilFormat(desc.format))
     {
-        // Validation guarantees rects imply a single mip (startMip).
-        dxClearRects.push_back({
-            .left = clearRect.offsetX,
-            .top = clearRect.offsetY,
-            .right = static_cast<i32>(clearRect.offsetX + clearRect.GetExtentX(desc, startMip)),
-            .bottom = static_cast<i32>(clearRect.offsetY + clearRect.GetExtentY(desc, startMip)),
-        });
-    }
-
-    const Flags<TextureAspect> clearAspect = subresource.GetAspect(texture.GetDesc());
-
-    // Clearing in DX12 allows for multiple slices to be cleared, however you cannot clear multiple mips with one
-    // call.
-    // Instead we iterate on the mips passed in by the user.
-    if (usage == TextureUsage::RenderTarget)
-    {
-        for (u16 mip = startMip; mip < endMip; ++mip)
-        {
-            VEX_ASSERT(clearAspect & TextureAspect::Color,
-                       "Clearing the color requires the TextureClear::ClearColor flag for texture: {}.",
-                       texture.GetDesc().name);
-            self.commandList->ClearRenderTargetView(mipViews[mip - startMip]->Impl().GetCPUDescriptor(),
-                                                    clearValue.color.data(),
-                                                    dxClearRects.size(),
-                                                    !dxClearRects.empty() ? dxClearRects.data() : nullptr);
-        }
-    }
-    else if (usage == TextureUsage::DepthStencil)
-    {
-        for (u16 mip = startMip; mip < endMip; ++mip)
-        {
-            D3D12_CLEAR_FLAGS clearFlags = static_cast<D3D12_CLEAR_FLAGS>(0);
-            if (clearAspect & TextureAspect::Depth)
-            {
-                clearFlags |= D3D12_CLEAR_FLAG_DEPTH;
-            }
-            if (clearAspect & TextureAspect::Stencil)
-            {
-                clearFlags |= D3D12_CLEAR_FLAG_STENCIL;
-            }
-            VEX_ASSERT(std::to_underlying(clearFlags) != 0,
-                       "Clear flags for the depth-stencil cannot be 0, you must either clear depth, stencil, or both "
-                       "for texture: {}!",
-                       texture.GetDesc().name);
-
-            self.commandList->ClearDepthStencilView(mipViews[mip - startMip]->Impl().GetCPUDescriptor(),
-                                                    clearFlags,
-                                                    clearValue.depth,
-                                                    clearValue.stencil,
-                                                    dxClearRects.size(),
-                                                    !dxClearRects.empty() ? dxClearRects.data() : nullptr);
-        }
+        clearDesc.ClearValue.Floats[0] = clearValue.depth;
+        clearDesc.ClearValue.Uints[1] = clearValue.stencil;
     }
     else
     {
-        VEX_LOG(Fatal,
-                "The usage of the passed binding \"{}\" doesn't support clearing. Make sure you specify "
-                "the correct usage.",
-                texture.GetDesc().name);
+        std::ranges::copy(TextureUtil::GetClearColorBits(desc.format, clearValue.color), clearDesc.ClearValue.Uints);
     }
+
+    if (subresource.IsFullResource(desc))
+    {
+        self.commandList->ClearTextureSubresources(1, &clearDesc);
+        return;
+    }
+
+    std::vector<D3D12_CLEAR_TEXTURE_DESC> clearDescs;
+    TextureUtil::ForEachSubresourceIndices(subresource,
+                                           desc,
+                                           [&](u16 mip, u32 slice, u32 plane)
+                                           {
+                                               clearDesc.SubresourceIndex =
+                                                   TextureUtil::GetSubresourceIndex(desc, mip, slice, plane);
+                                               clearDescs.push_back(clearDesc);
+                                           });
+    self.commandList->ClearTextureSubresources(static_cast<u32>(clearDescs.size()), clearDescs.data());
 }
 
 void RHICommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
@@ -517,7 +467,10 @@ void RHICommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
         dx12Barrier.Subresources.NumArraySlices = tb.subresource.GetSliceCount(desc);
         dx12Barrier.Subresources.FirstPlane = tb.subresource.GetStartPlane();
         dx12Barrier.Subresources.NumPlanes = tb.subresource.GetPlaneCount(desc);
-        dx12Barrier.Flags = D3D12_TEXTURE_BARRIER_FLAG_NONE;
+        // The compression metadata of render targets and depth stencils has to be initialized before their first use.
+        const bool needsDiscard = dx12Barrier.LayoutBefore == D3D12_BARRIER_LAYOUT_UNDEFINED &&
+                                  desc.usage & (TextureUsage::RenderTarget | TextureUsage::DepthStencil);
+        dx12Barrier.Flags = needsDiscard ? D3D12_TEXTURE_BARRIER_FLAG_DISCARD : D3D12_TEXTURE_BARRIER_FLAG_NONE;
         self.scratchTextureBarriers.push_back(std::move(dx12Barrier));
     }
 

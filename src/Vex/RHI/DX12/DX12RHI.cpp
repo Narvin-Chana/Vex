@@ -31,6 +31,7 @@ namespace DX12RHI_Internal
 static std::vector<std::unique_ptr<RHIPhysicalDevice>> EnumeratePhysicalDevices()
 {
     DXGIFactory::InitializeDXGIFactory();
+    DXGIFactory::EnableAsyncCommandsFallback();
 
     u32 adapterIndex = 0;
     ComPtr<IDXGIAdapter4> adapter;
