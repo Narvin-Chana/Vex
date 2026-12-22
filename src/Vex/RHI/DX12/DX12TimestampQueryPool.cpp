@@ -22,7 +22,7 @@ DX12TimestampQueryPool::DX12TimestampQueryPool(RHI& rhi)
 namespace vex
 {
 
-double RHITimestampQueryPool::GetTimestampPeriod(QueueType queueType)
+double RHITimestampQueryPool::GetTimestampFrequency(QueueType queueType)
 {
     u64 frequency;
     rhi->Impl().GetNativeQueue(queueType)->GetTimestampFrequency(&frequency);
