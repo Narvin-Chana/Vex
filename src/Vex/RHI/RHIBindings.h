@@ -11,7 +11,6 @@
 namespace vex
 {
 
-// Range of a buffer read directly by the GPU (vertex, index and acceleration structure inputs), no view is needed.
 struct RHIBufferRange
 {
     NonNullPtr<RHIBuffer> buffer;

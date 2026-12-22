@@ -50,7 +50,6 @@ protected:
     BindlessAllocation samplerAllocator;
 };
 
-// Owns one resource slot of the descriptor pool.
 class RHIBindlessDescriptor
 {
 public:
