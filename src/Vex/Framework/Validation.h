@@ -3,6 +3,7 @@
 #include <Vex/Core/Buffer.h>
 #include <Vex/Core/Containers/Span.h>
 #include <Vex/Core/DrawHelpers.h>
+#include <Vex/Core/QueueType.h>
 #include <Vex/Core/RayTracing.h>
 #include <Vex/Core/ResourceCopy.h>
 #include <Vex/Core/ShaderView.h>
@@ -24,6 +25,7 @@ struct ValidationUtil
                                        const BufferDesc& dstDesc,
                                        const BufferCopyDesc& copyDesc);
     static void ValidateBufferRegion(const BufferDesc& desc, const BufferRegion& region);
+    static void ValidateBufferClear(const BufferDesc& desc, const BufferRegion& region, QueueType queueType);
     static void ValidateBufferShaderView(const BufferDesc& desc,
                                          const BufferViewDesc& viewDesc,
                                          const RHIPhysicalDevice& physicalDevice);
@@ -39,7 +41,7 @@ struct ValidationUtil
     static void ValidateSimpleTextureCopy(const TextureDesc& srcDesc, const TextureDesc& dstDesc);
     static void ValidateTextureClear(const TextureDesc& desc,
                                      const TextureSubresource& subresource,
-                                     Span<const TextureClearRect> clearRects);
+                                     QueueType queueType);
     static void ValidateTextureViewTypeOverride(const TextureDesc& desc,
                                                 const TextureSubresource& subresource,
                                                 TextureUsage usage,

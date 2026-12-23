@@ -70,6 +70,33 @@ void ValidationUtil::ValidateBufferRegion(const BufferDesc& desc, const BufferRe
     }
 }
 
+void ValidationUtil::ValidateBufferClear(const BufferDesc& desc, const BufferRegion& region, QueueType queueType)
+{
+    // Only allow what both APIs support.
+    VEX_CHECK(queueType != QueueType::Copy,
+              "Error clearing buffer \"{}\": Buffers cannot be cleared on the copy queue.",
+              desc.name);
+    VEX_CHECK(desc.memoryLocality != ResourceMemoryLocality::CPUWrite,
+              "Error clearing buffer \"{}\": CPUWrite buffers cannot be written to by the GPU, write to them from the "
+              "CPU instead.",
+              desc.name);
+    VEX_CHECK(!(desc.usage & BufferUsage::AccelerationStructure),
+              "Error clearing buffer \"{}\": Buffers which store an acceleration structure cannot be cleared.",
+              desc.name);
+
+    ValidateBufferRegion(desc, region);
+
+    static constexpr u64 ClearValueByteSize = sizeof(u32);
+    const u64 byteSize = region.GetByteSize(desc);
+    VEX_CHECK(byteSize > 0 && region.byteOffset % ClearValueByteSize == 0 && byteSize % ClearValueByteSize == 0,
+              "Error clearing buffer \"{}\": The offset ({}) and size ({}) must be multiples of {} bytes, and the size "
+              "must not be 0.",
+              desc.name,
+              region.byteOffset,
+              byteSize,
+              ClearValueByteSize);
+}
+
 void ValidationUtil::ValidateBufferShaderView(const BufferDesc& desc,
                                               const BufferViewDesc& viewDesc,
                                               const RHIPhysicalDevice& physicalDevice)
@@ -354,64 +381,20 @@ void ValidationUtil::ValidateSimpleTextureCopy(const TextureDesc& srcDesc, const
 
 void ValidationUtil::ValidateTextureClear(const TextureDesc& desc,
                                           const TextureSubresource& subresource,
-                                          Span<const TextureClearRect> clearRects)
+                                          QueueType queueType)
 {
-    VEX_CHECK(
-        desc.usage & (TextureUsage::RenderTarget | TextureUsage::DepthStencil),
-        "ClearUsage not supported on texture {}, it must be either usable as a render target or as a depth stencil!",
-        desc.name);
+    // Only allow what both APIs support.
+    VEX_CHECK(!FormatUtil::IsBlockCompressed(desc.format),
+              "Error clearing texture {}: Block compressed textures cannot be cleared.",
+              desc.name);
+    VEX_CHECK(queueType != QueueType::Copy,
+              "Error clearing texture {}: Textures cannot be cleared on the copy queue.",
+              desc.name);
+    VEX_CHECK(queueType == QueueType::Graphics || !FormatUtil::IsDepthOrDepthStencilFormat(desc.format),
+              "Error clearing texture {}: Depth stencil textures can only be cleared on the graphics queue.",
+              desc.name);
 
     ValidateTextureSubresource(desc, subresource);
-
-    if (!clearRects.empty())
-    {
-        VEX_CHECK(subresource.GetMipCount(desc) == 1,
-                  "Erroring clearing texture {}: ClearTexture with clearRects requires a single mip: rect coordinates "
-                  "are in that mip's pixel space. "
-                  "If you need to clear rects on multiple mips, call ClearTexture multiple times.",
-                  desc.name);
-
-        // Ensure that the requested offset+extent don't surpass the texture's size.
-        const u16 clearMip = subresource.startMip;
-        const auto [mipW, mipH, mipD] = TextureUtil::GetMipSize(desc, clearMip);
-        for (const auto& rect : clearRects)
-        {
-            VEX_CHECK(rect.offsetX >= 0 && static_cast<u32>(rect.offsetX) < mipW,
-                      "Error clearing texture {}: OffsetX ({}) must be in [0, {}) at mip {}.",
-                      desc.name,
-                      rect.offsetX,
-                      mipW,
-                      clearMip);
-            VEX_CHECK(rect.offsetY >= 0 && static_cast<u32>(rect.offsetY) < mipH,
-                      "Error clearing texture {}: OffsetY ({}) must be in [0, {}) at mip {}.",
-                      desc.name,
-                      rect.offsetY,
-                      mipH,
-                      clearMip);
-
-            const u32 extentX = rect.GetExtentX(desc, clearMip);
-            VEX_CHECK(static_cast<u64>(rect.offsetX) + extentX <= mipW,
-                      "Error clearing texture {}: ExtentX ({}) + OffsetX ({}), aka {}, would surpass the texture's "
-                      "width ({}) at mip {}.",
-                      desc.name,
-                      extentX,
-                      rect.offsetX,
-                      extentX + rect.offsetX,
-                      mipW,
-                      clearMip);
-
-            const u32 extentY = rect.GetExtentY(desc, clearMip);
-            VEX_CHECK(static_cast<u64>(rect.offsetY) + extentY <= mipH,
-                      "Error clearing texture {}: ExtentY ({}) + OffsetY ({}), aka {}, would surpass the texture's "
-                      "height ({}) at mip {}.",
-                      desc.name,
-                      extentY,
-                      rect.offsetY,
-                      extentY + rect.offsetY,
-                      mipH,
-                      clearMip);
-        }
-    }
 }
 
 void ValidationUtil::ValidateTextureViewTypeOverride(const TextureDesc& desc,

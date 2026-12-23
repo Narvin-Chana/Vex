@@ -15,7 +15,7 @@ constexpr D3D12_RAYTRACING_TIER GMinimumRayTracingTier = D3D12_RAYTRACING_TIER_1
 constexpr D3D12_MESH_SHADER_TIER GMinimumMeshShaderTier = D3D12_MESH_SHADER_TIER_1;
 constexpr D3D_FEATURE_LEVEL GMinimumFeatureLevel = D3D_FEATURE_LEVEL_12_1;
 
-DX12PhysicalDevice::DX12PhysicalDevice(ComPtr<IDXGIAdapter4> adapter, const ComPtr<ID3D12Device>& device)
+DX12PhysicalDevice::DX12PhysicalDevice(ComPtr<IDXGIAdapter4> adapter, const ComPtr<DX12Device>& device)
     : adapter(std::move(adapter))
     , device{ device }
 {
@@ -114,6 +114,8 @@ ShaderModel DX12PhysicalDevice::ConvertDX12ShaderModelToShaderModel(D3D_SHADER_M
         return SM_6_8;
     case D3D_SHADER_MODEL_6_9:
         return SM_6_9;
+    case D3D_SHADER_MODEL_6_10:
+        return SM_6_10;
     default:
         VEX_LOG(Fatal, "Unsupported shader model: {}.", magic_enum::enum_name(shaderModel));
     }
@@ -209,7 +211,10 @@ bool RHIPhysicalDevice::FormatSupportsLinearFiltering(TextureFormat format, bool
 {
     const auto& self = Impl();
     D3D12_FEATURE_DATA_FORMAT_SUPPORT formatSupport{ .Format = dx12::TextureFormatToDXGI(format, isSRGB) };
-    chk << self.device->CheckFeatureSupport(D3D12_FEATURE_FORMAT_SUPPORT, &formatSupport, sizeof(formatSupport));
+    chk << self.device->CheckFeatureSupport1(D3D12_FEATURE_FORMAT_SUPPORT,
+                                             &formatSupport,
+                                             sizeof(formatSupport),
+                                             D3D12_SDK_VERSION);
 
     const bool supportsLinearFiltering = (formatSupport.Support1 & D3D12_FORMAT_SUPPORT1_SHADER_SAMPLE) != 0;
     return supportsLinearFiltering;
@@ -219,7 +224,7 @@ GPUDeviceType RHIPhysicalDevice::GetDeviceType() const
 {
     const auto& self = Impl();
     D3D12_FEATURE_DATA_ARCHITECTURE arch{};
-    chk << self.device->CheckFeatureSupport(D3D12_FEATURE_ARCHITECTURE, &arch, sizeof(arch));
+    chk << self.device->CheckFeatureSupport1(D3D12_FEATURE_ARCHITECTURE, &arch, sizeof(arch), D3D12_SDK_VERSION);
     return arch.UMA ? GPUDeviceType::Integrated : GPUDeviceType::Discrete;
 }
 
@@ -234,6 +239,23 @@ bool RHIPhysicalDevice::SupportsMinimalRequirements() const
 
     // Vex requires DX12's EnhancedBarriers for GPU resource synchronization.
     if (!self.featureSupport.EnhancedBarriersSupported())
+    {
+        return false;
+    }
+
+    // Vex requires functional render passes, only outdated D3D12 runtimes do not have them.
+    if (!self.featureSupport.RenderPassesValid())
+    {
+        return false;
+    }
+
+    // Vex requires async commands for texture clears, either supported by the driver or emulated by the D3D12 runtime.
+    D3D12_FEATURE_DATA_ASYNC_COMMANDS asyncCommands{};
+    if (FAILED(self.device->CheckFeatureSupport1(D3D12_FEATURE_ASYNC_COMMANDS,
+                                                 &asyncCommands,
+                                                 sizeof(asyncCommands),
+                                                 D3D12_SDK_VERSION)) ||
+        asyncCommands.Impl == D3D12_ASYNC_COMMANDS_IMPL_NOT_SUPPORTED)
     {
         return false;
     }

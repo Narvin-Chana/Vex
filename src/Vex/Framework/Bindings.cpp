@@ -128,23 +128,33 @@ void ValidateDepthStencilBinding(const DepthStencilBinding& binding)
               "Invalid depth stencil binding for texture \"{}\": Invalid aspect flags, a depth stencil binding can "
               "only have depth, stencil or depth-stencil aspects.",
               desc.name);
+
+    VEX_CHECK(!binding.readOnlyDepth || (binding.depthLoadOp == LoadOp::Load && binding.depthStoreOp == StoreOp::Store),
+              "Invalid depth stencil binding for texture \"{}\": Read-only depth must use LoadOp::Load and "
+              "StoreOp::Store.",
+              desc.name);
+    VEX_CHECK(
+        !binding.readOnlyStencil || (binding.stencilLoadOp == LoadOp::Load && binding.stencilStoreOp == StoreOp::Store),
+        "Invalid depth stencil binding for texture \"{}\": Read-only stencil must use LoadOp::Load and "
+        "StoreOp::Store.",
+        desc.name);
 }
 
-void ValidateDrawResourceBindings(const DrawResourceBinding& binding, bool hasPixelShader)
+void ValidateRenderingDesc(const RenderingDesc& renderingDesc)
 {
-    VEX_CHECK(hasPixelShader || binding.renderTargets.empty(),
-              "Invalid draw resources: When the pixel shader is absent, no render targets should be provided");
-    VEX_CHECK(binding.renderTargets.size() <= GMaxSimultaneousRenderTargetCount,
+    VEX_CHECK(!renderingDesc.renderTargets.empty() || renderingDesc.depthStencil,
+              "Invalid draw resource bindings: At least one render target or depth-stencil must be bound.");
+    VEX_CHECK(renderingDesc.renderTargets.size() <= GMaxSimultaneousRenderTargetCount,
               "Invalid draw resource bindings: Cannot bind more than {} render targets "
               "simultaneously. You attempted to "
               "bind {} render targets.",
               GMaxSimultaneousRenderTargetCount,
-              binding.renderTargets.size());
+              renderingDesc.renderTargets.size());
 
     // Every bound texture and depth-stencil must have the same sliceCount (this is considered as a multi-render target
     // binding).
     std::optional<u32> sliceCount = std::nullopt;
-    for (const RenderTargetBinding& rt : binding.renderTargets)
+    for (const RenderTargetBinding& rt : renderingDesc.renderTargets)
     {
         if (!sliceCount)
         {
@@ -156,18 +166,42 @@ void ValidateDrawResourceBindings(const DrawResourceBinding& binding, bool hasPi
                   "must have the same slice counts.");
     }
 
-    if (binding.depthStencil)
+    if (renderingDesc.depthStencil)
     {
-        u32 depthStencilSliceCount = binding.depthStencil->depthSliceCount;
+        u32 depthStencilSliceCount = renderingDesc.depthStencil->depthSliceCount;
         if (!sliceCount)
         {
             sliceCount = depthStencilSliceCount;
         }
-        ValidateDepthStencilBinding(*binding.depthStencil);
+        ValidateDepthStencilBinding(*renderingDesc.depthStencil);
         VEX_CHECK(*sliceCount == depthStencilSliceCount,
                   "Invalid draw resource bindings: All textures in the binding (Render targets and depth-stencils) "
                   "must have the same slice counts.");
     }
+
+    // Vulkan only clears the area shared by all targets, while DX12 clears each target entirely.
+    std::optional<std::pair<u32, u32>> targetSize;
+    bool hasClear = false;
+    bool hasMismatchedSizes = false;
+    const auto AddTarget = [&](const Texture& texture, u16 mip, bool isCleared)
+    {
+        const auto [width, height, depth] = TextureUtil::GetMipSize(texture.GetDesc(), mip);
+        const std::pair size{ width, height };
+        hasMismatchedSizes |= targetSize.value_or(size) != size;
+        targetSize = size;
+        hasClear |= isCleared;
+    };
+    for (const RenderTargetBinding& rt : renderingDesc.renderTargets)
+    {
+        AddTarget(rt.texture, rt.mip, rt.loadOp == LoadOp::Clear);
+    }
+    if (const DepthStencilBinding* ds = renderingDesc.depthStencil)
+    {
+        AddTarget(ds->texture, ds->mip, ds->depthLoadOp == LoadOp::Clear || ds->stencilLoadOp == LoadOp::Clear);
+    }
+    VEX_CHECK(!hasClear || !hasMismatchedSizes,
+              "Invalid draw resource bindings: All render targets and depth-stencils must have the same size when "
+              "using LoadOp::Clear.");
 }
 
 } // namespace BindingUtil

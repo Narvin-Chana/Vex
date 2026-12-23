@@ -74,6 +74,30 @@ static std::vector<::vk::BufferImageCopy> GetBufferImageCopyFromBufferToImageDes
     return regions;
 }
 
+static ::vk::AttachmentLoadOp GetAttachmentLoadOp(LoadOp loadOp)
+{
+    switch (loadOp)
+    {
+    case LoadOp::Load:
+        return ::vk::AttachmentLoadOp::eLoad;
+    case LoadOp::Clear:
+        return ::vk::AttachmentLoadOp::eClear;
+    case LoadOp::Discard:
+        return ::vk::AttachmentLoadOp::eDontCare;
+    }
+    std::unreachable();
+}
+
+static ::vk::AttachmentStoreOp GetAttachmentStoreOp(StoreOp storeOp, bool isReadOnly = false)
+{
+    // Storing counts as a write, even if the contents have not changed.
+    if (isReadOnly)
+    {
+        return ::vk::AttachmentStoreOp::eNone;
+    }
+    return storeOp == StoreOp::Store ? ::vk::AttachmentStoreOp::eStore : ::vk::AttachmentStoreOp::eDontCare;
+}
+
 } // namespace CommandList_Internal
 
 VkCommandList::VkCommandList(NonNullPtr<VkGPUContext> ctx,
@@ -273,30 +297,13 @@ void RHICommandList::SetDepthBounds(float minDepthBounds, float maxDepthBounds)
     self.commandBuffer->setDepthBounds(minDepthBounds, maxDepthBounds);
 }
 
-TextureState RHICommandList::GetClearTextureBarrierState(const TextureDesc& desc,
-                                                         Span<const TextureClearRect> clearRects)
-{
-    if (clearRects.empty())
-    {
-        return { BarrierSync::Copy, BarrierAccess::CopyDest, TextureLayout::CopyDest };
-    }
-    const bool isDS = desc.usage & TextureUsage::DepthStencil;
-    return {
-        isDS ? BarrierSync::DepthStencil : BarrierSync::RenderTarget,
-        isDS ? BarrierAccess::DepthStencilReadWrite : BarrierAccess::RenderTarget,
-        isDS ? TextureLayout::DepthStencilWrite : TextureLayout::RenderTarget,
-    };
-}
-
 void RHICommandList::ClearTexture(RHITexture& texture,
                                   const TextureSubresource& subresource,
-                                  TextureUsage usage,
-                                  Span<const NonNullPtr<RHITextureView>> mipViews,
-                                  const TextureClearValue& clearValue,
-                                  Span<const TextureClearRect> clearRects)
+                                  const TextureClearValue& clearValue)
 {
     auto& self = Impl();
-    const Flags<TextureAspect> clearAspect = subresource.GetAspect(texture.GetDesc());
+    const TextureDesc& desc = texture.GetDesc();
+    const Flags<TextureAspect> clearAspect = subresource.GetAspect(desc);
 
     ::vk::ImageAspectFlags aspect;
     if (clearAspect & TextureAspect::Color)
@@ -306,85 +313,41 @@ void RHICommandList::ClearTexture(RHITexture& texture,
     if (clearAspect & TextureAspect::Stencil)
         aspect |= ::vk::ImageAspectFlagBits::eStencil;
 
-    const ::vk::ImageSubresourceRange ranges{
+    const ::vk::ImageSubresourceRange range{
         .aspectMask = aspect,
         .baseMipLevel = subresource.startMip,
-        .levelCount = subresource.GetMipCount(texture.GetDesc()),
+        .levelCount = subresource.GetMipCount(desc),
         .baseArrayLayer = subresource.startSlice,
-        .layerCount = subresource.GetSliceCount(texture.GetDesc()),
+        .layerCount = subresource.GetSliceCount(desc),
     };
 
-    const bool isDepthStencilClear =
-        usage == TextureUsage::DepthStencil && clearAspect & (TextureAspect::Depth | TextureAspect::Stencil);
-
-    if (clearRects.empty())
+    if (FormatUtil::IsDepthOrDepthStencilFormat(desc.format))
     {
-        if (isDepthStencilClear)
-        {
-            ::vk::ClearDepthStencilValue clearVal{
-                .depth = clearValue.depth,
-                .stencil = clearValue.stencil,
-            };
-            self.commandBuffer->clearDepthStencilImage(texture.Impl().GetNativeTexture(),
-                                                       ::vk::ImageLayout::eGeneral,
-                                                       &clearVal,
-                                                       1,
-                                                       &ranges);
-        }
-        else
-        {
-            ::vk::ClearColorValue clearVal{ .float32 = clearValue.color };
-            self.commandBuffer->clearColorImage(texture.Impl().GetNativeTexture(),
-                                                ::vk::ImageLayout::eGeneral,
-                                                &clearVal,
-                                                1,
-                                                &ranges);
-        }
+        const ::vk::ClearDepthStencilValue clearVal{
+            .depth = clearValue.depth,
+            .stencil = clearValue.stencil,
+        };
+        self.commandBuffer->clearDepthStencilImage(texture.Impl().GetNativeTexture(),
+                                                   ::vk::ImageLayout::eGeneral,
+                                                   &clearVal,
+                                                   1,
+                                                   &range);
     }
     else
     {
-        // Validation guarantees rects imply a single mip (startMip).
-        const u16 startMip = subresource.startMip;
-        const TextureDesc& desc = texture.GetDesc();
-
-        RHIDrawResources resources;
-
-        std::vector<::vk::ClearRect> rects;
-        for (const TextureClearRect& rect : clearRects)
-        {
-            rects.push_back({
-                .rect =
-                    ::vk::Rect2D{
-                        .offset = ::vk::Offset2D{ .x = rect.offsetX, .y = rect.offsetY },
-                        .extent = ::vk::Extent2D{ .width = rect.GetExtentX(desc, startMip),
-                                                  .height = rect.GetExtentY(desc, startMip) },
-                    },
-                .baseArrayLayer = 0,
-                .layerCount = mipViews[0]->GetDesc().subresource.sliceCount,
-            });
-        }
-
-        ::vk::ClearAttachment clearAttachment{};
-        clearAttachment.aspectMask = aspect;
-
-        if (isDepthStencilClear)
-        {
-            resources.depthStencil = mipViews[0];
-            clearAttachment.clearValue.depthStencil = ::vk::ClearDepthStencilValue{
-                .depth = clearValue.depth,
-                .stencil = clearValue.stencil,
-            };
-        }
-        else
-        {
-            resources.renderTargets.push_back(mipViews[0]);
-            clearAttachment.clearValue.color = ::vk::ClearColorValue{ .float32 = clearValue.color };
-        }
-
-        BeginRendering(resources);
-        self.commandBuffer->clearAttachments(1, &clearAttachment, rects.size(), rects.data());
-        EndRendering();
+        const ::vk::ClearColorValue clearVal{ .uint32 = TextureUtil::GetClearColorBits(desc.format, clearValue.color) };
+        self.commandBuffer->clearColorImage(texture.Impl().GetNativeTexture(),
+                                            ::vk::ImageLayout::eGeneral,
+                                            &clearVal,
+                                            1,
+                                            &range);
     }
+}
+
+void RHICommandList::ClearBuffer(RHIBuffer& buffer, const BufferRegion& region, u32 clearValue)
+{
+    auto& self = Impl();
+    self.commandBuffer->fillBuffer(buffer.Impl().GetNativeBuffer(), region.byteOffset, region.byteSize, clearValue);
 }
 
 void RHICommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
@@ -477,6 +440,8 @@ void RHICommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
 
 void RHICommandList::BeginRendering(const RHIDrawResources& resources)
 {
+    using namespace vk::CommandList_Internal;
+
     auto& self = Impl();
     VEX_ASSERT(!self.isRendering,
                "Cannot call BeginRendering when already rendering, you must have forgotten to call EndRendering!");
@@ -489,53 +454,64 @@ void RHICommandList::BeginRendering(const RHIDrawResources& resources)
         maxArea.extent.width = std::min(w, maxArea.extent.width);
         maxArea.extent.height = std::min(h, maxArea.extent.height);
     };
-    for (const NonNullPtr<RHITextureView> renderTarget : resources.renderTargets)
+    for (const RHIRenderTarget& renderTarget : resources.renderTargets)
     {
-        VEX_ASSERT(renderTarget->GetDesc().usage == TextureUsage::RenderTarget,
+        VEX_ASSERT(renderTarget.view->GetDesc().usage == TextureUsage::RenderTarget,
                    "The view of texture \"{}\" bound as a render target was not created with the RenderTarget usage.",
-                   renderTarget->GetTexture().GetDesc().name);
-        ClampToView(*renderTarget);
+                   renderTarget.view->GetTexture().GetDesc().name);
+        ClampToView(*renderTarget.view);
     }
     if (resources.depthStencil)
     {
-        VEX_ASSERT(resources.depthStencil->GetDesc().usage == TextureUsage::DepthStencil,
+        VEX_ASSERT(resources.depthStencil->view->GetDesc().usage == TextureUsage::DepthStencil,
                    "The view of texture \"{}\" bound as a depth stencil was not created with the DepthStencil usage.",
-                   resources.depthStencil->GetTexture().GetDesc().name);
-        ClampToView(*resources.depthStencil);
+                   resources.depthStencil->view->GetTexture().GetDesc().name);
+        ClampToView(*resources.depthStencil->view);
     }
 
-    InlineVector<::vk::RenderingAttachmentInfo, GMaxSimultaneousRenderTargetCount> colorAttachmentsInfo(
-        resources.renderTargets.size());
-
-    std::ranges::transform(resources.renderTargets,
-                           colorAttachmentsInfo.begin(),
-                           [](const NonNullPtr<RHITextureView> renderTarget)
-                           {
-                               return ::vk::RenderingAttachmentInfo{
-                                   .imageView = renderTarget->Impl().GetNativeImageView(),
-                                   .imageLayout = ::vk::ImageLayout::eGeneral,
-                                   .loadOp = ::vk::AttachmentLoadOp::eLoad,
-                                   .storeOp = ::vk::AttachmentStoreOp::eStore,
-                               };
-                           });
+    InlineVector<::vk::RenderingAttachmentInfo, GMaxSimultaneousRenderTargetCount> colorAttachmentsInfo;
+    for (const RHIRenderTarget& renderTarget : resources.renderTargets)
+    {
+        colorAttachmentsInfo.push_back({
+            .imageView = renderTarget.view->Impl().GetNativeImageView(),
+            .imageLayout = ::vk::ImageLayout::eGeneral,
+            .loadOp = GetAttachmentLoadOp(renderTarget.loadOp),
+            .storeOp = GetAttachmentStoreOp(renderTarget.storeOp),
+            .clearValue = { .color = { .uint32 = TextureUtil::GetClearColorBits(renderTarget.view->GetDesc().format,
+                                                                                renderTarget.clearValue.color) } },
+        });
+    }
 
     std::optional<::vk::RenderingAttachmentInfo> depthInfo;
+    std::optional<::vk::RenderingAttachmentInfo> stencilInfo;
     if (resources.depthStencil)
     {
+        const RHIDepthStencil& depthStencil = *resources.depthStencil;
         depthInfo = ::vk::RenderingAttachmentInfo{
-            .imageView = resources.depthStencil->Impl().GetNativeImageView(),
+            .imageView = depthStencil.view->Impl().GetNativeImageView(),
             .imageLayout = ::vk::ImageLayout::eGeneral,
+            .loadOp = GetAttachmentLoadOp(depthStencil.depthLoadOp),
+            .storeOp = GetAttachmentStoreOp(depthStencil.depthStoreOp, depthStencil.view->GetDesc().readOnlyDepth),
+            .clearValue = { .depthStencil = { .depth = depthStencil.clearValue.depth,
+                                              .stencil = depthStencil.clearValue.stencil } },
         };
+        if (FormatUtil::IsDepthAndStencilFormat(depthStencil.view->GetDesc().format))
+        {
+            stencilInfo = depthInfo;
+            stencilInfo->loadOp = GetAttachmentLoadOp(depthStencil.stencilLoadOp);
+            stencilInfo->storeOp =
+                GetAttachmentStoreOp(depthStencil.stencilStoreOp, depthStencil.view->GetDesc().readOnlyStencil);
+        }
     }
 
     u32 layerCount = 1;
     if (!resources.renderTargets.empty())
     {
-        layerCount = resources.renderTargets[0]->GetDesc().subresource.sliceCount;
+        layerCount = resources.renderTargets[0].view->GetDesc().subresource.sliceCount;
     }
     else if (resources.depthStencil)
     {
-        layerCount = resources.depthStencil->GetDesc().subresource.sliceCount;
+        layerCount = resources.depthStencil->view->GetDesc().subresource.sliceCount;
     }
 
     const ::vk::RenderingInfo info{
@@ -545,9 +521,7 @@ void RHICommandList::BeginRendering(const RHIDrawResources& resources)
         .colorAttachmentCount = static_cast<u32>(colorAttachmentsInfo.size()),
         .pColorAttachments = colorAttachmentsInfo.data(),
         .pDepthAttachment = depthInfo ? &*depthInfo : nullptr,
-        .pStencilAttachment = depthInfo && FormatUtil::IsDepthAndStencilFormat(resources.depthStencil->GetDesc().format)
-                                  ? &*depthInfo
-                                  : nullptr,
+        .pStencilAttachment = stencilInfo ? &*stencilInfo : nullptr,
     };
 
     self.commandBuffer->beginRendering(info);

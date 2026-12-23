@@ -58,10 +58,6 @@ void HelloTriangleGraphicsApplication::Run()
 
             ctx.SetScissor(0, 0, width, height);
 
-            // Clear backbuffer.
-            vex::TextureClearValue clearValue{ .color = { 1, 0.5f, 1, 1 } };
-            ctx.ClearTexture(graphics->GetCurrentPresentTexture(), clearValue);
-
             // Setup our draw call's description.
             vex::DrawDesc hlslDrawDesc{
                 .vertexShader = shaderCompiler.GetShaderView({
@@ -93,9 +89,11 @@ void HelloTriangleGraphicsApplication::Run()
                 }),
             };
 
-            // Setup our rendering pass.
+            // Setup our rendering pass, which clears the backbuffer.
             std::array renderTargets = { vex::RenderTargetBinding{
                 .texture = graphics->GetCurrentPresentTexture(),
+                .loadOp = vex::LoadOp::Clear,
+                .clearValue = vex::TextureClearValue{ .color = { 1, 0.5f, 1, 1 } },
             } };
 
             // Cursed float overflow UB greatness.
@@ -113,18 +111,12 @@ void HelloTriangleGraphicsApplication::Run()
                 .time = time,
             };
 
+            ctx.BeginRendering({ .renderTargets = renderTargets }, { colorBufferBinding });
             ctx.SetViewport(0, 0, width / 2.0f, height);
-            ctx.Draw(hlslDrawDesc,
-                     { .renderTargets = renderTargets },
-                     vex::ConstantBinding(lc),
-                     { colorBufferBinding },
-                     3);
+            ctx.Draw(hlslDrawDesc, vex::ConstantBinding(lc), 3);
             ctx.SetViewport(width / 2.0f, 0, width / 2.0f, height);
-            ctx.Draw(slangDrawDesc,
-                     { .renderTargets = renderTargets },
-                     vex::ConstantBinding(lc),
-                     { colorBufferBinding },
-                     3);
+            ctx.Draw(slangDrawDesc, vex::ConstantBinding(lc), 3);
+            ctx.EndRendering();
         }
         graphics->Submit(ctx);
 

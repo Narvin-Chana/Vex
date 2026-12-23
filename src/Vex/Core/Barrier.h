@@ -33,8 +33,6 @@ enum class BarrierSync : u8
     AllCommands,
     // Supported only in Vulkan, is mapped to Copy in DX12.
     Blit,
-    // Supported only in Vulkan, is mapped to All in DX12
-    Clear,
 };
 
 // Maps to VkAccessFlags and D3D12_BARRIER_ACCESS
@@ -66,7 +64,7 @@ enum class TextureLayout : u8
     Undefined,
     Common,            // General purpose (maps to VK_GENERAL, D3D12_COMMON)
     RenderTarget,      // Color render target
-    DepthStencilRead,  // Depth/stencil read-only
+    DepthStencilRead,  // Depth/stencil read-only, also readable in shaders
     DepthStencilWrite, // Depth/stencil for writing
     ShaderRead,        // Shader read access
     ShaderReadWrite,   // Storage/UAV access

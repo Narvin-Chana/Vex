@@ -30,12 +30,14 @@ TEST_F(GraphicsPipelineTests, DepthOnlyDraw)
     };
 
     DepthStencilBinding dsBinding{ .texture = texture };
-    DrawResourceBinding drawRes{ .depthStencil = &dsBinding };
+    RenderingDesc renderingDesc{ .depthStencil = &dsBinding };
 
     ctx.SetScissor(0, 0, 10, 10);
     ctx.SetViewport(0, 0, 10, 10);
     ctx.ClearTexture(texture, TextureClearValue{ .depth = 1 });
-    ctx.Draw(desc, drawRes, {}, {}, 3);
+    ctx.BeginRendering(renderingDesc);
+    ctx.Draw(desc, {}, 3);
+    ctx.EndRendering();
 
     TextureReadbackContext readbackColorCtx =
         ctx.EnqueueDataReadback(texture, TextureRegion::SingleMip(0, TextureAspect::Depth));

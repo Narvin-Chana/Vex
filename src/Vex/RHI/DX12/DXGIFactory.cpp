@@ -1,3 +1,6 @@
+// Required for CLSID_D3D12AsyncCommandsFallback, which is not contained in dxguid.lib.
+#define INITGUID
+
 #include "DXGIFactory.h"
 
 #include <Vex/Core/Utility/WString.h>
@@ -15,6 +18,15 @@ void DXGIFactory::InitializeDXGIFactory()
         return;
 
     chk << CreateDXGIFactory2(0, IID_PPV_ARGS(&dxgiFactory));
+}
+
+void DXGIFactory::EnableAsyncCommandsFallback()
+{
+    ComPtr<ID3D12AsyncCommandsFallback> fallback;
+    if (SUCCEEDED(D3D12GetInterface(CLSID_D3D12AsyncCommandsFallback, IID_PPV_ARGS(&fallback))))
+    {
+        chk << fallback->SetFallbackLayerEnabled(TRUE);
+    }
 }
 
 ComPtr<DX12Device> DXGIFactory::CreateDeviceStrict(IDXGIAdapter* adapter, D3D_FEATURE_LEVEL minimumFeatureLevel)

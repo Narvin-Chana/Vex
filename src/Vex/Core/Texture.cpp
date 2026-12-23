@@ -1,5 +1,7 @@
 ﻿#include "Texture.h"
 
+#include <algorithm>
+#include <bit>
 #include <cmath>
 
 #include <Vex/Core/Logger.h>
@@ -46,6 +48,20 @@ u32 TextureUtil::GetSubresourceIndex(const TextureDesc& desc, u16 mip, u32 slice
 {
     VEX_ASSERT(mip < desc.mips && slice < desc.GetSliceCount() && plane < desc.GetPlaneCount());
     return plane * (desc.mips * desc.GetSliceCount()) + static_cast<u32>(mip) + slice * desc.mips;
+}
+
+std::array<u32, 4> TextureUtil::GetClearColorBits(TextureFormat format, const std::array<float, 4>& color)
+{
+    const std::string_view type = FormatUtil::GetHLSLType(format);
+    const bool isInteger = type.starts_with("uint") || type.starts_with("int");
+
+    std::array<u32, 4> bits;
+    std::ranges::transform(
+        color,
+        bits.begin(),
+        [isInteger](float channel)
+        { return isInteger ? static_cast<u32>(static_cast<i64>(channel)) : std::bit_cast<u32>(channel); });
+    return bits;
 }
 
 std::tuple<u32, u32, u32> TextureUtil::GetMipSize(const TextureDesc& desc, u32 mip)
@@ -398,16 +414,6 @@ TextureDesc TextureDesc::CreateTexture3DDesc(std::string name,
         .memoryLocality = memoryLocality,
     };
     return desc;
-}
-
-u32 TextureClearRect::GetExtentX(const TextureDesc& desc, u16 mip) const
-{
-    return extentX == GTextureClearRectMax ? std::get<0>(TextureUtil::GetMipSize(desc, mip)) - offsetX : extentX;
-}
-
-u32 TextureClearRect::GetExtentY(const TextureDesc& desc, u16 mip) const
-{
-    return extentY == GTextureClearRectMax ? std::get<1>(TextureUtil::GetMipSize(desc, mip)) - offsetY : extentY;
 }
 
 u16 TextureSubresource::GetMipCount(const TextureDesc& desc) const

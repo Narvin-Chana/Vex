@@ -8,6 +8,7 @@
 #include <Vex/Core/Containers/Span.h>
 #include <Vex/Core/GraphicsPipeline.h>
 #include <Vex/Core/Logger.h>
+#include <Vex/Core/RenderingOps.h>
 #include <Vex/Core/Texture.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/Concepts.h>
@@ -193,6 +194,12 @@ struct RenderTargetBinding
     u32 depthSliceCount = 1;
     // Determines if the render target output should use the hardware SRGB format.
     bool isSRGB = false;
+    // Determines what operation to apply when loading the render target.
+    LoadOp loadOp = LoadOp::Load;
+    // Determines what operation to apply when storing the rendered data.
+    StoreOp storeOp = StoreOp::Store;
+    // Value used by LoadOp::Clear, defaults to the clear value of the texture.
+    std::optional<TextureClearValue> clearValue;
 
     // Returns the subresource to use for barrier purposes.
     TextureSubresource GetSubresourceForBarrier() const;
@@ -210,6 +217,20 @@ struct DepthStencilBinding
     u32 depthSliceCount = 1;
     // Which depth-stencil aspects to bind.
     Flags<TextureAspect> aspect = TextureAspect::All;
+    // Determines what operations to apply when loading the depth.
+    LoadOp depthLoadOp = LoadOp::Load;
+    // Determines what operations to apply when storing the depth.
+    StoreOp depthStoreOp = StoreOp::Store;
+    // Determines what operations to apply when loading the stencil, ignored if the format has no stencil.
+    LoadOp stencilLoadOp = LoadOp::Load;
+    // Determines what operations to apply when storing the stencil, ignored if the format has no stencil.
+    StoreOp stencilStoreOp = StoreOp::Store;
+    // Determines if depth is read-only.
+    bool readOnlyDepth = false;
+    // Determines if the stencil is read-only.
+    bool readOnlyStencil = false;
+    // Value used by LoadOp::Clear, if not specified defaults to the clear value of the texture.
+    std::optional<TextureClearValue> clearValue;
 
     // Returns the subresource to use for barrier purposes.
     TextureSubresource GetSubresourceForBarrier() const;
@@ -262,22 +283,12 @@ struct ResourceBinding
     }
 };
 
-struct DrawResourceBinding
+struct RenderingDesc
 {
     // Which textures to render to.
     Span<const RenderTargetBinding> renderTargets;
     // Depth(-stencil) buffer to use for depth testing (optional).
     const DepthStencilBinding* depthStencil = nullptr;
-};
-
-struct DrawIndexedResourceBinding
-{
-    // Which textures to render to.
-    Span<const RenderTargetBinding> renderTargets;
-    // Depth(-stencil) buffer to use for depth testing (optional).
-    const DepthStencilBinding* depthStencil = nullptr;
-    // Index buffer used for DrawIndexed.
-    IndexBufferBinding indexBuffer;
 };
 
 namespace BindingUtil
@@ -286,7 +297,7 @@ namespace BindingUtil
 void ValidateIndexBufferBinding(const IndexBufferBinding& binding);
 void ValidateRenderTargetBinding(const RenderTargetBinding& binding);
 void ValidateDepthStencilBinding(const DepthStencilBinding& binding);
-void ValidateDrawResourceBindings(const DrawResourceBinding& binding, bool hasPixelShader);
+void ValidateRenderingDesc(const RenderingDesc& renderingDesc);
 
 } // namespace BindingUtil
 

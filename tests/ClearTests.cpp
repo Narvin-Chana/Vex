@@ -265,104 +265,64 @@ TEST_F(ClearTest, ClearStencilExplicit)
     EXPECT_TRUE(ValidateTextureValue<u8>(readbackStencilCtx, 0xEE));
 }
 
-TEST_F(ClearTest, ClearDepthOnlyRect)
+TEST_F(ClearTest, ClearBuffer)
 {
-    auto texture = graphics.CreateTexture(TextureDesc::CreateTexture2DDesc("TestRenderTarget",
-                                                                           TextureFormat::D32_FLOAT,
-                                                                           10,
-                                                                           10,
-                                                                           1,
-                                                                           TextureUsage::DepthStencil,
-                                                                           TextureClearValue{ .depth = 0.0f }));
+    auto buffer = graphics.CreateBuffer(BufferDesc::CreateGenericBufferDesc("Test", 32));
 
-    std::array clearRects{
-        TextureClearRect{ .extentX = 5, .extentY = 5 },
-        TextureClearRect{ .offsetX = 5, .offsetY = 5, .extentX = 5, .extentY = 5 },
-    };
+    CommandContext ctx = graphics.CreateCommandContext(QueueType::Graphics);
 
-    auto ctx = graphics.CreateCommandContext(QueueType::Graphics);
+    ctx.ClearBuffer(buffer, 42u);
 
-    // Need to clear full texture first because a partial clear doesnt count as valid init
-    ctx.ClearTexture(texture, texture.GetDesc().clearValue, TextureSubresource{ .aspect = TextureAspect::Depth });
-    ctx.ClearTexture(texture,
-                     TextureClearValue{ .depth = 0.7f },
-                     TextureSubresource{ .aspect = TextureAspect::Depth },
-                     clearRects);
-
-    auto readbackTopLeftCtx = ctx.EnqueueDataReadback(texture,
-                                                      TextureRegion{
-                                                          .subresource = { .aspect = TextureAspect::Depth },
-                                                          .offset = { 0, 0 },
-                                                          .extent = { 5, 5 },
-                                                      });
-
-    auto readbackBottomRightCtx = ctx.EnqueueDataReadback(texture,
-                                                          TextureRegion{
-                                                              .subresource = { .aspect = TextureAspect::Depth },
-                                                              .offset = { 5, 5 },
-                                                              .extent = { 5, 5 },
-                                                          });
-
-    auto readbackBottomLeftCtx = ctx.EnqueueDataReadback(texture,
-                                                         TextureRegion{
-                                                             .subresource = { .aspect = TextureAspect::Depth },
-                                                             .offset = { 0, 5 },
-                                                             .extent = { 5, 5 },
-                                                         });
+    BufferReadbackContext readbackCtx = ctx.EnqueueDataReadback(buffer);
     graphics.WaitForTokenOnCPU(graphics.Submit(ctx));
 
-    EXPECT_TRUE(ValidateTextureValue(readbackTopLeftCtx, 0.7f));
-    EXPECT_TRUE(ValidateTextureValue(readbackBottomRightCtx, 0.7f));
-    EXPECT_TRUE(ValidateTextureValue(readbackBottomLeftCtx, 0.0f));
+    EXPECT_TRUE(ValidateBufferValue<u32>(readbackCtx, 42u));
 }
 
-TEST_F(ClearTest, ClearRenderTargetRect)
+TEST_F(ClearTest, ClearBufferZero)
 {
-    auto texture =
-        graphics.CreateTexture(TextureDesc::CreateTexture2DDesc("TestRenderTarget",
-                                                                TextureFormat::BGRA8_UNORM,
-                                                                10,
-                                                                10,
-                                                                1,
-                                                                TextureUsage::RenderTarget,
-                                                                TextureClearValue{ .color = { 0, 0, 0, 0 } }));
+    auto buffer = graphics.CreateBuffer(BufferDesc::CreateGenericBufferDesc("Test", 32));
 
-    std::array clearRects{
-        TextureClearRect{ .extentX = 5, .extentY = 5 },
-        TextureClearRect{ .offsetX = 5, .offsetY = 5, .extentX = 5, .extentY = 5 },
-    };
+    CommandContext ctx = graphics.CreateCommandContext(QueueType::Graphics);
 
-    auto ctx = graphics.CreateCommandContext(QueueType::Graphics);
+    // New buffers can already contain zeros.
+    ctx.ClearBuffer(buffer, 42u);
+    ctx.ClearBuffer(buffer);
 
-    // Need to clear full texture first because a partial clear doesnt count as valid init
-    ctx.ClearTexture(texture, texture.GetDesc().clearValue, TextureSubresource{ .aspect = TextureAspect::Color });
-    ctx.ClearTexture(texture,
-                     TextureClearValue{ .color = { 1, 0, 1, 0 } },
-                     TextureSubresource{ .aspect = TextureAspect::Color },
-                     clearRects);
-
-    auto readbackTopLeftCtx = ctx.EnqueueDataReadback(texture,
-                                                      TextureRegion{
-                                                          .offset = { 0, 0 },
-                                                          .extent = { 5, 5 },
-                                                      });
-
-    auto readbackBottomRightCtx = ctx.EnqueueDataReadback(texture,
-                                                          TextureRegion{
-                                                              .offset = { 5, 5 },
-                                                              .extent = { 5, 5 },
-                                                          });
-
-    auto readbackBottomLeftCtx = ctx.EnqueueDataReadback(texture,
-                                                         TextureRegion{
-                                                             .offset = { 0, 5 },
-                                                             .extent = { 5, 5 },
-                                                         });
+    BufferReadbackContext readbackCtx = ctx.EnqueueDataReadback(buffer);
     graphics.WaitForTokenOnCPU(graphics.Submit(ctx));
 
-    EXPECT_TRUE(ValidateTextureValue(readbackTopLeftCtx, std::array<u8, 4>{ 0xFF, 0x00, 0xFF, 0x00 }));
-    EXPECT_TRUE(ValidateTextureValue(readbackBottomRightCtx, std::array<u8, 4>{ 0xFF, 0x00, 0xFF, 0x00 }));
-    EXPECT_TRUE(ValidateTextureValue(readbackBottomLeftCtx, std::array<u8, 4>{ 0, 0, 0, 0 }));
+    EXPECT_TRUE(ValidateBufferValue<u32>(readbackCtx, 0u));
+}
+
+TEST_F(ClearTest, ClearBufferWeirdByteSize)
+{
+    auto buffer = graphics.CreateBuffer(BufferDesc::CreateGenericBufferDesc("Test", 23));
+
+    CommandContext ctx = graphics.CreateCommandContext(QueueType::Graphics);
+
+    ctx.ClearBuffer(buffer, 1u, BufferRegion{ .byteOffset = 0, .byteSize = 20 });
+
+    BufferReadbackContext readbackCtx = ctx.EnqueueDataReadback(buffer);
+    graphics.WaitForTokenOnCPU(graphics.Submit(ctx));
+
+    EXPECT_TRUE(ValidateBufferValue<u32>(readbackCtx, 1u));
+}
+
+TEST_F(ClearTest, ClearBufferOffset)
+{
+    auto buffer = graphics.CreateBuffer(BufferDesc::CreateGenericBufferDesc("Test", 32));
+
+    CommandContext ctx = graphics.CreateCommandContext(QueueType::Graphics);
+
+    ctx.ClearBuffer(buffer, 42u);
+    ctx.ClearBuffer(buffer, 1u, BufferRegion{ .byteOffset = 16, .byteSize = 16 });
+
+    BufferReadbackContext readbackCtx = ctx.EnqueueDataReadback(buffer);
+    graphics.WaitForTokenOnCPU(graphics.Submit(ctx));
+
+    EXPECT_TRUE(ValidateBufferValue<u32>(readbackCtx, 42u, 0, 4));
+    EXPECT_TRUE(ValidateBufferValue<u32>(readbackCtx, 1u, 4, 4));
 }
 
 } // namespace vex
