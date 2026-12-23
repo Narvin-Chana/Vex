@@ -142,20 +142,17 @@ bool RHIPhysicalDevice::IsFeatureSupported(Feature feature) const
     }
 }
 
-bool RHIPhysicalDevice::HasCapability(Capability capability) const
+bool RHIPhysicalDevice::HasCapability(Capability capability)
 {
     switch (capability)
     {
-    case Capability::MipGeneration:
-        // Vk can use vkCmdBlitImage to generate mips.
-        return true;
     case Capability::PresentResetsBackBufferToUndefined:
         // Vk swapchain present will reset the backbuffer to the undefined state.
         return true;
     case Capability::LogicOpWithIndependentColorWriteMasks:
         return true;
     default:
-        VEX_LOG(Fatal, "Unable to determine capbility support for {}", capability);
+        VEX_LOG(Fatal, "Unable to determine capability support for {}", capability);
         return false;
     }
 }

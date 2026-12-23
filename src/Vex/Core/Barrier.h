@@ -31,8 +31,6 @@ enum class BarrierSync : u8
     BuildAccelerationStructure,
     AllGraphics,
     AllCommands,
-    // Supported only in Vulkan, is mapped to Copy in DX12.
-    Blit,
 };
 
 // Maps to VkAccessFlags and D3D12_BARRIER_ACCESS

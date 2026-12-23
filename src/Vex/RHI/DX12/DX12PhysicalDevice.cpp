@@ -156,13 +156,10 @@ bool RHIPhysicalDevice::IsFeatureSupported(Feature feature) const
     }
 }
 
-bool RHIPhysicalDevice::HasCapability(Capability capability) const
+bool RHIPhysicalDevice::HasCapability(Capability capability)
 {
     switch (capability)
     {
-    case Capability::MipGeneration:
-        // DX12 has no built-in way to generate mip-maps.
-        return false;
     case Capability::PresentResetsBackBufferToUndefined:
         // DXGI and Enhanced Barriers guarantee that calling Present does not affect the backBuffer's state.
         return false;
@@ -170,7 +167,7 @@ bool RHIPhysicalDevice::HasCapability(Capability capability) const
         // DX12 logic operations disable independent blending, so every render target uses the first one's mask.
         return false;
     default:
-        VEX_LOG(Fatal, "Unable to determine capbility support for {}", capability);
+        VEX_LOG(Fatal, "Unable to determine capability support for {}", capability);
         return false;
     }
 }

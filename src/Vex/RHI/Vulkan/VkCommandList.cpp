@@ -633,68 +633,6 @@ void RHICommandList::TraceRays(const TraceRaysDesc& rayTracingArgs,
                                      rayTracingArgs.depth);
 }
 
-void RHICommandList::GenerateMips(RHITexture& texture, const TextureSubresource& subresource)
-{
-    auto& self = Impl();
-    bool isDepthStencilFormat = FormatUtil::IsDepthOrDepthStencilFormat(texture.GetDesc().format);
-    ::vk::ImageAspectFlags aspectMask =
-        isDepthStencilFormat ? ::vk::ImageAspectFlagBits::eDepth : ::vk::ImageAspectFlagBits::eColor;
-
-    u16 sourceMip = subresource.startMip;
-
-    i32 mipWidth = std::max<i32>(1, texture.GetDesc().width >> sourceMip);
-    i32 mipHeight = std::max<i32>(1, texture.GetDesc().height >> sourceMip);
-    i32 mipDepth = std::max<i32>(1, texture.GetDesc().GetDepth() >> sourceMip);
-
-    for (u16 i = sourceMip + 1; i < subresource.startMip + subresource.GetMipCount(texture.GetDesc()); ++i)
-    {
-        // Wait for the previous mip to be done writing to.
-        EmitBarriers({},
-                     {},
-                     { GlobalBarrier{ .srcSync = BarrierSync::AllCommands,
-                                      .dstSync = BarrierSync::Blit,
-                                      .srcAccess = BarrierAccess::MemoryWrite,
-                                      .dstAccess = BarrierAccess::CopySource } });
-
-        ::vk::ImageBlit blit{};
-        blit.srcSubresource.aspectMask = aspectMask;
-        blit.srcSubresource.mipLevel = i - 1;
-        blit.srcSubresource.baseArrayLayer = subresource.startSlice;
-        blit.srcSubresource.layerCount = subresource.GetSliceCount(texture.GetDesc());
-        blit.srcOffsets[0] = ::vk::Offset3D{ 0, 0, 0 };
-        blit.srcOffsets[1] = ::vk::Offset3D{ mipWidth, mipHeight, mipDepth };
-
-        blit.dstSubresource.aspectMask = aspectMask;
-        blit.dstSubresource.mipLevel = i;
-        blit.dstSubresource.baseArrayLayer = subresource.startSlice;
-        blit.dstSubresource.layerCount = subresource.GetSliceCount(texture.GetDesc());
-        blit.dstOffsets[0] = ::vk::Offset3D{ 0, 0, 0 };
-        blit.dstOffsets[1] = ::vk::Offset3D{ mipWidth > 1 ? mipWidth / 2 : 1,
-                                             mipHeight > 1 ? mipHeight / 2 : 1,
-                                             mipDepth > 1 ? mipDepth / 2 : 1 };
-
-        self.commandBuffer->blitImage(texture.Impl().GetNativeTexture(),
-                                      ::vk::ImageLayout::eGeneral,
-                                      texture.Impl().GetNativeTexture(),
-                                      ::vk::ImageLayout::eGeneral,
-                                      blit,
-                                      ::vk::Filter::eLinear);
-
-        mipWidth = std::max(1u, mipWidth / 2u);
-        mipHeight = std::max(1u, mipHeight / 2u);
-        mipDepth = std::max(1u, mipDepth / 2u);
-    }
-
-    EmitBarriers({},
-                 {},
-                 { GlobalBarrier{
-                     .srcSync = BarrierSync::Blit,
-                     .dstSync = BarrierSync::AllCommands,
-                     .srcAccess = BarrierAccess::MemoryWrite,
-                     .dstAccess = BarrierAccess::MemoryRead,
-                 } });
-}
-
 void RHICommandList::BeginTimestampQuery(RHITimestampQueryPool& queryPool, u32 queryIndex)
 {
     auto& self = Impl();

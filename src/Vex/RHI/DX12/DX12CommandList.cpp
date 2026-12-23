@@ -753,11 +753,6 @@ void RHICommandList::TraceRays(const TraceRaysDesc& rayTracingArgs,
     }
 }
 
-void RHICommandList::GenerateMips(RHITexture& texture, const TextureSubresource& subresource)
-{
-    VEX_CHECK(false, "DX12 does not support built-in mip generation.");
-}
-
 void RHICommandList::Copy(RHITexture& src, RHITexture& dst)
 {
     auto& self = Impl();

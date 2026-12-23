@@ -373,28 +373,6 @@ void CommandContext::GenerateMips(const TextureBinding& textureBinding)
     VEX_CHECK(cmdList->GetQueue() != QueueType::Copy,
               "Mip Generation requires a Compute or Graphics command list type.");
 
-    // Built-in mip generation is leveraged if supported (and if we're using a graphics command queue).
-    // If we want to perform SRGB mip generation, we must do it manually.
-    if (graphics->rhi->GetPhysicalDevice().HasCapability(Capability::MipGeneration) &&
-        cmdList->GetQueue() == QueueType::Graphics && !textureBinding.isSRGB)
-    {
-        EnqueueTextureBarrier(texture,
-                              { .startMip = sourceMip, .mipCount = 1 },
-                              BarrierSync::Blit,
-                              BarrierAccess::CopySource,
-                              TextureLayout::CopySource);
-        EnqueueTextureBarrier(texture,
-                              { .startMip = static_cast<u16>(sourceMip + 1), .mipCount = GTextureAllMips },
-                              BarrierSync::Blit,
-                              BarrierAccess::CopyDest,
-                              TextureLayout::CopyDest);
-        FlushBarriers();
-        cmdList->GenerateMips(graphics->GetRHITexture(texture.handle), textureBinding.subresource);
-        return;
-    }
-
-    // We have to perform manual mip generation if not supported by the graphics API.
-
     const TextureViewType mipGenViewType =
         TextureUtil::ResolveViewType(desc,
                                      TextureSubresource{ .startMip = 0, .mipCount = 1 }.Resolve(desc),

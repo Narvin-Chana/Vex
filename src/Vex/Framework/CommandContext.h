@@ -240,7 +240,7 @@ public:
     // ---------------------------------------------------------------------------------------------------------------
 
 private:
-    static constexpr u64 BarrierSyncCount = std::to_underlying(BarrierSync::Blit) + 1;
+    static constexpr u64 BarrierSyncCount = std::to_underlying(BarrierSync::AllCommands) + 1;
     using BarrierSyncMask = std::bitset<BarrierSyncCount>;
 
     TextureStateMap& GetOrFetchTextureState(TextureHandle handle);
