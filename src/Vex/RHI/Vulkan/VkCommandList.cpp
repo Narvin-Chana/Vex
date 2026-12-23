@@ -344,6 +344,12 @@ void RHICommandList::ClearTexture(RHITexture& texture,
     }
 }
 
+void RHICommandList::ClearBuffer(RHIBuffer& buffer, const BufferRegion& region, u32 clearValue)
+{
+    auto& self = Impl();
+    self.commandBuffer->fillBuffer(buffer.Impl().GetNativeBuffer(), region.byteOffset, region.byteSize, clearValue);
+}
+
 void RHICommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
                                   Span<const RHITextureBarrier> textureBarriers,
                                   Span<const GlobalBarrier> globalBarriers)

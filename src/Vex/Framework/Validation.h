@@ -25,6 +25,7 @@ struct ValidationUtil
                                        const BufferDesc& dstDesc,
                                        const BufferCopyDesc& copyDesc);
     static void ValidateBufferRegion(const BufferDesc& desc, const BufferRegion& region);
+    static void ValidateBufferClear(const BufferDesc& desc, const BufferRegion& region, QueueType queueType);
     static void ValidateBufferShaderView(const BufferDesc& desc,
                                          const BufferViewDesc& viewDesc,
                                          const RHIPhysicalDevice& physicalDevice);

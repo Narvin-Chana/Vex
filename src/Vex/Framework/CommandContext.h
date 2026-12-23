@@ -64,6 +64,10 @@ public:
                       const std::optional<TextureClearValue>& textureClearValue = std::nullopt,
                       const TextureSubresource& subresource = {});
 
+    // Fills a buffer with a repeated 32-bit value, by default will zero out the entire buffer.
+    // Must be called outside of a rendering scope.
+    void ClearBuffer(const Buffer& buffer, u32 clearValue = 0, const BufferRegion& region = {});
+
     // Starts a rendering scope, must be eventually followed up by calling EndRendering.
     void BeginRendering(const RenderingDesc& renderingDesc, Span<const ResourceBinding> trackedResources = {});
 

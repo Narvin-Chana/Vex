@@ -372,6 +372,19 @@ void RHICommandList::ClearTexture(RHITexture& texture,
     self.commandList->ClearTextureSubresources(static_cast<u32>(clearDescs.size()), clearDescs.data());
 }
 
+void RHICommandList::ClearBuffer(RHIBuffer& buffer, const BufferRegion& region, u32 clearValue)
+{
+    auto& self = Impl();
+    const D3D12_FILL_BUFFER_DESC fillDesc{
+        .pBuffer = buffer.Impl().GetNativeBuffer(),
+        .Offset = region.byteOffset,
+        .FillValue = { .Uints = { clearValue } },
+        .Format = DXGI_FORMAT_R32_UINT,
+        .RepeatCount = static_cast<u32>(region.byteSize / sizeof(u32)),
+    };
+    self.commandList->FillBuffers(1, &fillDesc);
+}
+
 void RHICommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
                                   Span<const RHITextureBarrier> textureBarriers,
                                   Span<const GlobalBarrier> globalBarriers)

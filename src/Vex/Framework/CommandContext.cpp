@@ -178,6 +178,18 @@ void CommandContext::ClearTexture(const Texture& texture,
                           textureClearValue.value_or(desc.clearValue));
 }
 
+void CommandContext::ClearBuffer(const Buffer& buffer, u32 clearValue, const BufferRegion& region)
+{
+    const BufferDesc& desc = buffer.GetDesc();
+
+    ValidationUtil::ValidateBufferClear(desc, region, GetQueue());
+
+    SynchronizeBufferAccesses(BarrierSync::Copy, BarrierAccess::CopyDest);
+    FlushBarriers();
+
+    cmdList->ClearBuffer(graphics->GetRHIBuffer(buffer.handle), region.Resolve(desc), clearValue);
+}
+
 void CommandContext::BeginRendering(const RenderingDesc& renderingDesc, Span<const ResourceBinding> trackedResources)
 {
     VEX_CHECK(!currentRenderTargetState, "BeginRendering was called twice without calling EndRendering in between.");

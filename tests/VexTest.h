@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <array>
 #include <filesystem>
+#include <optional>
+#include <span>
 
 #include <gtest/gtest.h>
 
@@ -164,6 +166,19 @@ bool ValidateTextureValue(const TextureReadbackContext& ctx, T expectedValue)
     texels.resize(ctx.GetDataByteSize() / sizeof(T));
     ctx.ReadData(std::as_writable_bytes(std::span{ texels }));
     return std::ranges::all_of(texels, [&](auto v) { return v == expectedValue; });
+}
+
+template <class T>
+bool ValidateBufferValue(const BufferReadbackContext& ctx,
+                         T expectedValue,
+                         u64 firstElement = 0,
+                         std::optional<u64> elementCount = std::nullopt)
+{
+    std::vector<T> bufferData;
+    bufferData.resize(ctx.GetDataByteSize() / sizeof(T));
+    ctx.ReadData(std::as_writable_bytes(std::span{ bufferData }));
+    const auto elements = std::span{ bufferData }.subspan(firstElement, elementCount.value_or(std::dynamic_extent));
+    return std::ranges::all_of(elements, [&](auto v) { return v == expectedValue; });
 }
 
 } // namespace vex
