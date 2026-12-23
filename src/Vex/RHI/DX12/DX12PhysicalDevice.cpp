@@ -114,6 +114,8 @@ ShaderModel DX12PhysicalDevice::ConvertDX12ShaderModelToShaderModel(D3D_SHADER_M
         return SM_6_8;
     case D3D_SHADER_MODEL_6_9:
         return SM_6_9;
+    case D3D_SHADER_MODEL_6_10:
+        return SM_6_10;
     default:
         VEX_LOG(Fatal, "Unsupported shader model: {}.", magic_enum::enum_name(shaderModel));
     }
@@ -190,7 +192,13 @@ ResourceBindingTier RHIPhysicalDevice::GetResourceBindingTier() const
 ShaderModel RHIPhysicalDevice::GetShaderModel() const
 {
     const auto& self = Impl();
-    return dx12::DX12PhysicalDevice::ConvertDX12ShaderModelToShaderModel(self.featureSupport.HighestShaderModel());
+    // CD3DX12FeatureSupport does not query SM_6_10 yet.
+    D3D12_FEATURE_DATA_SHADER_MODEL shaderModel{ D3D_SHADER_MODEL_6_10 };
+    chk << self.device->CheckFeatureSupport1(D3D12_FEATURE_SHADER_MODEL,
+                                             &shaderModel,
+                                             sizeof(shaderModel),
+                                             D3D12_SDK_VERSION);
+    return dx12::DX12PhysicalDevice::ConvertDX12ShaderModelToShaderModel(shaderModel.HighestShaderModel);
 }
 
 u32 RHIPhysicalDevice::GetMaxLocalConstantsByteSize() const
