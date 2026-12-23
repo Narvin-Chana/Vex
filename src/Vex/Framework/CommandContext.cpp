@@ -200,6 +200,7 @@ void CommandContext::BeginRendering(const RenderingDesc& renderingDesc, Span<con
 
     cmdList->BeginRendering(drawResources);
     currentRenderTargetState = CommandContext_Internal::CreateRenderTargetState(drawResources);
+    isDepthReadOnly = renderingDesc.depthStencil && renderingDesc.depthStencil->readOnlyDepth;
 }
 
 void CommandContext::EndRendering()
@@ -1384,7 +1385,7 @@ bool CommandContext::PrepareDrawCall(DrawDesc desc,
                                      const ConstantBinding& constants,
                                      std::optional<IndexFormat> indexFormat)
 {
-    CheckRenderingScope(desc.pixelShader.has_value());
+    CheckRenderingScope(desc.pixelShader.has_value(), desc.depthStencilState, desc.colorBlendState);
     desc.colorBlendState.attachments.resize(currentRenderTargetState->colorFormats.size());
 
     // Setup the layout for our pass (must be done before PSO handling).
@@ -1421,7 +1422,7 @@ bool CommandContext::PrepareDrawCall(DrawDesc desc,
 
 bool CommandContext::PrepareDispatchMeshCall(DispatchMeshDesc desc, const ConstantBinding& constants)
 {
-    CheckRenderingScope(desc.pixelShader.has_value());
+    CheckRenderingScope(desc.pixelShader.has_value(), desc.depthStencilState, desc.colorBlendState);
     desc.colorBlendState.attachments.resize(currentRenderTargetState->colorFormats.size());
 
     // Setup the layout for our pass (must be done before PSO handling).
@@ -1450,11 +1451,20 @@ bool CommandContext::PrepareDispatchMeshCall(DispatchMeshDesc desc, const Consta
     return true;
 }
 
-void CommandContext::CheckRenderingScope(bool hasPixelShader) const
+void CommandContext::CheckRenderingScope(bool hasPixelShader,
+                                         const DepthStencilState& depthStencilState,
+                                         const ColorBlendState& colorBlendState) const
 {
     VEX_CHECK(currentRenderTargetState, "Draws must be recorded between BeginRendering and EndRendering.");
     VEX_CHECK(hasPixelShader || currentRenderTargetState->colorFormats.empty(),
               "Invalid draw: When the pixel shader is absent, no render targets should be provided");
+    // DX12 ignores the write while Vulkan performs it, neither of them report it.
+    VEX_CHECK(!isDepthReadOnly || !depthStencilState.depthTestEnabled || !depthStencilState.depthWriteEnabled,
+              "Invalid draw: Depth writes are enabled but the depth is bound as read-only.");
+    VEX_ASSERT(colorBlendState.attachments.size() <= currentRenderTargetState->colorFormats.size(),
+               "Invalid draw: There are more blend attachments ({}) than render targets ({}).",
+               colorBlendState.attachments.size(),
+               currentRenderTargetState->colorFormats.size());
 }
 
 void CommandContext::CheckViewportAndScissor() const

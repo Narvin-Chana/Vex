@@ -276,7 +276,9 @@ private:
                          std::optional<IndexFormat> indexFormat = std::nullopt);
     bool PrepareDispatchMeshCall(DispatchMeshDesc desc, const ConstantBinding& constants);
 
-    void CheckRenderingScope(bool hasPixelShader) const;
+    void CheckRenderingScope(bool hasPixelShader,
+                             const DepthStencilState& depthStencilState,
+                             const ColorBlendState& colorBlendState) const;
     void CheckViewportAndScissor() const;
 
     void SetIndexBuffer(const IndexBufferBinding& indexBuffer) const;
@@ -332,6 +334,7 @@ private:
 
     // Formats of the bound targets, only set inside of a rendering scope.
     std::optional<RenderTargetState> currentRenderTargetState;
+    bool isDepthReadOnly = false;
 
     friend class Graphics;
     friend struct NativeAccess;
