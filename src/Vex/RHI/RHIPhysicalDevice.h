@@ -27,8 +27,8 @@ public:
     PhysicalDeviceInfo info;
 
 #pragma region API-Specific
+    static bool HasCapability(Capability capability);
     bool IsFeatureSupported(Feature feature) const;
-    bool HasCapability(Capability capability) const;
     FeatureLevel GetFeatureLevel() const;
     ResourceBindingTier GetResourceBindingTier() const;
     ShaderModel GetShaderModel() const;

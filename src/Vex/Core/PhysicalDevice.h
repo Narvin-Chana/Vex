@@ -21,7 +21,6 @@ enum class Feature : u8
 // Graphics API implementation differences, depends on what the API allows for.
 enum class Capability : u8
 {
-    MipGeneration,
     PresentResetsBackBufferToUndefined,
     LogicOpWithIndependentColorWriteMasks,
 };

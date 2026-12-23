@@ -105,9 +105,6 @@ public:
 
     void TraceRays(const TraceRaysDesc& rayTracingArgs, const RHIRayTracingPipelineState& rayTracingPipelineState);
 
-    // TODO: remove from the RHI, Vex will use its compute mip generation on both backends.
-    void GenerateMips(RHITexture& texture, const TextureSubresource& subresource);
-
     void BeginTimestampQuery(RHITimestampQueryPool& queryPool, u32 queryIndex);
     void EndTimestampQuery(RHITimestampQueryPool& queryPool, u32 queryIndex);
     void ResolveTimestampQueries(RHITimestampQueryPool& queryPool, u32 firstQuery, u32 queryCount);
