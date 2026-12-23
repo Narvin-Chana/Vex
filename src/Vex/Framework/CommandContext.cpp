@@ -200,7 +200,8 @@ void CommandContext::BeginRendering(const RenderingDesc& renderingDesc, Span<con
 
     cmdList->BeginRendering(drawResources);
     currentRenderTargetState = CommandContext_Internal::CreateRenderTargetState(drawResources);
-    isDepthReadOnly = renderingDesc.depthStencil && renderingDesc.depthStencil->readOnlyDepth;
+    isDepthReadOnly = drawResources.depthStencil && drawResources.depthStencil->view->GetDesc().readOnlyDepth;
+    isStencilReadOnly = drawResources.depthStencil && drawResources.depthStencil->view->GetDesc().readOnlyStencil;
 }
 
 void CommandContext::EndRendering()
@@ -257,7 +258,6 @@ void CommandContext::DrawIndirect()
 {
     CheckViewportAndScissor();
 
-    FlushBarriers();
     VEX_NOT_YET_IMPLEMENTED();
 }
 
@@ -265,7 +265,6 @@ void CommandContext::DrawIndexedIndirect()
 {
     CheckViewportAndScissor();
 
-    FlushBarriers();
     VEX_NOT_YET_IMPLEMENTED();
 }
 
@@ -1364,15 +1363,19 @@ RHIDrawResources CommandContext::PrepareDrawResources(const RenderingDesc& rende
                                   isReadOnly ? BarrierAccess::DepthStencilRead : BarrierAccess::DepthStencilReadWrite,
                                   isReadOnly ? TextureLayout::DepthStencilRead : TextureLayout::DepthStencilWrite);
         };
-        if (FormatUtil::IsDepthAndStencilFormat(depthStencil->texture.GetDesc().format) &&
-            depthStencil->readOnlyDepth != depthStencil->readOnlyStencil)
+        const Flags<TextureAspect> boundAspect =
+            depthStencil->GetSubresourceForBarrier().GetAspect(depthStencil->texture.GetDesc());
+        const bool isDepthBound = boundAspect & TextureAspect::Depth;
+        const bool isStencilBound = boundAspect & TextureAspect::Stencil;
+        if (isDepthBound && isStencilBound && depthStencil->readOnlyDepth != depthStencil->readOnlyStencil)
         {
             EnqueueDepthStencilBarrier(TextureAspect::Depth, depthStencil->readOnlyDepth);
             EnqueueDepthStencilBarrier(TextureAspect::Stencil, depthStencil->readOnlyStencil);
         }
         else
         {
-            EnqueueDepthStencilBarrier(depthStencil->aspect, depthStencil->readOnlyDepth);
+            EnqueueDepthStencilBarrier(boundAspect,
+                                       isDepthBound ? depthStencil->readOnlyDepth : depthStencil->readOnlyStencil);
         }
     }
 
@@ -1458,9 +1461,19 @@ void CommandContext::CheckRenderingScope(bool hasPixelShader,
     VEX_CHECK(currentRenderTargetState, "Draws must be recorded between BeginRendering and EndRendering.");
     VEX_CHECK(hasPixelShader || currentRenderTargetState->colorFormats.empty(),
               "Invalid draw: When the pixel shader is absent, no render targets should be provided");
-    // DX12 ignores the write while Vulkan performs it, neither of them report it.
+
+    // DX12 ignores writes to read-only depth and stencil while Vulkan performs them, neither of them report it.
     VEX_CHECK(!isDepthReadOnly || !depthStencilState.depthTestEnabled || !depthStencilState.depthWriteEnabled,
-              "Invalid draw: Depth writes are enabled but the depth is bound as read-only.");
+              "Invalid draw: Depth writes are enabled but the depth is read-only or not bound.");
+    const auto WritesStencil = [](const DepthStencilState::StencilOpState& state)
+    {
+        return state.writeMask != 0 && (state.failOp != StencilOp::Keep || state.passOp != StencilOp::Keep ||
+                                        state.depthFailOp != StencilOp::Keep);
+    };
+    VEX_CHECK(!isStencilReadOnly || !depthStencilState.stencilTestEnabled ||
+                  (!WritesStencil(depthStencilState.front) && !WritesStencil(depthStencilState.back)),
+              "Invalid draw: Stencil writes are enabled but the stencil is read-only or not bound.");
+
     VEX_ASSERT(colorBlendState.attachments.size() <= currentRenderTargetState->colorFormats.size(),
                "Invalid draw: There are more blend attachments ({}) than render targets ({}).",
                colorBlendState.attachments.size(),

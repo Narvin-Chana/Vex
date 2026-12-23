@@ -595,12 +595,18 @@ void RHICommandList::BeginRendering(const RHIDrawResources& resources)
                                               resources.depthStencil->clearValue.stencil };
         depthStencil = {
             .cpuDescriptor = view.Impl().GetCPUDescriptor(),
-            .DepthBeginningAccess = GetBeginningAccess(resources.depthStencil->depthLoadOp, clearValue),
+            .DepthBeginningAccess = { .Type = D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE_NO_ACCESS },
             .StencilBeginningAccess = { .Type = D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE_NO_ACCESS },
-            .DepthEndingAccess = GetEndingAccess(resources.depthStencil->depthStoreOp),
+            .DepthEndingAccess = { .Type = D3D12_RENDER_PASS_ENDING_ACCESS_TYPE_NO_ACCESS },
             .StencilEndingAccess = { .Type = D3D12_RENDER_PASS_ENDING_ACCESS_TYPE_NO_ACCESS },
         };
-        if (FormatUtil::IsDepthAndStencilFormat(textureDesc.format))
+        const Flags<TextureAspect> boundAspect = view.GetDesc().subresource.GetAspect(textureDesc);
+        if (boundAspect & TextureAspect::Depth)
+        {
+            depthStencil->DepthBeginningAccess = GetBeginningAccess(resources.depthStencil->depthLoadOp, clearValue);
+            depthStencil->DepthEndingAccess = GetEndingAccess(resources.depthStencil->depthStoreOp);
+        }
+        if (boundAspect & TextureAspect::Stencil)
         {
             depthStencil->StencilBeginningAccess =
                 GetBeginningAccess(resources.depthStencil->stencilLoadOp, clearValue);
@@ -616,13 +622,6 @@ void RHICommandList::BeginRendering(const RHIDrawResources& resources)
         }
     }
 
-    // Render passes require at least one target.
-    if (renderTargets.empty() && !depthStencil)
-    {
-        self.commandList->OMSetRenderTargets(0, nullptr, false, nullptr);
-        return;
-    }
-
     self.commandList->BeginRenderPass(static_cast<u32>(renderTargets.size()),
                                       renderTargets.data(),
                                       depthStencil ? &*depthStencil : nullptr,
@@ -633,11 +632,9 @@ void RHICommandList::BeginRendering(const RHIDrawResources& resources)
 void RHICommandList::EndRendering()
 {
     auto& self = Impl();
-    if (self.isInRenderPass)
-    {
-        self.commandList->EndRenderPass();
-        self.isInRenderPass = false;
-    }
+    VEX_ASSERT(self.isInRenderPass, "Cannot call EndRendering without calling BeginRendering first.");
+    self.commandList->EndRenderPass();
+    self.isInRenderPass = false;
 }
 
 void RHICommandList::Draw(u32 vertexCount, u32 instanceCount, u32 vertexOffset, u32 instanceOffset)
