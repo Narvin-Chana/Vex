@@ -137,13 +137,6 @@ void HelloMeshCubeApplication::Run()
             ctx.SetScissor(0, 0, width, height);
             ctx.SetViewport(0, 0, static_cast<float>(width), static_cast<float>(height));
 
-            // Clear present texture.
-            vex::TextureClearValue clearValue{ .color = { 0.2f, 0.2f, 0.2f, 1 } };
-            ctx.ClearTexture(graphics->GetCurrentPresentTexture(), clearValue);
-
-            // Clear depth texture.
-            ctx.ClearTexture(depthTexture);
-
             vex::DepthStencilState depthStencilState{
                 .depthTestEnabled = true,
                 .depthWriteEnabled = true,
@@ -165,12 +158,16 @@ void HelloMeshCubeApplication::Run()
             slangDrawDesc.amplificationShader = shaderCompiler.GetShaderView(SlangAmplificationShaderKey);
             slangDrawDesc.meshShader = shaderCompiler.GetShaderView(SlangMeshShaderKey);
 
-            vex::DepthStencilBinding depthStencilBinding{ .texture = depthTexture };
-
-            // Setup our rendering pass.
+            // Setup our rendering pass, which clears the present and depth textures.
             std::array renderTargets = { vex::RenderTargetBinding{
                 .texture = graphics->GetCurrentPresentTexture(),
+                .loadOp = vex::LoadOp::Clear,
+                .clearValue = vex::TextureClearValue{ .color = { 0.2f, 0.2f, 0.2f, 1 } },
             } };
+            vex::DepthStencilBinding depthStencilBinding{
+                .texture = depthTexture,
+                .depthLoadOp = vex::LoadOp::Clear,
+            };
 
             vex::BindlessHandle vertexBufferHandle = vertexBuffer.GetBindlessStructured<Vertex>();
             vex::BindlessHandle indexBufferHandle = indexBuffer.GetBindlessStructured<vex::u32>();

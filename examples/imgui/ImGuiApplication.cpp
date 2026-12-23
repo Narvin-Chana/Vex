@@ -86,12 +86,14 @@ void ImGuiApplication::RenderImGui()
     vex::Texture presentTexture = graphics->GetCurrentPresentTexture();
     ctx.Copy(presentTexture, lastFrameTexture);
 
-    vex::TextureClearValue clearValue{ .color = { 0, 0, 0, 0 } };
-    ctx.ClearTexture(presentTexture, clearValue);
-
     // ImGui renders to the texture that is currently set as render target. In this case we want to render
     // directly to the present texture.
-    ctx.BeginRendering({ .renderTargets = { vex::RenderTargetBinding{ .texture = presentTexture } } },
+    std::array renderTargets = { vex::RenderTargetBinding{
+        .texture = presentTexture,
+        .loadOp = vex::LoadOp::Clear,
+        .clearValue = vex::TextureClearValue{ .color = { 0, 0, 0, 0 } },
+    } };
+    ctx.BeginRendering({ .renderTargets = renderTargets },
                        { vex::TextureBinding{ lastFrameTexture, vex::TextureBindingUsage::ShaderRead } });
     ImGui_ImplVex_RenderDrawData(ImGui::GetDrawData(), ctx);
     ctx.EndRendering();
