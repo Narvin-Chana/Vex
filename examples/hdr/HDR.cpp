@@ -57,8 +57,8 @@ void HDRApplication::Run()
             vex::CommandContext ctx = graphics->CreateCommandContext(vex::QueueType::Graphics);
 
             vex::RenderTargetBinding renderTarget = { .texture = graphics->GetCurrentPresentTexture(),
-                                                      .isSRGB = false };
-            ctx.ClearTexture(graphics->GetCurrentPresentTexture());
+                                                      .isSRGB = false,
+                                                      .loadOp = vex::LoadOp::Clear };
 
             ctx.SetScissor(0, 0, width, height);
             ctx.SetViewport(0, 0, texWidth, texHeight);
