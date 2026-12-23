@@ -142,6 +142,8 @@ void ValidateDepthStencilBinding(const DepthStencilBinding& binding)
 
 void ValidateRenderingDesc(const RenderingDesc& renderingDesc)
 {
+    VEX_CHECK(!renderingDesc.renderTargets.empty() || renderingDesc.depthStencil,
+              "Invalid draw resource bindings: At least one render target or depth-stencil must be bound.");
     VEX_CHECK(renderingDesc.renderTargets.size() <= GMaxSimultaneousRenderTargetCount,
               "Invalid draw resource bindings: Cannot bind more than {} render targets "
               "simultaneously. You attempted to "

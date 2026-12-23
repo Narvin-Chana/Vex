@@ -240,7 +240,7 @@ public:
     // ---------------------------------------------------------------------------------------------------------------
 
 private:
-    static constexpr u64 BarrierSyncCount = std::to_underlying(BarrierSync::Clear) + 1;
+    static constexpr u64 BarrierSyncCount = std::to_underlying(BarrierSync::Blit) + 1;
     using BarrierSyncMask = std::bitset<BarrierSyncCount>;
 
     TextureStateMap& GetOrFetchTextureState(TextureHandle handle);
@@ -335,6 +335,7 @@ private:
     // Formats of the bound targets, only set inside of a rendering scope.
     std::optional<RenderTargetState> currentRenderTargetState;
     bool isDepthReadOnly = false;
+    bool isStencilReadOnly = false;
 
     friend class Graphics;
     friend struct NativeAccess;

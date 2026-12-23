@@ -192,13 +192,7 @@ ResourceBindingTier RHIPhysicalDevice::GetResourceBindingTier() const
 ShaderModel RHIPhysicalDevice::GetShaderModel() const
 {
     const auto& self = Impl();
-    // CD3DX12FeatureSupport does not query SM_6_10 yet.
-    D3D12_FEATURE_DATA_SHADER_MODEL shaderModel{ D3D_SHADER_MODEL_6_10 };
-    chk << self.device->CheckFeatureSupport1(D3D12_FEATURE_SHADER_MODEL,
-                                             &shaderModel,
-                                             sizeof(shaderModel),
-                                             D3D12_SDK_VERSION);
-    return dx12::DX12PhysicalDevice::ConvertDX12ShaderModelToShaderModel(shaderModel.HighestShaderModel);
+    return dx12::DX12PhysicalDevice::ConvertDX12ShaderModelToShaderModel(self.featureSupport.HighestShaderModel());
 }
 
 u32 RHIPhysicalDevice::GetMaxLocalConstantsByteSize() const
