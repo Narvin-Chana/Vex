@@ -265,4 +265,64 @@ TEST_F(ClearTest, ClearStencilExplicit)
     EXPECT_TRUE(ValidateTextureValue<u8>(readbackStencilCtx, 0xEE));
 }
 
+TEST_F(ClearTest, ClearBuffer)
+{
+    auto buffer = graphics.CreateBuffer(BufferDesc::CreateGenericBufferDesc("Test", 32));
+
+    CommandContext ctx = graphics.CreateCommandContext(QueueType::Graphics);
+
+    ctx.ClearBuffer(buffer, 42u);
+
+    BufferReadbackContext readbackCtx = ctx.EnqueueDataReadback(buffer);
+    graphics.WaitForTokenOnCPU(graphics.Submit(ctx));
+
+    EXPECT_TRUE(ValidateBufferValue<u32>(readbackCtx, 42u));
+}
+
+TEST_F(ClearTest, ClearBufferZero)
+{
+    auto buffer = graphics.CreateBuffer(BufferDesc::CreateGenericBufferDesc("Test", 32));
+
+    CommandContext ctx = graphics.CreateCommandContext(QueueType::Graphics);
+
+    // New buffers can already contain zeros.
+    ctx.ClearBuffer(buffer, 42u);
+    ctx.ClearBuffer(buffer);
+
+    BufferReadbackContext readbackCtx = ctx.EnqueueDataReadback(buffer);
+    graphics.WaitForTokenOnCPU(graphics.Submit(ctx));
+
+    EXPECT_TRUE(ValidateBufferValue<u32>(readbackCtx, 0u));
+}
+
+TEST_F(ClearTest, ClearBufferWeirdByteSize)
+{
+    auto buffer = graphics.CreateBuffer(BufferDesc::CreateGenericBufferDesc("Test", 23));
+
+    CommandContext ctx = graphics.CreateCommandContext(QueueType::Graphics);
+
+    ctx.ClearBuffer(buffer, 1u, BufferRegion{ .byteOffset = 0, .byteSize = 20 });
+
+    BufferReadbackContext readbackCtx = ctx.EnqueueDataReadback(buffer);
+    graphics.WaitForTokenOnCPU(graphics.Submit(ctx));
+
+    EXPECT_TRUE(ValidateBufferValue<u32>(readbackCtx, 1u));
+}
+
+TEST_F(ClearTest, ClearBufferOffset)
+{
+    auto buffer = graphics.CreateBuffer(BufferDesc::CreateGenericBufferDesc("Test", 32));
+
+    CommandContext ctx = graphics.CreateCommandContext(QueueType::Graphics);
+
+    ctx.ClearBuffer(buffer, 42u);
+    ctx.ClearBuffer(buffer, 1u, BufferRegion{ .byteOffset = 16, .byteSize = 16 });
+
+    BufferReadbackContext readbackCtx = ctx.EnqueueDataReadback(buffer);
+    graphics.WaitForTokenOnCPU(graphics.Submit(ctx));
+
+    EXPECT_TRUE(ValidateBufferValue<u32>(readbackCtx, 42u, 0, 4));
+    EXPECT_TRUE(ValidateBufferValue<u32>(readbackCtx, 1u, 4, 4));
+}
+
 } // namespace vex

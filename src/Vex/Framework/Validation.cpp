@@ -70,6 +70,33 @@ void ValidationUtil::ValidateBufferRegion(const BufferDesc& desc, const BufferRe
     }
 }
 
+void ValidationUtil::ValidateBufferClear(const BufferDesc& desc, const BufferRegion& region, QueueType queueType)
+{
+    // Only allow what both APIs support.
+    VEX_CHECK(queueType != QueueType::Copy,
+              "Error clearing buffer \"{}\": Buffers cannot be cleared on the copy queue.",
+              desc.name);
+    VEX_CHECK(desc.memoryLocality != ResourceMemoryLocality::CPUWrite,
+              "Error clearing buffer \"{}\": CPUWrite buffers cannot be written to by the GPU, write to them from the "
+              "CPU instead.",
+              desc.name);
+    VEX_CHECK(!(desc.usage & BufferUsage::AccelerationStructure),
+              "Error clearing buffer \"{}\": Buffers which store an acceleration structure cannot be cleared.",
+              desc.name);
+
+    ValidateBufferRegion(desc, region);
+
+    static constexpr u64 ClearValueByteSize = sizeof(u32);
+    const u64 byteSize = region.GetByteSize(desc);
+    VEX_CHECK(byteSize > 0 && region.byteOffset % ClearValueByteSize == 0 && byteSize % ClearValueByteSize == 0,
+              "Error clearing buffer \"{}\": The offset ({}) and size ({}) must be multiples of {} bytes, and the size "
+              "must not be 0.",
+              desc.name,
+              region.byteOffset,
+              byteSize,
+              ClearValueByteSize);
+}
+
 void ValidationUtil::ValidateBufferShaderView(const BufferDesc& desc,
                                               const BufferViewDesc& viewDesc,
                                               const RHIPhysicalDevice& physicalDevice)

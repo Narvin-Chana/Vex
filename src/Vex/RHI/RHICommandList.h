@@ -83,6 +83,8 @@ public:
 
     void ClearTexture(RHITexture& texture, const TextureSubresource& subresource, const TextureClearValue& clearValue);
 
+    void ClearBuffer(RHIBuffer& buffer, const BufferRegion& region, u32 clearValue);
+
     void EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
                       Span<const RHITextureBarrier> textureBarriers,
                       Span<const GlobalBarrier> globalBarriers);
