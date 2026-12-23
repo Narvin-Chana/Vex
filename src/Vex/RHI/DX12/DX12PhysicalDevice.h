@@ -10,7 +10,7 @@ namespace vex::dx12
 class DX12PhysicalDevice final : public RHIPhysicalDevice
 {
 public:
-    DX12PhysicalDevice(ComPtr<IDXGIAdapter4> adapter, const ComPtr<ID3D12Device>& device);
+    DX12PhysicalDevice(ComPtr<IDXGIAdapter4> adapter, const ComPtr<DX12Device>& device);
 
     bool SupportsTightAlignment() const;
     bool SupportsIndependentFrontAndBackStencilRef() const;
@@ -23,7 +23,7 @@ public:
     static ShaderModel ConvertDX12ShaderModelToShaderModel(D3D_SHADER_MODEL shaderModel);
 
     ComPtr<IDXGIAdapter4> adapter;
-    ComPtr<ID3D12Device> device;
+    ComPtr<DX12Device> device;
 
     // Cached feature support data (to avoid requerying the device).
     CD3DX12FeatureSupport featureSupport;
