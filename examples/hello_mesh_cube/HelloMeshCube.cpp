@@ -118,6 +118,9 @@ HelloMeshCubeApplication::HelloMeshCubeApplication()
 
         ctx.EnqueueDataUpload(vertexBuffer, std::as_bytes(std::span(cubeVertices)));
         ctx.EnqueueDataUpload(indexBuffer, std::as_bytes(std::span(cubeIndices)));
+        // VertexRead includes mesh shaders, which read both buffers.
+        ctx.Barrier(vertexBuffer, vex::Access::CopyWrite, vex::Access::VertexRead);
+        ctx.Barrier(indexBuffer, vex::Access::CopyWrite, vex::Access::VertexRead);
 
         graphics->Submit(ctx);
     }
@@ -159,8 +162,9 @@ void HelloMeshCubeApplication::Run()
             slangDrawDesc.meshShader = shaderCompiler.GetShaderView(SlangMeshShaderKey);
 
             // Setup our rendering pass, which clears the present and depth textures.
+            const vex::Texture presentTexture = graphics->GetCurrentPresentTexture();
             std::array renderTargets = { vex::RenderTargetBinding{
-                .texture = graphics->GetCurrentPresentTexture(),
+                .texture = presentTexture,
                 .loadOp = vex::LoadOp::Clear,
                 .clearValue = vex::TextureClearValue{ .color = { 0.2f, 0.2f, 0.2f, 1 } },
             } };
@@ -183,6 +187,9 @@ void HelloMeshCubeApplication::Run()
                 .indexBufferHandle = indexBufferHandle,
                 .currentTime = static_cast<float>(currentTime),
             };
+            // Both targets are cleared, so their previous content can be discarded.
+            ctx.Barrier(presentTexture, vex::Access::Undefined, vex::Access::ColorTarget);
+            ctx.Barrier(depthTexture, vex::Access::Undefined, vex::Access::DepthWrite);
             ctx.BeginRendering({ .renderTargets = renderTargets, .depthStencil = &depthStencilBinding });
             {
                 VEX_GPU_SCOPED_EVENT(ctx, "HLSL Cube");
@@ -193,6 +200,7 @@ void HelloMeshCubeApplication::Run()
                 ctx.DispatchMesh(slangDrawDesc, { 2, 1, 1 }, vex::ConstantBinding(data));
             }
             ctx.EndRendering();
+            ctx.Barrier(presentTexture, vex::Access::ColorTarget, vex::Access::Present);
             graphics->Submit(ctx);
         }
         graphics->Present();

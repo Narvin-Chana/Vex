@@ -3,7 +3,7 @@
 #include <Vex/Core/GraphicsPipeline.h>
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Utility/Formattable.h>
-#include <Vex/Framework/Validation.h>
+#include <Vex/Framework/Utility/Validation.h>
 #include <VexMacros.h>
 
 namespace vex
@@ -304,28 +304,6 @@ IndexBufferBinding IndexBufferBinding::Create(const Buffer& buffer,
                 .byteSize = elementCount ? *elementCount * (std::to_underlying(format) / 8) : GBufferWholeSize,
             },
         .format = format,
-    };
-}
-
-TextureSubresource RenderTargetBinding::GetSubresourceForBarrier() const
-{
-    return {
-        .startMip = mip,
-        .mipCount = 1,
-        .startSlice = texture.GetDesc().type != TextureType::Texture3D ? startDepthSlice : 0,
-        .sliceCount = texture.GetDesc().type != TextureType::Texture3D ? depthSliceCount : 1,
-        .aspect = TextureAspect::Color,
-    };
-}
-
-TextureSubresource DepthStencilBinding::GetSubresourceForBarrier() const
-{
-    return {
-        .startMip = mip,
-        .mipCount = 1,
-        .startSlice = texture.GetDesc().type != TextureType::Texture3D ? startDepthSlice : 0,
-        .sliceCount = texture.GetDesc().type != TextureType::Texture3D ? depthSliceCount : 1,
-        .aspect = aspect,
     };
 }
 

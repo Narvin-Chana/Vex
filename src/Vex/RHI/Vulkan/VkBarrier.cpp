@@ -1,104 +1,72 @@
 #include "VkBarrier.h"
 
-#include <utility>
-
-#include <Vex/Core/Logger.h>
-
 namespace vex::vk
 {
 
-::vk::PipelineStageFlags2 BarrierSyncToVulkan(BarrierSync barrierSync)
+::vk::PipelineStageFlags2 BarrierSyncToVulkan(Flags<BarrierSync> barrierSync)
 {
     using enum BarrierSync;
     using enum ::vk::PipelineStageFlagBits2;
 
-    switch (barrierSync)
-    {
-    case None:
-        return eNone;
-    case VertexInput:
-        return eVertexInput;
-    case VertexShader:
-        return eVertexShader;
-    case TessellationControl:
-        return eTessellationControlShader;
-    case TessellationEvaluation:
-        return eTessellationEvaluationShader;
-    case GeometryShader:
-        return eGeometryShader;
-    case PixelShader:
-        return eFragmentShader;
-    case EarlyFragment:
-        return eEarlyFragmentTests;
-    case LateFragment:
-        return eLateFragmentTests;
-    case DepthStencil:
-        return eFragmentShader | eEarlyFragmentTests | eLateFragmentTests;
-    case ComputeShader:
-        return eComputeShader;
-    case Copy:
-        return eTransfer;
-    case RenderTarget:
-        return eColorAttachmentOutput;
-    case DrawIndirect:
-        return eDrawIndirect;
-    case RayTracing:
-        return eRayTracingShaderKHR;
-    case BuildAccelerationStructure:
-        return eAccelerationStructureBuildKHR;
-    case AllGraphics:
-        return eAllGraphics;
-    case AllCommands:
-        return eAllCommands;
-    default:
-        VEX_LOG(Fatal, "Unsupported BarrierSync!");
-        std::unreachable();
-    }
+    ::vk::PipelineStageFlags2 stages;
+    if (barrierSync & IndexInput)
+        stages |= eIndexInput;
+    if (barrierSync & VertexShader)
+        stages |= ePreRasterizationShaders;
+    if (barrierSync & PixelShader)
+        stages |= eFragmentShader;
+    if (barrierSync & DepthStencil)
+        stages |= eEarlyFragmentTests | eLateFragmentTests;
+    if (barrierSync & ComputeShader)
+        stages |= eComputeShader;
+    if (barrierSync & Copy)
+        stages |= eTransfer;
+    if (barrierSync & RenderTarget)
+        stages |= eColorAttachmentOutput;
+    if (barrierSync & DrawIndirect)
+        stages |= eDrawIndirect;
+    if (barrierSync & RayTracing)
+        stages |= eRayTracingShaderKHR;
+    if (barrierSync & BuildAccelerationStructure)
+        stages |= eAccelerationStructureBuildKHR;
+    if (barrierSync & AllCommands)
+        stages |= eAllCommands;
+    return stages;
 }
 
-::vk::AccessFlags2 BarrierAccessToVulkan(BarrierAccess barrierAccess)
+::vk::AccessFlags2 BarrierAccessToVulkan(Flags<BarrierAccess> barrierAccess)
 {
     using enum BarrierAccess;
     using enum ::vk::AccessFlagBits2;
 
-    switch (barrierAccess)
-    {
-    case NoAccess:
-        return eNone;
-    case IndirectCommandRead:
-        return eIndirectCommandRead;
-    case VertexInputRead:
-        return eVertexAttributeRead | eIndexRead;
-    case UniformRead:
-        return eUniformRead;
-    case ShaderRead:
-        return eShaderRead;
-    case ShaderReadWrite:
-        return eShaderRead | eShaderWrite;
-    case RenderTarget:
-        return eColorAttachmentRead | eColorAttachmentWrite;
-    case DepthStencilRead:
-        return eDepthStencilAttachmentRead | eShaderRead;
-    case DepthStencilWrite:
-        return eDepthStencilAttachmentWrite;
-    case DepthStencilReadWrite:
-        return eDepthStencilAttachmentRead | eDepthStencilAttachmentWrite;
-    case CopySource:
-        return eTransferRead;
-    case CopyDest:
-        return eTransferWrite;
-    case AccelerationStructureRead:
-        return eAccelerationStructureReadKHR;
-    case AccelerationStructureWrite:
-        return eAccelerationStructureWriteKHR;
-    case MemoryRead:
-        return eMemoryRead;
-    case MemoryWrite:
-        return eMemoryWrite;
-    default:
-        VEX_LOG(Fatal, "Unsupported BarrierAccess type.");
-        std::unreachable();
-    }
+    ::vk::AccessFlags2 access;
+    if (barrierAccess & IndirectCommandRead)
+        access |= eIndirectCommandRead;
+    if (barrierAccess & IndexRead)
+        access |= eIndexRead;
+    if (barrierAccess & UniformRead)
+        access |= eUniformRead;
+    if (barrierAccess & ShaderRead)
+        access |= eShaderRead;
+    if (barrierAccess & ShaderReadWrite)
+        access |= eShaderRead | eShaderWrite;
+    if (barrierAccess & RenderTarget)
+        access |= eColorAttachmentRead | eColorAttachmentWrite;
+    if (barrierAccess & DepthStencilRead)
+        access |= eDepthStencilAttachmentRead;
+    if (barrierAccess & DepthStencilWrite)
+        access |= eDepthStencilAttachmentWrite;
+    if (barrierAccess & CopySource)
+        access |= eTransferRead;
+    if (barrierAccess & CopyDest)
+        access |= eTransferWrite;
+    if (barrierAccess & AccelerationStructureRead)
+        access |= eAccelerationStructureReadKHR;
+    if (barrierAccess & AccelerationStructureWrite)
+        access |= eAccelerationStructureWriteKHR;
+    if (barrierAccess & MemoryWrite)
+        access |= eMemoryWrite;
+    return access;
 }
 
 ::vk::ImageLayout TextureLayoutToVulkan(TextureLayout textureLayout)

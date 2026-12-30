@@ -97,7 +97,6 @@ public:
     void DrawIndexed(
         u32 indexCount, u32 instanceCount = 1, u32 indexOffset = 0, i32 vertexOffset = 0, u32 instanceOffset = 0);
 
-    void SetVertexBuffers(u32 startSlot, Span<const RHIBufferRange> vertexBuffers);
     void SetIndexBuffer(const RHIBufferRange& indexBuffer, IndexFormat format);
 
     void Dispatch(const std::array<u32, 3>& groupCount);

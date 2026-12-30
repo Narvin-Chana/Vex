@@ -18,7 +18,7 @@ BufferDesc BufferDesc::CreateUniformBufferDesc(std::string name, u64 byteSize)
 
 BufferDesc BufferDesc::CreateVertexBufferDesc(std::string name, u64 byteSize, bool canBeAccelerationStructureSource)
 {
-    Flags usageFlags = BufferUsage::VertexBuffer | BufferUsage::ShaderRead;
+    Flags usageFlags = BufferUsage::ShaderRead;
     if (canBeAccelerationStructureSource)
     {
         usageFlags |= BufferUsage::BuildAccelerationStructure;

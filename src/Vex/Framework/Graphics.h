@@ -21,10 +21,8 @@
 #include <Vex/Core/Synchronization.h>
 #include <Vex/Core/TextureSampler.h>
 #include <Vex/Core/Utility/MoveOnlyFunction.h>
-#include <Vex/Core/Utility/NonNullPtr.h>
 #include <Vex/Core/ViewDesc.h>
 #include <Vex/Framework/ResourceHandles.h>
-#include <Vex/Framework/TextureStateMap.h>
 
 #include <Vex/RHI/RHIFwd.h>
 
@@ -38,7 +36,6 @@ class TimestampQueryPool;
 struct Texture;
 struct TextureBinding;
 struct BufferBinding;
-struct ResourceBinding;
 
 using CPUCallback = MoveOnlyFunction<void()>;
 
@@ -82,6 +79,7 @@ public:
     // Presents the current presentTexture to the swapchain. Will stall if the GPU's next backbuffer is not yet ready
     // (depends on your FrameBuffering). If you use an HDR swapchain, this will apply HDR conversions, if necessary,
     // before copying the present texture to the swapChain.
+    // The present texture must be in the Present access.
     // Pass in the tokens of work done on other queues which wrote to the present texture (eg: async compute).
     void Present(Span<const SyncToken> dependencies = {});
 
@@ -129,7 +127,7 @@ public:
 
     // Allows you to submit the command contexts to the GPU, receiving a SyncToken which can be optionally used to track
     // work completion.
-    std::vector<SyncToken> Submit(Span<CommandContext> commandContexts, Span<const SyncToken> dependencies = {});
+    InlineVector<SyncToken, QueueTypes::Count> Submit(Span<CommandContext> commandContexts, Span<const SyncToken> dependencies = {});
 
     // Has the passed-in sync token been executed on the GPU yet?
     [[nodiscard]] bool IsTokenComplete(const SyncToken& token) const;
@@ -139,6 +137,9 @@ public:
 
     // Waits for the passed in token to be done.
     void WaitForTokenOnCPU(const SyncToken& syncToken);
+
+    // Returns the most recently submitted sync token on each queue.
+    std::array<SyncToken, QueueTypes::Count> GetMostRecentSyncTokens() const;
 
     // Flushes all currently submitted GPU commands.
     void FlushGPU();
@@ -187,8 +188,6 @@ public:
 private:
     void EnqueueCPUWork(CPUCallback&& callback, Span<const SyncToken> tokens);
     void ExecuteCPUWork();
-    std::array<SyncToken, QueueTypes::Count> GetMostRecentSyncTokens() const;
-    std::optional<SyncToken> FlushPendingInitializations(Span<const CommandContext> commandContexts);
     void PrepareCommandContextForSubmission(CommandContext& ctx);
     void Cleanup();
 
@@ -250,12 +249,8 @@ private:
     FreeList<BufferResourceEntry<RHIBuffer>, BufferHandle> bufferRegistry;
     FreeList<BufferResourceEntry<RHIAccelerationStructure>, AccelerationStructureHandle> accelerationStructureRegistry;
 
-    std::vector<Texture> pendingInitializations;
-
     std::vector<Texture> presentTextures;
     std::vector<SyncToken> presentTokens;
-
-    TextureStateMap backBufferState;
 
     struct PendingCPUWork
     {

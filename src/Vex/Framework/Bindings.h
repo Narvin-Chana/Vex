@@ -1,7 +1,6 @@
 #pragma once
 
 #include <optional>
-#include <variant>
 
 #include <Vex/Core/AccelerationStructure.h>
 #include <Vex/Core/Buffer.h>
@@ -200,9 +199,6 @@ struct RenderTargetBinding
     StoreOp storeOp = StoreOp::Store;
     // Value used by LoadOp::Clear, defaults to the clear value of the texture.
     std::optional<TextureClearValue> clearValue;
-
-    // Returns the subresource to use for barrier purposes.
-    TextureSubresource GetSubresourceForBarrier() const;
 };
 
 struct DepthStencilBinding
@@ -231,56 +227,6 @@ struct DepthStencilBinding
     bool readOnlyStencil = false;
     // Value used by LoadOp::Clear, if not specified defaults to the clear value of the texture.
     std::optional<TextureClearValue> clearValue;
-
-    // Returns the subresource to use for barrier purposes.
-    TextureSubresource GetSubresourceForBarrier() const;
-};
-
-using AccelerationStructureBinding = AccelerationStructure;
-
-struct ResourceBinding
-{
-    ResourceBinding(const TextureBinding& binding)
-        : binding{ binding }
-    {
-    }
-    ResourceBinding(const BufferBinding& binding)
-        : binding{ binding }
-    {
-    }
-    ResourceBinding(const AccelerationStructureBinding& binding)
-        : binding{ binding }
-    {
-    }
-
-    std::variant<TextureBinding, BufferBinding, AccelerationStructureBinding> binding;
-
-    [[nodiscard]] bool IsTexture() const
-    {
-        return std::holds_alternative<TextureBinding>(binding);
-    }
-    [[nodiscard]] const TextureBinding& GetTextureBinding() const
-    {
-        return std::get<TextureBinding>(binding);
-    }
-
-    [[nodiscard]] bool IsBuffer() const
-    {
-        return std::holds_alternative<BufferBinding>(binding);
-    }
-    [[nodiscard]] const BufferBinding& GetBufferBinding() const
-    {
-        return std::get<BufferBinding>(binding);
-    }
-
-    [[nodiscard]] bool IsAccelerationStructure() const
-    {
-        return std::holds_alternative<AccelerationStructureBinding>(binding);
-    }
-    [[nodiscard]] const AccelerationStructureBinding& GetAccelerationStructureBinding() const
-    {
-        return std::get<AccelerationStructureBinding>(binding);
-    }
 };
 
 struct RenderingDesc

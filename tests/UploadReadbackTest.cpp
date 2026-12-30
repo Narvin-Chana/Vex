@@ -110,11 +110,20 @@ SyncToken UploadTestGridToTexture(Graphics& graphics, const Texture& texture, st
 
     CommandContext ctx = graphics.CreateCommandContext(QueueType::Graphics);
 
+    for (const TextureRegion& region : regions)
+    {
+        ctx.Barrier(texture, Access::Undefined, Access::CopyWrite, region.subresource);
+    }
     ctx.EnqueueDataUpload(texture, std::as_bytes(std::span{ fullImageData }), regions);
+    for (const TextureRegion& region : regions)
+    {
+        ctx.Barrier(texture, Access::CopyWrite, Access::CopyRead, region.subresource);
+    }
 
     return graphics.Submit(ctx);
 }
 
+// Expects the regions to be in CopyRead.
 std::vector<byte> ReadbackTextureContent(Graphics& graphics,
                                          const Texture& texture,
                                          std::span<const TextureRegion> regions,
@@ -303,6 +312,7 @@ TEST_P(MiscTextureTests, FullUploadCubemap2Mips)
 
     ForEachPixelInRegions(cubemapTexture.GetDesc(), { &regions, 1 }, fullImageData, cubemapApplicator);
 
+    ctx.Barrier(cubemapTexture, Access::Undefined, Access::CopyWrite);
     ctx.EnqueueDataUpload(cubemapTexture, std::as_bytes(std::span(fullImageData)), regions);
 
     graphics.Submit(ctx);
@@ -326,6 +336,7 @@ TEST_P(MiscTextureTests, FullUpload2DTexture2Slices3Mips)
 
     ForEachPixelInRegions(texture.GetDesc(), { &regions, 1 }, fullImageData, cubemapApplicator);
 
+    ctx.Barrier(texture, Access::Undefined, Access::CopyWrite);
     ctx.EnqueueDataUpload(texture, std::as_bytes(std::span(fullImageData)), regions);
 
     graphics.Submit(ctx);
@@ -349,6 +360,7 @@ TEST_P(MiscTextureTests, FullUploadTextureCube3Slices2Mips)
 
     ForEachPixelInRegions(cubemapTexture.GetDesc(), { &regions, 1 }, fullImageData, cubemapApplicator);
 
+    ctx.Barrier(cubemapTexture, Access::Undefined, Access::CopyWrite);
     ctx.EnqueueDataUpload(cubemapTexture, std::as_bytes(std::span(fullImageData)), regions);
 
     graphics.Submit(ctx);
@@ -373,6 +385,7 @@ TEST_P(MiscTextureTests, FullUpload3DTexture3Mips)
 
     ForEachPixelInRegions(texture.GetDesc(), { &regions, 1 }, fullImageData, cubemapApplicator);
 
+    ctx.Barrier(texture, Access::Undefined, Access::CopyWrite);
     ctx.EnqueueDataUpload(texture, std::as_bytes(std::span(fullImageData)), regions);
 
     graphics.Submit(ctx);
@@ -380,7 +393,39 @@ TEST_P(MiscTextureTests, FullUpload3DTexture3Mips)
     graphics.DestroyTexture(texture);
 }
 
-INSTANTIATE_TEST_SUITE_P(PerQueueType, MiscTextureTests, QueueTypeValue);
+TEST_P(MiscTextureTests, UploadReadbackPartsOfMip)
+{
+    TextureDesc desc = TextureDesc::CreateTexture2DDesc("Parts", TextureFormat::RGBA8_UNORM, 64, 32, 2);
+    Texture texture = graphics.CreateTexture(desc);
+
+    std::array regions{
+        TextureRegion{ .subresource = { .startMip = 1, .mipCount = 1 }, .extent = { .height = 5 } },
+        TextureRegion{ .subresource = { .startMip = 1, .mipCount = 1 },
+                       .offset = { .y = 5 },
+                       .extent = { .height = 11 } },
+    };
+
+    static constexpr u32 RowByteSize = 32 * 4;
+    std::vector<byte> data(TextureUtil::ComputePackedTextureDataByteSize(desc, regions));
+    ASSERT_EQ(data.size(), 16 * RowByteSize);
+    for (size_t i = 0; i < data.size(); ++i)
+    {
+        data[i] = static_cast<byte>(i / RowByteSize + i % RowByteSize);
+    }
+
+    CommandContext ctx = graphics.CreateCommandContext(GetParam());
+    ctx.Barrier(texture, Access::Undefined, Access::CopyWrite);
+    ctx.EnqueueDataUpload(texture, std::as_bytes(std::span{ data }), std::span<const TextureRegion>{ regions });
+    ctx.Barrier(texture, Access::CopyWrite, Access::CopyRead);
+    SyncToken token = graphics.Submit(ctx);
+
+    EXPECT_EQ(data, ReadbackTextureContent(graphics, texture, regions, token));
+
+    graphics.DestroyTexture(texture);
+}
+
+// Textures cannot be transitioned on a copy queue.
+INSTANTIATE_TEST_SUITE_P(PerQueueType, MiscTextureTests, testing::Values(QueueType::Graphics, QueueType::Compute));
 
 struct BufferUploadReadbackTestParams
 {
@@ -409,6 +454,7 @@ TEST_P(BufferUploadReadbackTests, BufferUploadAndFullReadback)
     Buffer uploadBuffer = graphics.CreateBuffer(BufferDesc::CreateGenericBufferDesc("GPUBuffer", sizeof(float) * 100));
 
     ctx.EnqueueDataUpload(uploadBuffer, std::as_bytes(std::span(data)), params.uploadRegion);
+    ctx.Barrier(uploadBuffer, Access::CopyWrite, Access::CopyRead);
 
     auto readbackContext = ctx.EnqueueDataReadback(uploadBuffer, params.readbackRegion);
 
@@ -484,17 +530,8 @@ TEST_P(ScalarBlockLayoutTests, ComputeMisalignedData)
                                           .usage = BufferUsage::ShaderRead | BufferUsage::ShaderReadWrite });
 
     ctx.EnqueueDataUpload(dataBuffer, std::as_bytes(std::span{ data }));
+    ctx.Barrier(dataBuffer, Access::CopyWrite, Access::ComputeRead);
 
-    std::array<ResourceBinding, 2> bindings{
-        BufferBinding{ .buffer = dataBuffer,
-                       .usage = BufferBindingUsage::StructuredBuffer,
-                       .strideByteSize = static_cast<u32>(sizeof(WeirdlyPackedData)) },
-        BufferBinding{
-            .buffer = resultBuffer,
-            .usage = BufferBindingUsage::RWStructuredBuffer,
-            .strideByteSize = static_cast<u32>(3 * sizeof(float)),
-        },
-    };
     std::array handles{
         dataBuffer.GetBindlessStructured<WeirdlyPackedData>(),
         resultBuffer.GetBindlessRWStructured<float[3]>(),
@@ -509,13 +546,13 @@ TEST_P(ScalarBlockLayoutTests, ComputeMisalignedData)
                      .type = ShaderType::ComputeShader,
                  }),
                  ConstantBinding(std::span(handles)),
-                 bindings,
                  {
                      1u,
                      1u,
                      1u,
                  });
 
+    ctx.Barrier(resultBuffer, Access::ComputeWrite, Access::CopyRead);
     BufferReadbackContext readbackContext = ctx.EnqueueDataReadback(resultBuffer);
 
     graphics.WaitForTokenOnCPU(graphics.Submit(ctx));

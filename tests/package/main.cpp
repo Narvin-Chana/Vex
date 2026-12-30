@@ -25,7 +25,7 @@ int main()
     }
 
     vex::CommandContext ctx = graphics.CreateCommandContext(vex::QueueType::Compute);
-    ctx.Dispatch(shaderCompiler.GetShaderView(shaderKey), {}, {}, std::array{ 1u, 1u, 1u });
+    ctx.Dispatch(shaderCompiler.GetShaderView(shaderKey), {}, std::array{ 1u, 1u, 1u });
     graphics.Submit(ctx);
 
     return 0;

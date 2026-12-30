@@ -49,12 +49,10 @@ void HelloTriangleGraphicsApplication::Run()
             float color[4] = { invOscillatedColor, oscillatedColor, invOscillatedColor, 1.0 };
 
             // Upload the constant data to our color buffer.
+            // The previous frame could still be reading the buffer on the GPU.
+            ctx.Barrier(colorBuffer, vex::Access::PixelRead, vex::Access::CopyWrite);
             ctx.EnqueueDataUpload(colorBuffer, std::as_bytes(std::span(color)));
-            vex::BufferBinding colorBufferBinding{
-                .buffer = colorBuffer,
-                .usage = vex::BufferBindingUsage::UniformBuffer,
-                .strideByteSize = static_cast<vex::u32>(sizeof(float) * 4),
-            };
+            ctx.Barrier(colorBuffer, vex::Access::CopyWrite, vex::Access::PixelRead);
 
             ctx.SetScissor(0, 0, width, height);
 
@@ -89,9 +87,10 @@ void HelloTriangleGraphicsApplication::Run()
                 }),
             };
 
-            // Setup our rendering pass, which clears the backbuffer.
+            // Setup our rendering pass, which clears the present texture.
+            const vex::Texture presentTexture = graphics->GetCurrentPresentTexture();
             std::array renderTargets = { vex::RenderTargetBinding{
-                .texture = graphics->GetCurrentPresentTexture(),
+                .texture = presentTexture,
                 .loadOp = vex::LoadOp::Clear,
                 .clearValue = vex::TextureClearValue{ .color = { 1, 0.5f, 1, 1 } },
             } };
@@ -111,12 +110,15 @@ void HelloTriangleGraphicsApplication::Run()
                 .time = time,
             };
 
-            ctx.BeginRendering({ .renderTargets = renderTargets }, { colorBufferBinding });
+            // The previous content is cleared, so it can be discarded.
+            ctx.Barrier(presentTexture, vex::Access::Undefined, vex::Access::ColorTarget);
+            ctx.BeginRendering({ .renderTargets = renderTargets });
             ctx.SetViewport(0, 0, width / 2.0f, height);
             ctx.Draw(hlslDrawDesc, vex::ConstantBinding(lc), 3);
             ctx.SetViewport(width / 2.0f, 0, width / 2.0f, height);
             ctx.Draw(slangDrawDesc, vex::ConstantBinding(lc), 3);
             ctx.EndRendering();
+            ctx.Barrier(presentTexture, vex::Access::ColorTarget, vex::Access::Present);
         }
         graphics->Submit(ctx);
 

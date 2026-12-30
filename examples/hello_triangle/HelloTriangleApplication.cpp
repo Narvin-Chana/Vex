@@ -54,50 +54,29 @@ void HelloTriangleApplication::Run()
             // Command context is used to record commands to be executed by the GPU.
             vex::CommandContext ctx = graphics->CreateCommandContext(vex::QueueType::Graphics);
 
-            // Create the bindings and obtain the bindless handles we need for our compute passes.
-            std::array<vex::ResourceBinding, 3> pass1Bindings{
-                vex::BufferBinding{
-                    .buffer = colorBuffer,
-                    .usage = vex::BufferBindingUsage::UniformBuffer,
-                },
-                vex::BufferBinding{
-                    .buffer = commBuffer,
-                    .usage = vex::BufferBindingUsage::RWStructuredBuffer,
-                    .strideByteSize = static_cast<vex::u32>(sizeof(float) * 4),
-                },
-                vex::TextureBinding{
-                    .texture = workingTexture,
-                    .usage = vex::TextureBindingUsage::ShaderReadWrite,
-                },
-            };
+            const vex::Texture presentTexture = graphics->GetCurrentPresentTexture();
+
+            // Obtain the bindless handles we need for our compute passes.
             std::array pass1Handles{
                 colorBuffer.GetBindlessUniform(),
                 commBuffer.GetBindlessRWStructured<float[4]>(),
                 workingTexture.GetBindlessReadWrite(),
             };
 
-            std::array<vex::ResourceBinding, 3> pass2Bindings{
-                vex::TextureBinding{
-                    .texture = graphics->GetCurrentPresentTexture(),
-                    .usage = vex::TextureBindingUsage::ShaderReadWrite,
-                },
-                vex::BufferBinding{
-                    .buffer = commBuffer,
-                    .usage = vex::BufferBindingUsage::StructuredBuffer,
-                    .strideByteSize = static_cast<vex::u32>(sizeof(float) * 4),
-                },
-                vex::TextureBinding{
-                    .texture = workingTexture,
-                    .usage = vex::TextureBindingUsage::ShaderRead,
-                },
-            };
             std::array pass2Handles{
-                graphics->GetCurrentPresentTexture().GetBindlessReadWrite(),
+                presentTexture.GetBindlessReadWrite(),
                 commBuffer.GetBindlessStructured<float[4]>(),
                 workingTexture.GetBindlessRead(),
             };
 
+            // The previous frame could still be reading the buffer on the GPU.
+            ctx.Barrier(colorBuffer, vex::Access::ComputeRead, vex::Access::CopyWrite);
             ctx.EnqueueDataUpload(colorBuffer, std::as_bytes(std::span(color)));
+            ctx.Barrier(colorBuffer, vex::Access::CopyWrite, vex::Access::ComputeRead);
+
+            ctx.Barrier(commBuffer, vex::Access::ComputeRead, vex::Access::ComputeWrite);
+            // The first pass overwrites the whole texture, so its previous content can be discarded.
+            ctx.Barrier(workingTexture, vex::Access::Undefined, vex::Access::ComputeWrite);
 
             // Draw the first pass, first with an HLSL shader, then with a Slang shader (if available).
             {
@@ -110,13 +89,16 @@ void HelloTriangleApplication::Run()
                             .type = vex::ShaderType::ComputeShader,
                         }),
                         vex::ConstantBinding(std::span(pass1Handles)),
-                        { pass1Bindings },
                         {
                             (width + 7u) / 8u,
                             (height + 7u) / 8u,
                             1u,
                         });
                 }
+
+                // Both shaders write to the same element of the buffer. The working texture does not need a barrier,
+                // since each shader writes to its own half.
+                ctx.Barrier(commBuffer, vex::Access::ComputeWrite, vex::Access::ComputeWrite);
 
                 {
                     VEX_GPU_SCOPED_EVENT_COL(ctx, "Slang Triangle", 1, 1, 0)
@@ -127,7 +109,6 @@ void HelloTriangleApplication::Run()
                             .type = vex::ShaderType::ComputeShader,
                         }),
                         vex::ConstantBinding(std::span(pass1Handles)),
-                        { pass1Bindings },
                         {
                             (width + 7u) / 8u,
                             (height + 7u) / 8u,
@@ -135,6 +116,11 @@ void HelloTriangleApplication::Run()
                         });
                 }
             }
+
+            // The second pass reads what the first one wrote.
+            ctx.Barrier(commBuffer, vex::Access::ComputeWrite, vex::Access::ComputeRead);
+            ctx.Barrier(workingTexture, vex::Access::ComputeWrite, vex::Access::ComputeRead);
+            ctx.Barrier(presentTexture, vex::Access::Undefined, vex::Access::ComputeWrite);
 
             // Draw the second pass, first with an HLSL shader, then with a Slang shader (if available).
             {
@@ -144,7 +130,6 @@ void HelloTriangleApplication::Run()
                                  .type = vex::ShaderType::ComputeShader,
                              }),
                              vex::ConstantBinding(std::span(pass2Handles)),
-                             { pass2Bindings },
                              {
                                  (width + 7u) / 8u,
                                  (height + 7u) / 8u,
@@ -157,13 +142,14 @@ void HelloTriangleApplication::Run()
                                  .type = vex::ShaderType::ComputeShader,
                              }),
                              vex::ConstantBinding(std::span(pass2Handles)),
-                             { pass2Bindings },
                              {
                                  (width + 7u) / 8u,
                                  (height + 7u) / 8u,
                                  1u,
                              });
             }
+
+            ctx.Barrier(presentTexture, vex::Access::ComputeWrite, vex::Access::Present);
 
             graphics->Submit(ctx);
         }

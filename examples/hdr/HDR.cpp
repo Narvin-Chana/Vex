@@ -37,9 +37,12 @@ HDRApplication::HDRApplication()
     // Upload the HDR image to the GPU.
     vex::CommandContext ctx = graphics->CreateCommandContext(vex::QueueType::Graphics);
 
+    // New textures are undefined and have to be transitioned before their first use.
+    ctx.Barrier(hdrTexture, vex::Access::Undefined, vex::Access::CopyWrite);
     ctx.EnqueueDataUpload(hdrTexture,
                           std::span<const vex::byte>{ reinterpret_cast<vex::byte*>(hdrData),
                                                       hdrWidth * hdrHeight * FloatRGBANumChannels * sizeof(float) });
+    ctx.Barrier(hdrTexture, vex::Access::CopyWrite, vex::Access::PixelRead);
 
     graphics->Submit(ctx);
 }
@@ -56,7 +59,8 @@ void HDRApplication::Run()
 
             vex::CommandContext ctx = graphics->CreateCommandContext(vex::QueueType::Graphics);
 
-            vex::RenderTargetBinding renderTarget = { .texture = graphics->GetCurrentPresentTexture(),
+            const vex::Texture presentTexture = graphics->GetCurrentPresentTexture();
+            vex::RenderTargetBinding renderTarget = { .texture = presentTexture,
                                                       .isSRGB = false,
                                                       .loadOp = vex::LoadOp::Clear };
 
@@ -81,10 +85,6 @@ void HDRApplication::Run()
             drawDesc.vertexShader = shaderCompiler.GetShaderView(hdrVertexShader);
             drawDesc.pixelShader = shaderCompiler.GetShaderView(hdrPixelShader);
 
-            vex::TextureBinding shaderRead = { .texture = hdrTexture,
-                                               .usage = vex::TextureBindingUsage::ShaderRead,
-                                               .isSRGB = false };
-
             struct PassConstants
             {
                 vex::BindlessHandle linearSamplerHandle;
@@ -95,7 +95,10 @@ void HDRApplication::Run()
                 .hdrTextureHandle = hdrTexture.GetBindlessRead(),
             };
 
-            ctx.BeginRendering({ .renderTargets = { &renderTarget, 1 } }, { shaderRead });
+            // The previous content is cleared, so it can be discarded (barriers cannot be emitted inside a Begin/End
+            // Rendering scope).
+            ctx.Barrier(presentTexture, vex::Access::Undefined, vex::Access::ColorTarget);
+            ctx.BeginRendering({ .renderTargets = { &renderTarget, 1 } });
 
             ctx.Draw(drawDesc, vex::ConstantBinding{ data }, 3);
 
@@ -121,6 +124,7 @@ void HDRApplication::Run()
             ctx.Draw(drawDesc, vex::ConstantBinding{ data }, 3);
 
             ctx.EndRendering();
+            ctx.Barrier(presentTexture, vex::Access::ColorTarget, vex::Access::Present);
 
             graphics->Submit(ctx);
         }

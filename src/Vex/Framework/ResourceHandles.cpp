@@ -1,7 +1,7 @@
 #include "ResourceHandles.h"
 
 #include <Vex/Framework/Graphics.h>
-#include <Vex/Framework/Validation.h>
+#include <Vex/Framework/Utility/Validation.h>
 
 #include <Vex/RHI/RHIAccelerationStructure.h>
 #include <Vex/RHI/RHIBuffer.h>

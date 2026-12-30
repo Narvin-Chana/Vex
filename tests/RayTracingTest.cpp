@@ -52,6 +52,8 @@ struct RTTestFixture : public RTVexTest
 
         ctx.EnqueueDataUpload(triangleVertexBuffer, std::as_bytes(std::span(TriangleVerts)));
         ctx.EnqueueDataUpload(triangleIndexBuffer, std::as_bytes(std::span(TriangleIndices)));
+        ctx.Barrier(triangleVertexBuffer, Access::CopyWrite, Access::BuildRead);
+        ctx.Barrier(triangleIndexBuffer, Access::CopyWrite, Access::BuildRead);
 
         ctx.BuildBLAS(triangleBLAS,
                   { .geometry = { BLASGeometryDesc{
@@ -60,6 +62,8 @@ struct RTTestFixture : public RTVexTest
                         .transform = std::nullopt,
                         .flags = ASGeometry::Opaque,
                     } } });
+
+        ctx.Barrier(triangleBLAS, Access::BuildWrite, Access::BuildRead | Access::RayTracingRead);
 
         TLASInstanceDesc instanceDesc{
             .instance = {
@@ -73,6 +77,7 @@ struct RTTestFixture : public RTVexTest
             .blas = triangleBLAS,
         };
         ctx.BuildTLAS(triangleTLAS, { .instances = { instanceDesc } });
+        ctx.Barrier(triangleTLAS, Access::BuildWrite, Access::RayTracingRead);
 
         data.tlas = triangleTLAS.GetBindlessRead();
         data.output = outputBuffer.GetBindlessRWStructured<float[3]>();
@@ -150,7 +155,6 @@ TEST_P(RTShaderTest, CompilePipeline_SingleRayGen_SingleMiss_SingleHitGroup)
             },
         }),
         ConstantBinding(data),
-        {},
         { 1, 1, 1 }
     );
 
@@ -183,7 +187,6 @@ TEST_P(RTShaderTest, CompilePipeline_MultipleRayGen)
             },
         }),
         ConstantBinding(data),
-        {},
         // Select RayGenBasicMain (index 1). It only uses miss 0 and hit group 0,
         // both of which are present in the collection above.
         TraceRaysDesc{ .width = 1, .height = 1, .depth = 1, .rayGenShaderIndex = 1 }
@@ -222,7 +225,6 @@ TEST_P(RTShaderTest, CompilePipeline_MultipleMissShaders)
             },
         }),
         ConstantBinding(data),
-        {},
         { 1, 1, 1 }
     );
 
@@ -258,7 +260,6 @@ TEST_P(RTShaderTest, CompilePipeline_MultipleHitGroups)
             },
         }),
         ConstantBinding(data),
-        {},
         { 1, 1, 1 }
     );
 
@@ -290,7 +291,6 @@ TEST_P(RTShaderTest, CompilePipeline_HitGroup_WithAnyHit)
             },
         }),
         ConstantBinding(data),
-        {},
         { 1, 1, 1 }
     );
 
@@ -327,9 +327,10 @@ TEST_P(RTShaderTest, CompilePipeline_WithCallableShaders)
             },
         }),
         ConstantBinding(data),
-        {},
         { 1, 1, 1 }
     );
+
+    ctx.Barrier(outputBuffer, Access::RayTracingWrite, Access::RayTracingWrite);
 
     // Second dispatch exercises callable 1 (via RayGenMainAlt).
     ctx.TraceRays(
@@ -354,7 +355,6 @@ TEST_P(RTShaderTest, CompilePipeline_WithCallableShaders)
             },
         }),
         ConstantBinding(data),
-        {},
         { 1, 1, 1 }
     );
 
@@ -400,13 +400,13 @@ TEST_P(RTShaderTest, SBT_SelectDifferentRayGenShaders)
     // Dispatch selecting RayGenMain (index 0).
     ctx.TraceRays(collection,
                   ConstantBinding(data),
-                  {},
                   TraceRaysDesc{ .width = 1, .height = 1, .depth = 1, .rayGenShaderIndex = 0 });
+
+    ctx.Barrier(outputBuffer, Access::RayTracingWrite, Access::RayTracingWrite);
 
     // Dispatch selecting RayGenMainAlt (index 1).
     ctx.TraceRays(collection,
                   ConstantBinding(data),
-                  {},
                   TraceRaysDesc{ .width = 1, .height = 1, .depth = 1, .rayGenShaderIndex = 1 });
 
     graphics.Submit(ctx);
@@ -443,7 +443,6 @@ TEST_P(RTShaderTest, SBT_SelectDifferentMissShaders)
             },
         }),
         ConstantBinding(data),
-        {},
         TraceRaysDesc{ .width = 1, .height = 1, .depth = 1 }
     );
 
@@ -479,7 +478,6 @@ TEST_P(RTShaderTest, SBT_SelectDifferentHitGroups)
             },
         }),
         ConstantBinding(data),
-        {},
         TraceRaysDesc{ .width = 1, .height = 1, .depth = 1 }
     );
 
@@ -514,9 +512,10 @@ TEST_P(RTShaderTest, CompilePipeline_VariousRecursionDepths)
             },
         }),
         ConstantBinding(data),
-        {},
         { 1, 1, 1 }
     );
+
+    ctx.Barrier(outputBuffer, Access::RayTracingWrite, Access::RayTracingWrite);
 
     // Depth = 5 (pipeline allows deeper recursion; shader self-limits at 3).
     ctx.TraceRays(
@@ -538,7 +537,6 @@ TEST_P(RTShaderTest, CompilePipeline_VariousRecursionDepths)
             },
         }),
         ConstantBinding(data),
-        {},
         { 1, 1, 1 }
     );
 
@@ -569,9 +567,10 @@ TEST_P(RTShaderTest, CompilePipeline_VariousPayloadSizes)
             },
         }),
         ConstantBinding(data),
-        {},
         { 1, 1, 1 }
     );
+
+    ctx.Barrier(outputBuffer, Access::RayTracingWrite, Access::RayTracingWrite);
 
     // Large payload (128 bytes).
     ctx.TraceRays(
@@ -592,7 +591,6 @@ TEST_P(RTShaderTest, CompilePipeline_VariousPayloadSizes)
             },
         }),
         ConstantBinding(data),
-        {},
         { 1, 1, 1 }
     );
 

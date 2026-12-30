@@ -1,136 +1,81 @@
 #pragma once
 
-#include <utility>
-
-#include <Vex/Core/Logger.h>
 #include <Vex/Core/Types.h>
+#include <Vex/Core/Utility/EnumFlags.h>
 
 namespace vex
 {
 
+// clang-format off
+
 // Maps to VkPipelineStageFlags and D3D12_BARRIER_SYNC
-enum class BarrierSync : u8
+enum class BarrierSync : u32
 {
-    None,
-    VertexInput,
-    VertexShader,
-    TessellationControl,
-    TessellationEvaluation,
-    GeometryShader,
-    PixelShader,
-    EarlyFragment,
-    LateFragment,
-    DepthStencil,
-    ComputeShader,
-    Copy,
-    RenderTarget,
-    DrawIndirect,
+    None                       = 0,
+    IndexInput                 = 1 << 0,
+    // Vertex, mesh and amplification shaders.
+    VertexShader               = 1 << 1,
+    PixelShader                = 1 << 2,
+    DepthStencil               = 1 << 3,
+    ComputeShader              = 1 << 4,
+    Copy                       = 1 << 5,
+    RenderTarget               = 1 << 6,
+    DrawIndirect               = 1 << 7,
     // Synchronize for raytracing GPU execution.
-    RayTracing,
+    RayTracing                 = 1 << 8,
     // Synchronize for building an acceleration structure.
-    BuildAccelerationStructure,
-    AllGraphics,
-    AllCommands,
+    BuildAccelerationStructure = 1 << 9,
+    AllCommands                = 1 << 10,
 };
+VEX_ENUM_FLAG_BITS(BarrierSync);
 
 // Maps to VkAccessFlags and D3D12_BARRIER_ACCESS
-enum class BarrierAccess : u8
+enum class BarrierAccess : u16
 {
-    NoAccess,
-    IndirectCommandRead,
-    VertexInputRead,
-    UniformRead,
-    ShaderRead,
-    ShaderReadWrite,
-    RenderTarget,
-    DepthStencilRead,
-    DepthStencilWrite,
-    DepthStencilReadWrite,
-    CopySource,
-    CopyDest,
-    AccelerationStructureRead,
-    AccelerationStructureWrite,
-    // All "read" states.
-    MemoryRead,
+    NoAccess                   = 0,
+    IndirectCommandRead        = 1 << 0,
+    IndexRead                  = 1 << 1,
+    UniformRead                = 1 << 2,
+    ShaderRead                 = 1 << 3,
+    ShaderReadWrite            = 1 << 4,
+    RenderTarget               = 1 << 5,
+    DepthStencilRead           = 1 << 6,
+    DepthStencilWrite          = 1 << 7,
+    DepthStencilReadWrite      = DepthStencilRead | DepthStencilWrite,
+    CopySource                 = 1 << 8,
+    CopyDest                   = 1 << 9,
+    AccelerationStructureRead  = 1 << 10,
+    AccelerationStructureWrite = 1 << 11,
     // All "write" states.
-    MemoryWrite,
+    MemoryWrite                = 1 << 12,
 };
+VEX_ENUM_FLAG_BITS(BarrierAccess);
+
+// clang-format on
 
 // Maps to VkImageLayout and D3D12_BARRIER_LAYOUT
 enum class TextureLayout : u8
 {
     Undefined,
-    Common,            // General purpose (maps to VK_GENERAL, D3D12_COMMON)
-    RenderTarget,      // Color render target
-    DepthStencilRead,  // Depth/stencil read-only, also readable in shaders
-    DepthStencilWrite, // Depth/stencil for writing
-    ShaderRead,        // Shader read access
-    ShaderReadWrite,   // Storage/UAV access
-    CopySource,        // Copy source
-    CopyDest,          // Copy destination
-    Present,           // Presentation
+    GenericRead,             // Shader reads and copy source
+    RenderTarget,            // Color render target
+    DepthStencilRead,        // Depth/stencil read-only
+    DepthStencilGenericRead, // Depth/stencil read-only, combined with shader reads or copy source
+    DepthStencilWrite,       // Depth/stencil for writing
+    ShaderRead,              // Shader read access
+    ShaderReadWrite,         // Storage/UAV access
+    CopySource,              // Copy source
+    CopyDest,                // Copy destination
+    Present,                 // Presentation
 };
 
 struct GlobalBarrier
 {
-    BarrierSync srcSync;
-    BarrierSync dstSync;
+    Flags<BarrierSync> srcSync;
+    Flags<BarrierSync> dstSync;
 
-    BarrierAccess srcAccess;
-    BarrierAccess dstAccess;
+    Flags<BarrierAccess> srcAccess;
+    Flags<BarrierAccess> dstAccess;
 };
-
-struct TextureState
-{
-    BarrierSync sync = BarrierSync::None;
-    BarrierAccess access = BarrierAccess::NoAccess;
-    TextureLayout layout = TextureLayout::Undefined;
-
-    constexpr bool operator==(const TextureState&) const = default;
-};
-
-// Layout can be interpreted from certain access values.
-inline TextureLayout AccessToTextureLayout(BarrierAccess access)
-{
-    switch (access)
-    {
-    case BarrierAccess::ShaderRead:
-        return TextureLayout::ShaderRead;
-    case BarrierAccess::ShaderReadWrite:
-        return TextureLayout::ShaderReadWrite;
-    case BarrierAccess::RenderTarget:
-        return TextureLayout::RenderTarget;
-    case BarrierAccess::DepthStencilRead:
-        return TextureLayout::DepthStencilRead;
-    case BarrierAccess::DepthStencilWrite:
-    case BarrierAccess::DepthStencilReadWrite:
-        return TextureLayout::DepthStencilWrite;
-    case BarrierAccess::CopySource:
-        return TextureLayout::CopySource;
-    case BarrierAccess::CopyDest:
-        return TextureLayout::CopyDest;
-    default:
-        VEX_LOG(Fatal, "Cannot deduce the texture layout from your provided access: {}", access);
-        std::unreachable();
-    }
-}
-
-inline bool IsWriteAccess(BarrierAccess access)
-{
-    using enum BarrierAccess;
-    switch (access)
-    {
-    case ShaderReadWrite:
-    case RenderTarget:
-    case DepthStencilWrite:
-    case DepthStencilReadWrite:
-    case CopyDest:
-    case AccelerationStructureWrite:
-    case MemoryWrite:
-        return true;
-    default:
-        return false;
-    }
-}
 
 } // namespace vex

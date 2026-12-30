@@ -382,6 +382,11 @@ void RHICommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
             ib.dstStageMask = vk::BarrierSyncToVulkan(tb.barrier.dstSync);
             ib.srcAccessMask = vk::BarrierAccessToVulkan(tb.barrier.srcAccess);
             ib.dstAccessMask = vk::BarrierAccessToVulkan(tb.barrier.dstAccess);
+            // The content is discarded, but the transition still has to wait on the previous writes.
+            if (oldLayout == ::vk::ImageLayout::eUndefined)
+            {
+                ib.srcAccessMask |= ::vk::AccessFlagBits2::eMemoryWrite;
+            }
             ib.oldLayout = oldLayout;
             ib.newLayout = newLayout;
             ib.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
@@ -557,25 +562,6 @@ void RHICommandList::DrawIndexed(
     }
 
     self.commandBuffer->drawIndexed(indexCount, instanceCount, indexOffset, vertexOffset, instanceOffset);
-}
-
-void RHICommandList::SetVertexBuffers(u32 startSlot, Span<const RHIBufferRange> vertexBuffers)
-{
-    auto& self = Impl();
-    std::vector<::vk::Buffer> vkBuffers;
-    vkBuffers.reserve(vertexBuffers.size());
-    std::vector<::vk::DeviceSize> vkOffsets;
-    vkOffsets.reserve(vkBuffers.size());
-    for (const RHIBufferRange& vertexBuffer : vertexBuffers)
-    {
-        vkBuffers.emplace_back(vertexBuffer.buffer->Impl().GetNativeBuffer());
-        vkOffsets.push_back(vertexBuffer.byteOffset);
-    }
-
-    self.commandBuffer->bindVertexBuffers(startSlot,
-                                          static_cast<u32>(vkBuffers.size()),
-                                          vkBuffers.data(),
-                                          vkOffsets.data());
 }
 
 void RHICommandList::SetIndexBuffer(const RHIBufferRange& indexBuffer, IndexFormat format)

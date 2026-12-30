@@ -82,10 +82,11 @@ TEST_P(BufferBindingTest, CustomBindingOffset)
 
     ctx.EnqueueDataUpload(dataBuffer, std::as_bytes(std::span{ data }));
 
-    std::array<ResourceBinding, 2> bindings{
-        binding,
-        BufferBinding::CreateRWStructured(resultBuffer, DataSize),
-    };
+    // Shaders access RW views as writes, even if they only read from them.
+    const bool isReadWrite =
+        usage == BufferBindingUsage::RWStructuredBuffer || usage == BufferBindingUsage::RWByteAddressBuffer;
+    ctx.Barrier(dataBuffer, Access::CopyWrite, isReadWrite ? Access::ComputeWrite : Access::ComputeRead);
+
     const BindlessHandle inputHandle = dataBuffer.GetBindlessView({
         .usage = binding.usage,
         .region = binding.region,
@@ -114,30 +115,32 @@ TEST_P(BufferBindingTest, CustomBindingOffset)
             { "CONSTANT_BUFFER", usage == BufferBindingUsage::UniformBuffer ? "1" : "0" },
             { "STRUCTURED_BUFFER", usage == BufferBindingUsage::StructuredBuffer || usage == BufferBindingUsage::RWStructuredBuffer ? "1" : "0" },
             { "BYTE_ADDRESS_BUFFER", usage == BufferBindingUsage::ByteAddressBuffer || usage == BufferBindingUsage::RWByteAddressBuffer ? "1" : "0" },
-            { "READ_WRITE", usage == BufferBindingUsage::RWStructuredBuffer || usage == BufferBindingUsage::RWByteAddressBuffer ? "1" : "0" },
+            { "READ_WRITE", isReadWrite ? "1" : "0" },
         },
     };
 
     ctx.Dispatch(shaderCompiler.GetShaderView(key),
                  ConstantBinding(std::span{ &uniforms, 1 }),
-                 bindings,
                  {
                      1u,
                      1u,
                      1u,
                  });
+
+    // Both shaders accumulate into the result.
+    ctx.Barrier(resultBuffer, Access::ComputeWrite, Access::ComputeWrite);
 
     key.filepath = (VexRootPath / "tests/shaders/BufferView.cs.slang").string();
 
     ctx.Dispatch(shaderCompiler.GetShaderView(key),
                  ConstantBinding(std::span{ &uniforms, 1 }),
-                 bindings,
                  {
                      1u,
                      1u,
                      1u,
                  });
 
+    ctx.Barrier(resultBuffer, Access::ComputeWrite, Access::CopyRead);
     BufferReadbackContext readbackContext = ctx.EnqueueDataReadback(resultBuffer);
 
     graphics.WaitForTokenOnCPU(graphics.Submit(ctx));

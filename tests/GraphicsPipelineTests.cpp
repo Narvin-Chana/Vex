@@ -34,10 +34,13 @@ TEST_F(GraphicsPipelineTests, DepthOnlyDraw)
 
     ctx.SetScissor(0, 0, 10, 10);
     ctx.SetViewport(0, 0, 10, 10);
+    ctx.Barrier(texture, Access::Undefined, Access::CopyWrite);
     ctx.ClearTexture(texture, TextureClearValue{ .depth = 1 });
+    ctx.Barrier(texture, Access::CopyWrite, Access::DepthWrite);
     ctx.BeginRendering(renderingDesc);
     ctx.Draw(desc, {}, 3);
     ctx.EndRendering();
+    ctx.Barrier(texture, Access::DepthWrite, Access::CopyRead);
 
     TextureReadbackContext readbackColorCtx =
         ctx.EnqueueDataReadback(texture, TextureRegion::SingleMip(0, TextureAspect::Depth));

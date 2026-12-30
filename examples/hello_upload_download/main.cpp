@@ -67,25 +67,18 @@ int main()
 
     vex::CommandContext ctx = graphics.CreateCommandContext(vex::QueueType::Compute);
 
+    ctx.Barrier(srcTexture, vex::Access::Undefined, vex::Access::CopyWrite);
     ctx.EnqueueDataUpload(srcTexture, srcImg.data, vex::TextureRegion::AllMips());
+    ctx.Barrier(srcTexture, vex::Access::CopyWrite, vex::Access::ComputeRead);
 
-    std::array<vex::ResourceBinding, 2> bindings{
-        vex::TextureBinding{
-            .texture = srcTexture,
-            .usage = vex::TextureBindingUsage::ShaderRead,
-        },
-        // Write output to mip 1
-        vex::TextureBinding{
-            .texture = dstTexture,
-            .usage = vex::TextureBindingUsage::ShaderReadWrite,
-            .subresource = { .startMip = 1, .mipCount = 1 },
-        },
-    };
+    // The blurred image is written to mip 1, the other mip is never used so it can stay undefined.
+    static constexpr vex::TextureSubresource OutputMip{ .startMip = 1, .mipCount = 1 };
+    ctx.Barrier(dstTexture, vex::Access::Undefined, vex::Access::ComputeWrite, OutputMip);
+
     std::array handles{
         srcTexture.GetBindlessRead(),
-        dstTexture.GetBindlessView(vex::TextureViewDesc::Create(dstTexture.GetDesc(),
-                                                                { .startMip = 1, .mipCount = 1 },
-                                                                vex::TextureUsage::ShaderReadWrite)),
+        dstTexture.GetBindlessView(
+            vex::TextureViewDesc::Create(dstTexture.GetDesc(), OutputMip, vex::TextureUsage::ShaderReadWrite)),
     };
 
     ctx.Dispatch(shaderCompiler.GetShaderView(vex::ShaderKey{
@@ -94,7 +87,6 @@ int main()
                      .type = vex::ShaderType::ComputeShader,
                  }),
                  vex::ConstantBinding{ std::span{ handles } },
-                 bindings,
                  std::array{
                      (srcImg.width + 7u) / 8u,
                      (srcImg.height + 7u) / 8u,
@@ -102,6 +94,7 @@ int main()
                  });
 
     // Pull only mip 1 with output
+    ctx.Barrier(dstTexture, vex::Access::ComputeWrite, vex::Access::CopyRead, OutputMip);
     vex::TextureReadbackContext readbackContext = ctx.EnqueueDataReadback(dstTexture, vex::TextureRegion::SingleMip(1));
 
     // Wait on the GPU to do its readback copy operations

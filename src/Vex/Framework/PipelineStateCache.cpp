@@ -2,7 +2,7 @@
 
 #include <Vex/Core/RayTracing.h>
 #include <Vex/Core/ShaderView.h>
-#include <Vex/Framework/Validation.h>
+#include <Vex/Framework/Utility/Validation.h>
 #include <VexMacros.h>
 
 #include <Vex/RHI/RHI.h>

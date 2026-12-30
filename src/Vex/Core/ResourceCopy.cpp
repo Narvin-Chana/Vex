@@ -134,8 +134,6 @@ void WriteTextureDataAligned(const TextureDesc& desc,
 
 } // namespace TextureCopyUtil
 
-// TODO(https://trello.com/c/cxSMToId): the extents below are in the mip's space but get shifted by the mip again, see
-// TextureExtent3D::GetWidth.
 std::vector<BufferTextureCopyDesc> BufferTextureCopyDesc::AllMips(const TextureDesc& desc)
 {
     const float texelByteSize = TextureUtil::GetPixelByteSizeFromFormat(desc.format);
