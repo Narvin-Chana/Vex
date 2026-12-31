@@ -70,6 +70,6 @@ function(vex_setup_module NAME)
 
     file(RELATIVE_PATH FOLDER "${PROJECT_SOURCE_DIR}/src/Vex" "${CMAKE_CURRENT_SOURCE_DIR}")
     install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/" DESTINATION "include/Vex/${FOLDER}"
-        FILES_MATCHING PATTERN "*.h" PATTERN "*.hpp"
+        FILES_MATCHING PATTERN "*.h" PATTERN "*.hpp" PATTERN "Generated" EXCLUDE
     )
 endfunction()
