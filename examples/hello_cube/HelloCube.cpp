@@ -164,7 +164,7 @@ void HelloCubeApplication::Run()
             // SRGB-aware downscale!
             // GenerateMips expects all mips in ComputeRead, and leaves them in it.
             ctx.Barrier(uvGuideTexture, vex::Access::PixelRead, vex::Access::ComputeRead);
-            ctx.GenerateMips({ .texture = uvGuideTexture, .isSRGB = true });
+            ctx.GenerateMips(uvGuideTexture, true);
             ctx.Barrier(uvGuideTexture, vex::Access::ComputeRead, vex::Access::PixelRead);
 
             ctx.SetScissor(0, 0, width, height);

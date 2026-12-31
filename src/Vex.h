@@ -12,6 +12,7 @@
 #include <Vex/Framework/Bindings.h>
 #include <Vex/Framework/CommandContext.h>
 #include <Vex/Framework/Graphics.h>
+#include <Vex/Framework/RenderingDesc.h>
 #include <Vex/Framework/Utility/UniqueResource.h>
 #include <VexMacros.h>
 

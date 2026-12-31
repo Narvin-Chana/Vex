@@ -109,7 +109,7 @@ TEST_F(MipGenerationTest, Texture2DPowOfTwo)
     ctx.EnqueueDataUpload(tex, Generate2DCheckerboardRGBA32(size, size), TextureRegion::SingleMip(0));
     ctx.Barrier(tex, Access::CopyWrite, Access::ComputeRead);
     // Generate and fill in the remaining mips.
-    ctx.GenerateMips(TextureBinding{ .texture = tex, .isSRGB = false });
+    ctx.GenerateMips(tex);
     ctx.Barrier(tex, Access::ComputeRead, Access::CopyRead);
 
     // Readback the last mip (1x1).
@@ -153,7 +153,7 @@ TEST_F(MipGenerationTest, Texture2DNonPowOfTwo)
     ctx.EnqueueDataUpload(tex, Generate2DCheckerboardRGBA32(size, size), TextureRegion::SingleMip(0));
     ctx.Barrier(tex, Access::CopyWrite, Access::ComputeRead);
     // Generate and fill in the remaining mips.
-    ctx.GenerateMips(TextureBinding{ .texture = tex, .isSRGB = false });
+    ctx.GenerateMips(tex);
     ctx.Barrier(tex, Access::ComputeRead, Access::CopyRead);
 
     // Readback the last mip (1x1).
@@ -195,7 +195,7 @@ TEST_F(MipGenerationTest, Texture2DNonSquare)
     ctx.Barrier(tex, Access::Undefined, Access::CopyWrite);
     ctx.EnqueueDataUpload(tex, Generate2DCheckerboardRGBA32(width, height), TextureRegion::SingleMip(0));
     ctx.Barrier(tex, Access::CopyWrite, Access::ComputeRead);
-    ctx.GenerateMips(TextureBinding{ .texture = tex, .isSRGB = false });
+    ctx.GenerateMips(tex);
     ctx.Barrier(tex, Access::ComputeRead, Access::CopyRead);
 
     // Readback the last mip (1x1).
@@ -256,7 +256,7 @@ TEST_F(MipGenerationTest, Texture2DWithSourceMipOffset)
     ctx.EnqueueDataUpload(tex, std::as_bytes(std::span(data)), TextureRegion::SingleMip(1));
     ctx.Barrier(tex, Access::CopyWrite, Access::ComputeRead);
     // Generate and fill in the remaining mips, using the mip 1 as a sourceMip.
-    ctx.GenerateMips(TextureBinding{ .texture = tex, .isSRGB = false, .subresource = { .startMip = 1 } });
+    ctx.GenerateMips(tex, false, { .startMip = 1 });
     ctx.Barrier(tex, Access::ComputeRead, Access::CopyRead);
 
     // Readback the last mip (1x1).
@@ -308,7 +308,7 @@ TEST_F(MipGenerationTest, Texture2DSingleColor)
     ctx.Barrier(tex, Access::Undefined, Access::CopyWrite);
     ctx.EnqueueDataUpload(tex, greenData, TextureRegion::SingleMip(0));
     ctx.Barrier(tex, Access::CopyWrite, Access::ComputeRead);
-    ctx.GenerateMips(TextureBinding{ .texture = tex, .isSRGB = false });
+    ctx.GenerateMips(tex);
     ctx.Barrier(tex, Access::ComputeRead, Access::CopyRead);
 
     // Readback the last mip (1x1).
@@ -350,7 +350,7 @@ TEST_F(MipGenerationTest, Texture2DIntermediateMipCheck)
     ctx.Barrier(tex, Access::Undefined, Access::CopyWrite);
     ctx.EnqueueDataUpload(tex, Generate2DCheckerboardRGBA32(size, size, 8), TextureRegion::SingleMip(0));
     ctx.Barrier(tex, Access::CopyWrite, Access::ComputeRead);
-    ctx.GenerateMips(TextureBinding{ .texture = tex, .isSRGB = false });
+    ctx.GenerateMips(tex);
     ctx.Barrier(tex, Access::ComputeRead, Access::CopyRead);
 
     // Readback multiple mip levels to verify the chain
@@ -405,7 +405,7 @@ TEST_F(MipGenerationTest, Texture2DExtremeAspectRatio)
     ctx.Barrier(tex, Access::Undefined, Access::CopyWrite);
     ctx.EnqueueDataUpload(tex, Generate2DCheckerboardRGBA32(width, height, 2), TextureRegion::SingleMip(0));
     ctx.Barrier(tex, Access::CopyWrite, Access::ComputeRead);
-    ctx.GenerateMips(TextureBinding{ .texture = tex, .isSRGB = false });
+    ctx.GenerateMips(tex);
     ctx.Barrier(tex, Access::ComputeRead, Access::CopyRead);
 
     // Readback the last mip (1x1).
@@ -445,7 +445,7 @@ TEST_F(MipGenerationTest, Texture2DSRGB)
     ctx.EnqueueDataUpload(tex, Generate2DCheckerboardRGBA8(size, size), TextureRegion::SingleMip(0));
     ctx.Barrier(tex, Access::CopyWrite, Access::ComputeRead);
     // Generate and fill in the remaining mips.
-    ctx.GenerateMips(TextureBinding{ .texture = tex, .isSRGB = true });
+    ctx.GenerateMips(tex, true);
     ctx.Barrier(tex, Access::ComputeRead, Access::CopyRead);
 
     // Readback the last mip (1x1).
@@ -489,7 +489,7 @@ TEST_F(MipGenerationTest, Texture2DSRGBNonPowOfTwo)
     ctx.Barrier(tex, Access::Undefined, Access::CopyWrite);
     ctx.EnqueueDataUpload(tex, Generate2DCheckerboardRGBA8(size, size), TextureRegion::SingleMip(0));
     ctx.Barrier(tex, Access::CopyWrite, Access::ComputeRead);
-    ctx.GenerateMips(TextureBinding{ .texture = tex, .isSRGB = true });
+    ctx.GenerateMips(tex, true);
     ctx.Barrier(tex, Access::ComputeRead, Access::CopyRead);
 
     TextureReadbackContext readback = ctx.EnqueueDataReadback(tex, TextureRegion::SingleMip(numMips - 1));
@@ -541,7 +541,7 @@ TEST_F(MipGenerationTest, Texture2DSRGBSingleColor)
     ctx.Barrier(tex, Access::Undefined, Access::CopyWrite);
     ctx.EnqueueDataUpload(tex, greenData, TextureRegion::SingleMip(0));
     ctx.Barrier(tex, Access::CopyWrite, Access::ComputeRead);
-    ctx.GenerateMips(TextureBinding{ .texture = tex, .isSRGB = true });
+    ctx.GenerateMips(tex, true);
     ctx.Barrier(tex, Access::ComputeRead, Access::CopyRead);
 
     TextureReadbackContext readback = ctx.EnqueueDataReadback(tex, TextureRegion::SingleMip(numMips - 1));
@@ -590,7 +590,7 @@ TEST_F(MipGenerationTest, Texture2DArray)
     }
 
     ctx.Barrier(tex, Access::CopyWrite, Access::ComputeRead);
-    ctx.GenerateMips(TextureBinding{ .texture = tex, .isSRGB = false });
+    ctx.GenerateMips(tex);
     ctx.Barrier(tex, Access::ComputeRead, Access::CopyRead);
 
     // Readback the last mip (1x1) from each slice
@@ -648,7 +648,7 @@ TEST_F(MipGenerationTest, TextureCube)
     }
 
     ctx.Barrier(tex, Access::CopyWrite, Access::ComputeRead);
-    ctx.GenerateMips(TextureBinding{ .texture = tex, .isSRGB = false });
+    ctx.GenerateMips(tex);
     ctx.Barrier(tex, Access::ComputeRead, Access::CopyRead);
 
     // Readback the last mip (1x1) from each face
@@ -709,7 +709,7 @@ TEST_F(MipGenerationTest, TextureCubeArray)
     }
 
     ctx.Barrier(tex, Access::CopyWrite, Access::ComputeRead);
-    ctx.GenerateMips(TextureBinding{ .texture = tex, .isSRGB = false });
+    ctx.GenerateMips(tex);
     ctx.Barrier(tex, Access::ComputeRead, Access::CopyRead);
 
     // Readback the last mip (1x1) from each slice
@@ -1019,7 +1019,7 @@ TEST_P(MipGenerationFormatTest, FinalMipAveragesCorrectly)
     ctx.Barrier(tex, Access::Undefined, Access::CopyWrite);
     ctx.EnqueueDataUpload(tex, desc.generator(size, size), TextureRegion::SingleMip(0));
     ctx.Barrier(tex, Access::CopyWrite, Access::ComputeRead);
-    ctx.GenerateMips(TextureBinding{ .texture = tex, .isSRGB = desc.isSRGB });
+    ctx.GenerateMips(tex, desc.isSRGB);
     ctx.Barrier(tex, Access::ComputeRead, Access::CopyRead);
 
     TextureReadbackContext readback = ctx.EnqueueDataReadback(tex, TextureRegion::SingleMip(numMips - 1));

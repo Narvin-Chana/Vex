@@ -18,7 +18,7 @@ struct BLASGeometryDesc
 {
     // For Triangles:
     // Geometry vertices.
-    BufferBinding vertexBufferBinding;
+    VertexBufferBinding vertexBufferBinding;
     // Optional index buffer for the geometry.
     std::optional<IndexBufferBinding> indexBufferBinding;
     // Optional 3x4 transform matrix to apply to vertices before building the BLAS.

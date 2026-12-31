@@ -34,8 +34,6 @@ class CommandListPool;
 class PipelineStateCache;
 class TimestampQueryPool;
 struct Texture;
-struct TextureBinding;
-struct BufferBinding;
 
 using CPUCallback = MoveOnlyFunction<void()>;
 

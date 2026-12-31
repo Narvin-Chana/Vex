@@ -17,6 +17,7 @@
 #include <Vex/Core/Utility/NonNullPtr.h>
 #include <Vex/Framework/Access.h>
 #include <Vex/Framework/BuildAccelerationStructure.h>
+#include <Vex/Framework/RenderingDesc.h>
 #include <Vex/Framework/ResourceReadbackContext.h>
 #include <Vex/Framework/ScopedGPUEvent.h>
 
@@ -112,7 +113,7 @@ public:
 
     // Fills in mipCount lower resolution mips with downsampled version of the start mip.
     // This uses a compute shader to both read mip N-1 and write to mip N for all neighboring mip pairs.
-    void GenerateMips(const TextureBinding& textureBinding);
+    void GenerateMips(const Texture& texture, bool isSRGB = false, const TextureSubresource& subresource = {});
 
     // ---------------------------------------------------------------------------------------------------------------
     // Resource Copy - Expects sources to be in the CopyRead access and destinations in the CopyWrite access.

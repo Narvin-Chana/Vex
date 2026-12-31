@@ -25,7 +25,6 @@ using vex::BlendFactor;
 using vex::BlendOp;
 using vex::BorderColor;
 using vex::Buffer;
-using vex::BufferBinding;
 using vex::BufferBindingUsage;
 using vex::BufferCopyDesc;
 using vex::BufferDesc;
@@ -101,8 +100,6 @@ using vex::SwapChainDesc;
 using vex::SyncToken;
 using vex::Texture;
 using vex::TextureAspect;
-using vex::TextureBinding;
-using vex::TextureBindingUsage;
 using vex::TextureClearValue;
 using vex::TextureCopyDesc;
 using vex::TextureDesc;
@@ -124,6 +121,7 @@ using vex::TraceRaysDesc;
 using vex::UniqueAccelerationStructure;
 using vex::UniqueBuffer;
 using vex::UniqueTexture;
+using vex::VertexBufferBinding;
 using vex::Winding;
 
 // Have to export vex::operators in order for users to get syntaxic sugar to implicitly convert a BitEnum type to Flags.

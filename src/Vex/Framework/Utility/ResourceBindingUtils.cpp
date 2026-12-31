@@ -9,13 +9,13 @@
 namespace vex
 {
 
-RHIBufferRange ResourceBindingUtils::GetBufferRange(Graphics& graphics, const BufferBinding& bufferBinding)
+RHIBufferRange ResourceBindingUtils::GetBufferRange(Graphics& graphics, const VertexBufferBinding& vertexBufferBinding)
 {
     return {
-        .buffer = graphics.GetRHIBuffer(bufferBinding.buffer.handle),
-        .byteOffset = bufferBinding.region.byteOffset,
-        .byteSize = bufferBinding.region.GetByteSize(bufferBinding.buffer.GetDesc()),
-        .strideByteSize = bufferBinding.strideByteSize,
+        .buffer = graphics.GetRHIBuffer(vertexBufferBinding.buffer.handle),
+        .byteOffset = vertexBufferBinding.region.byteOffset,
+        .byteSize = vertexBufferBinding.region.GetByteSize(vertexBufferBinding.buffer.GetDesc()),
+        .strideByteSize = vertexBufferBinding.strideByteSize,
     };
 }
 

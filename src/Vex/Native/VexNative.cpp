@@ -110,17 +110,9 @@ u32 GetNativeQueueFamily(Graphics& graphics, QueueType queueType)
     return NativeAccess::GetCommandList(ctx).Impl().GetNativeCommandList();
 }
 
-::vk::ImageView GetNativeImageView(Graphics& graphics, const TextureBinding& binding)
+::vk::ImageView GetNativeImageView(Graphics& graphics, const Texture& texture, const TextureViewDesc& viewDesc)
 {
-    return NativeAccess::GetView(graphics,
-                                 binding.texture,
-                                 TextureViewDesc::Create(binding.texture.GetDesc(),
-                                                         binding.subresource,
-                                                         TextureUsage::ShaderRead,
-                                                         binding.isSRGB,
-                                                         binding.viewTypeOverride))
-        .Impl()
-        .GetNativeImageView();
+    return NativeAccess::GetView(graphics, texture, viewDesc).Impl().GetNativeImageView();
 }
 
 #endif

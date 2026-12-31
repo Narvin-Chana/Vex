@@ -271,9 +271,6 @@ void CommandContext::Dispatch(const ShaderView& computeShader,
 
     cmdList->SetPipelineState(*pipelineState);
 
-    // Validate dispatch (vs platform/api constraints)
-    // graphics->ValidateDispatch(groupCount);
-
     // Perform dispatch
     cmdList->Dispatch(groupCount);
 }
@@ -319,31 +316,26 @@ void CommandContext::TraceRays(const RayTracingShaderCollection& rayTracingShade
 
     cmdList->SetPipelineState(*pipelineState);
 
-    // Validate ray trace (vs platform/api constraints)
-    // graphics->ValidateTraceRays(widthHeightDepth);
-
     cmdList->TraceRays(rayTracingArgs, *pipelineState);
 }
 
-void CommandContext::GenerateMips(const TextureBinding& textureBinding)
+void CommandContext::GenerateMips(const Texture& texture, bool isSRGB, const TextureSubresource& subresource)
 {
-    const Texture& texture = textureBinding.texture;
     const TextureDesc& desc = texture.GetDesc();
 
-    VEX_CHECK(textureBinding.subresource.startSlice == 0 &&
-                  textureBinding.subresource.GetSliceCount(desc) == desc.GetSliceCount(),
+    VEX_CHECK(subresource.startSlice == 0 && subresource.GetSliceCount(desc) == desc.GetSliceCount(),
               "Mip Generation must take into account all slices.");
     VEX_CHECK(desc.mips > 1,
               "The texture must have more than at least 1 mip in order to have the other mips generated.");
-    VEX_CHECK(textureBinding.subresource.GetMipCount(desc) > 1, "You must generate at least one mip (this means having a mip count > 1).");
-    VEX_CHECK(textureBinding.subresource.startMip < desc.mips,
+    VEX_CHECK(subresource.GetMipCount(desc) > 1, "You must generate at least one mip (this means having a mip count > 1).");
+    VEX_CHECK(subresource.startMip < desc.mips,
               "The startMip index must be smaller than the last mip in order to have the other mips generated.");
 
-    u16 sourceMip = textureBinding.subresource.startMip;
-    u16 lastDestMip = sourceMip + textureBinding.subresource.GetMipCount(desc) - 1;
+    u16 sourceMip = subresource.startMip;
+    u16 lastDestMip = sourceMip + subresource.GetMipCount(desc) - 1;
 
     const bool apiFormatSupportsLinearFiltering =
-        graphics->rhi->GetPhysicalDevice().FormatSupportsLinearFiltering(desc.format, textureBinding.isSRGB);
+        graphics->rhi->GetPhysicalDevice().FormatSupportsLinearFiltering(desc.format, isSRGB);
     const bool textureFormatSupportsMipGeneration = FormatUtil::SupportsMipGeneration(desc.format);
     VEX_CHECK(textureFormatSupportsMipGeneration && apiFormatSupportsLinearFiltering,
               "The texture's format must be a valid format for mip generation. Only uncompressed floating point / "
@@ -362,8 +354,8 @@ void CommandContext::GenerateMips(const TextureBinding& textureBinding)
             TextureSubresource{
                 .startMip = static_cast<u16>(sourceMip + 1),
                 .mipCount = static_cast<u16>(lastDestMip - sourceMip),
-                .startSlice = textureBinding.subresource.startSlice,
-                .sliceCount = textureBinding.subresource.GetSliceCount(desc),
+                .startSlice = subresource.startSlice,
+                .sliceCount = subresource.GetSliceCount(desc),
             });
 
     const TextureViewType mipGenViewType =
@@ -435,8 +427,7 @@ void CommandContext::GenerateMips(const TextureBinding& textureBinding)
                 2.0f / height,
                 2.0f / depth,
             },
-            .sourceMipHandle =
-                GetMipHandle(static_cast<u16>(mip - 1u), TextureUsage::ShaderRead, textureBinding.isSRGB),
+            .sourceMipHandle = GetMipHandle(static_cast<u16>(mip - 1u), TextureUsage::ShaderRead, isSRGB),
             .sourceMipLevel = mip - 1u,
             .numMips = numMips,
             .destinationMip0 = GetMipHandle(mip, TextureUsage::ShaderReadWrite, false),
@@ -444,7 +435,7 @@ void CommandContext::GenerateMips(const TextureBinding& textureBinding)
                                    ? GetMipHandle(static_cast<u16>(mip + 1u), TextureUsage::ShaderReadWrite, false)
                                    : BindlessHandle{},
             .npotFlag = ComputeNPOTFlag(width, height, depth, desc.type == TextureType::Texture3D),
-            .convertToSRGB = textureBinding.isSRGB,
+            .convertToSRGB = isSRGB,
             .numChannels = FormatUtil::GetNumChannels(desc.format),
         };
 
@@ -467,8 +458,8 @@ void CommandContext::GenerateMips(const TextureBinding& textureBinding)
                 TextureSubresource{
                     .startMip = mip,
                     .mipCount = static_cast<u16>(numMips),
-                    .startSlice = textureBinding.subresource.startSlice,
-                    .sliceCount = textureBinding.subresource.GetSliceCount(desc),
+                    .startSlice = subresource.startSlice,
+                    .sliceCount = subresource.GetSliceCount(desc),
                 });
 
         mip += numMips;
@@ -829,9 +820,12 @@ void CommandContext::BuildBLAS(const AccelerationStructure& accelerationStructur
 
             if (blasGeometry.transform.has_value())
             {
-                rhiBLASGeometry.transformBuffer = ResourceBindingUtils::GetBufferRange(
-                    *graphics,
-                    BufferBinding::CreateStructured(transformBuffer, TransformMatrixSize, transformIndex, 1u));
+                rhiBLASGeometry.transformBuffer = RHIBufferRange{
+                    .buffer = graphics->GetRHIBuffer(transformBuffer.handle),
+                    .byteOffset = transformIndex * TransformMatrixSize,
+                    .byteSize = TransformMatrixSize,
+                    .strideByteSize = TransformMatrixSize,
+                };
                 ++transformIndex;
             }
 
@@ -869,9 +863,12 @@ void CommandContext::BuildBLAS(const AccelerationStructure& accelerationStructur
         for (const BLASGeometryDesc& blasGeometry : desc.geometry)
         {
             RHIBLASGeometryDesc rhiBLASGeometry{
-                .aabbBuffer = ResourceBindingUtils::GetBufferRange(
-                    *graphics,
-                    BufferBinding::CreateStructured<AABB>(aabbBuffer, aabbIndex, blasGeometry.aabbs.size())),
+                .aabbBuffer = RHIBufferRange{
+                    .buffer = graphics->GetRHIBuffer(aabbBuffer.handle),
+                    .byteOffset = aabbIndex * sizeof(AABB),
+                    .byteSize = blasGeometry.aabbs.size() * sizeof(AABB),
+                    .strideByteSize = sizeof(AABB),
+                },
                 .flags = blasGeometry.flags,
             };
             aabbIndex += blasGeometry.aabbs.size();

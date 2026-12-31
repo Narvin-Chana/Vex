@@ -19,6 +19,7 @@ struct BufferBindingTest : public VexTestParam<BufferBindingTestData>
     static constexpr u32 ElementCount = 1024;
     static constexpr u32 DataComponentCount = 3;
     static constexpr u32 DataSize = sizeof(float) * DataComponentCount;
+    static constexpr u32 ByteAddressElementSize = 16;
 };
 
 TEST_P(BufferBindingTest, CustomBindingOffset)
@@ -49,35 +50,25 @@ TEST_P(BufferBindingTest, CustomBindingOffset)
                                           .byteSize = DataSize,
                                           .usage = BufferUsage::ShaderRead | BufferUsage::ShaderReadWrite });
 
-    BufferBinding binding;
-    switch (usage)
+    const u64 elementByteSize =
+        usage == BufferBindingUsage::ByteAddressBuffer || usage == BufferBindingUsage::RWByteAddressBuffer
+            ? ByteAddressElementSize
+            : DataSize;
+    BufferViewDesc viewDesc{ .usage = usage };
+    if (usage == BufferBindingUsage::UniformBuffer)
     {
-    case BufferBindingUsage::UniformBuffer:
-        binding = BufferBinding::CreateUniform(dataBuffer, testData.offset.value_or(0), DataSize);
-        break;
-    case BufferBindingUsage::StructuredBuffer:
-        binding = BufferBinding::CreateStructured(dataBuffer,
-                                                  DataSize,
-                                                  testData.firstElement.value_or(0),
-                                                  testData.elementCount);
-        break;
-    case BufferBindingUsage::RWStructuredBuffer:
-        binding = BufferBinding::CreateRWStructured(dataBuffer,
-                                                    DataSize,
-                                                    testData.firstElement.value_or(0),
-                                                    testData.elementCount);
-        break;
-    case BufferBindingUsage::ByteAddressBuffer:
-        binding =
-            BufferBinding::CreateByteAddress(dataBuffer, testData.firstElement.value_or(0), testData.elementCount);
-        break;
-    case BufferBindingUsage::RWByteAddressBuffer:
-        binding =
-            BufferBinding::CreateRWByteAddress(dataBuffer, testData.firstElement.value_or(0), testData.elementCount);
-        break;
-    default:
-        ADD_FAILURE() << "Unsupported buffer binding usage!";
-        return;
+        viewDesc.region = { .byteOffset = testData.offset.value_or(0), .byteSize = DataSize };
+    }
+    else
+    {
+        const u64 firstElement = testData.firstElement.value_or(0);
+        const u64 elementCount =
+            testData.elementCount.value_or(dataBuffer.GetDesc().byteSize / elementByteSize - firstElement);
+        viewDesc.region = { .byteOffset = firstElement * elementByteSize, .byteSize = elementCount * elementByteSize };
+    }
+    if (usage == BufferBindingUsage::StructuredBuffer || usage == BufferBindingUsage::RWStructuredBuffer)
+    {
+        viewDesc.strideByteSize = DataSize;
     }
 
     ctx.EnqueueDataUpload(dataBuffer, std::as_bytes(std::span{ data }));
@@ -87,11 +78,7 @@ TEST_P(BufferBindingTest, CustomBindingOffset)
         usage == BufferBindingUsage::RWStructuredBuffer || usage == BufferBindingUsage::RWByteAddressBuffer;
     ctx.Barrier(dataBuffer, Access::CopyWrite, isReadWrite ? Access::ComputeWrite : Access::ComputeRead);
 
-    const BindlessHandle inputHandle = dataBuffer.GetBindlessView({
-        .usage = binding.usage,
-        .region = binding.region,
-        .strideByteSize = binding.strideByteSize,
-    });
+    const BindlessHandle inputHandle = dataBuffer.GetBindlessView(viewDesc);
     const BindlessHandle outputHandle = resultBuffer.GetBindlessRWStructured<float[DataComponentCount]>();
 
     struct ShaderUniform

@@ -5,6 +5,7 @@ add_library(VexFramework OBJECT
     Graphics.cpp
     PipelineStateCache.cpp
     PipelineStateKey.cpp
+    RenderingDesc.cpp
     Utility/AccessUtils.cpp
         Utility/ResourceBindingUtils.cpp
     ResourceHandles.cpp

@@ -17,7 +17,8 @@ namespace vex
 
 class CommandContext;
 class Graphics;
-struct TextureBinding;
+struct Texture;
+struct TextureViewDesc;
 
 #if VEX_DX12
 
@@ -46,8 +47,8 @@ u32 GetNativeQueueFamily(Graphics& graphics, QueueType queueType);
 ::vk::PipelineCache GetNativePipelineCache(Graphics& graphics);
 ::vk::CommandBuffer GetNativeCommandBuffer(CommandContext& ctx);
 
-// The image view used to read the binding in a shader. The texture is in VK_IMAGE_LAYOUT_GENERAL when read.
-::vk::ImageView GetNativeImageView(Graphics& graphics, const TextureBinding& binding);
+// The texture is in VK_IMAGE_LAYOUT_GENERAL when read.
+::vk::ImageView GetNativeImageView(Graphics& graphics, const Texture& texture, const TextureViewDesc& viewDesc);
 
 #endif
 

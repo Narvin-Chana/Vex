@@ -69,7 +69,7 @@ HelloRayTracing::HelloRayTracing()
 
     ctx.BuildBLAS(triangleBLAS,
                   { .geometry = { vex::BLASGeometryDesc{
-                        .vertexBufferBinding = vex::BufferBinding::CreateStructured(vertexBuffer, sizeof(Vertex)),
+                        .vertexBufferBinding = { .buffer = vertexBuffer, .strideByteSize = sizeof(Vertex) },
                         .indexBufferBinding = vex::IndexBufferBinding::Create<vex::u32>(indexBuffer),
                         .transform = std::nullopt,
                         .flags = vex::ASGeometry::Opaque,
