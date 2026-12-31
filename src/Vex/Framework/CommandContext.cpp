@@ -749,10 +749,13 @@ void CommandContext::BuildBLAS(const AccelerationStructure& accelerationStructur
                     geometryDesc.indexBufferBinding->buffer.GetDesc().usage & BufferUsage::BuildAccelerationStructure,
                     "Index buffer binding must have the BuildAccelerationStructure usage to be used as source "
                     "for building a BLAS");
+                ValidationUtil::ValidateBufferRegion(geometryDesc.indexBufferBinding->buffer.GetDesc(),
+                                                     geometryDesc.indexBufferBinding->region);
             }
             VEX_CHECK(geometryDesc.vertexBufferBinding.buffer.GetDesc().usage & BufferUsage::BuildAccelerationStructure,
                       "Vertex buffer binding must have the BuildAccelerationStructure usage to be used as source for "
                       "building a BLAS");
+            BindingUtil::ValidateVertexBufferBinding(geometryDesc.vertexBufferBinding);
         }
 
         // Upload all the transforms into one GPU/ staging buffer.
@@ -840,6 +843,7 @@ void CommandContext::BuildBLAS(const AccelerationStructure& accelerationStructur
         aabbsToUpload.reserve(desc.geometry.size());
         for (const BLASGeometryDesc& blasGeometry : desc.geometry)
         {
+            VEX_CHECK(!blasGeometry.aabbs.empty(), "Cannot build a BLAS with a geometry that has no AABBs...");
             for (const AABB& aabb : blasGeometry.aabbs)
             {
                 aabbsToUpload.push_back(aabb);
@@ -913,9 +917,17 @@ void CommandContext::BuildTLAS(const AccelerationStructure& accelerationStructur
     rhiInstances.reserve(desc.instances.size());
     for (const TLASInstanceDesc& tlasInstanceDesc : desc.instances)
     {
+        VEX_CHECK(tlasInstanceDesc.blas.handle.IsValid(), "TLAS instances must have a valid BLAS!");
+        RHIAccelerationStructure& rhiBLAS = graphics->GetRHIAccelerationStructure(tlasInstanceDesc.blas.handle);
+        VEX_CHECK(rhiBLAS.GetDesc().type == ASType::BottomLevel,
+                  "Invalid TLAS instance: Acceleration structure \"{}\" is not a BLAS.",
+                  rhiBLAS.GetDesc().name);
+        VEX_CHECK(rhiBLAS.IsSetup(),
+                  "Invalid TLAS instance: BLAS \"{}\" must be built before the TLAS.",
+                  rhiBLAS.GetDesc().name);
         rhiInstances.push_back({
             .instance = tlasInstanceDesc.instance,
-            .blas = graphics->GetRHIAccelerationStructure(tlasInstanceDesc.blas.handle),
+            .blas = rhiBLAS,
         });
     }
 

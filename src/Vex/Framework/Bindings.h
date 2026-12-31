@@ -105,6 +105,7 @@ IndexBufferBinding IndexBufferBinding::Create(const Buffer& buffer, u64 firstEle
 namespace BindingUtil
 {
 
+void ValidateVertexBufferBinding(const VertexBufferBinding& binding);
 void ValidateIndexBufferBinding(const IndexBufferBinding& binding);
 
 } // namespace BindingUtil
