@@ -5,7 +5,7 @@
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/EnumFlags.h>
 
-#include <Vex/RHI/Resource.h>
+#include <Vex/Core/Resource.h>
 
 namespace vex
 {

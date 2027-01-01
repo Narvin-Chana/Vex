@@ -1,18 +1,24 @@
-﻿#pragma once
+#pragma once
+
+#include <array>
 
 #include <Vex/RHI/RHIFwd.h>
-#include <Vex/RHI/RHIImpl/RHIScopedGPUEvent.h>
 
 namespace vex
 {
 
 class ScopedGPUEvent
 {
-    ScopedGPUEvent(RHIScopedGPUEvent&& marker)
-        : marker{ std::move(marker) }
-    {
-    }
-    RHIScopedGPUEvent marker;
+public:
+    ~ScopedGPUEvent();
+
+    ScopedGPUEvent(const ScopedGPUEvent&) = delete;
+    ScopedGPUEvent& operator=(const ScopedGPUEvent&) = delete;
+
+private:
+    ScopedGPUEvent(RHICommandList& commandList, const char* label, std::array<float, 3> color);
+
+    RHICommandList& commandList;
     friend class CommandContext;
 };
 

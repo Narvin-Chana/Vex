@@ -3,11 +3,12 @@
 #include <optional>
 #include <vector>
 
+#include <Vex/Core/DrawHelpers.h>
+#include <Vex/Core/GraphicsPipeline.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/Hash.h>
 
-#include <Vex/RHI/DrawHelpers.h>
-#include <Vex/RHI/GraphicsPipeline.h>
+#include <Vex/RHI/RHIFwd.h>
 
 namespace vex
 {
@@ -33,8 +34,11 @@ struct GraphicsPSOKey
 {
     GraphicsPSOKey(const DrawDesc& drawDesc,
                    const RenderTargetState& renderTargetState,
-                   std::optional<IndexFormat> indexFormat);
-    GraphicsPSOKey(const DispatchMeshDesc& drawDesc, const RenderTargetState& renderTargetState);
+                   std::optional<IndexFormat> indexFormat,
+                   const RHIPhysicalDevice& physicalDevice);
+    GraphicsPSOKey(const DispatchMeshDesc& drawDesc,
+                   const RenderTargetState& renderTargetState,
+                   const RHIPhysicalDevice& physicalDevice);
 
     SHA1HashDigest vertexShader;
     SHA1HashDigest meshShader;

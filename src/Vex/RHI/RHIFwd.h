@@ -1,16 +1,26 @@
 #pragma once
 
-#if VEX_DX12
-#include <Vex/RHI/DX12/DX12RHIFwd.h>
-#elif VEX_VULKAN
-#include <Vex/RHI/Vulkan/VkRHIFwd.h>
-#else
-#error At least one GraphicsAPI must be valid!
-#endif
+#include <Vex/Core/Types.h>
 
 namespace vex
 {
-class RHIBuffer;
-class RHITexture;
+
+class RHI;
 class RHIAccelerationStructure;
+class RHIAllocator;
+class RHIBuffer;
+class RHICommandList;
+class RHICommandPool;
+class RHIComputePipelineState;
+class RHIDescriptorPool;
+class RHIFence;
+class RHIGraphicsPipelineState;
+class RHIObject;
+class RHIPhysicalDevice;
+class RHIRayTracingPipelineState;
+class RHIResourceLayout;
+class RHISwapChain;
+class RHITexture;
+class RHITimestampQueryPool;
+
 } // namespace vex

@@ -1,18 +1,19 @@
 #include "DX12Allocator.h"
 
 #include <Vex/Core/Logger.h>
+#include <Vex/Core/Platform/Windows/HRChecker.h>
 #include <Vex/Core/Utility/ByteUtils.h>
-#include <Vex/Core/Utility/Formattable.h>
 #include <Vex/Core/Utility/WString.h>
 
-#include <Vex/Core/Platform/Windows/HRChecker.h>
+#include <Vex/RHI/DX12/DX12GPUContext.h>
+#include <Vex/RHI/DX12/DX12PhysicalDevice.h>
 
 namespace vex::dx12
 {
 
-DX12Allocator::DX12Allocator(const ComPtr<DX12Device>& device)
-    : RHIAllocatorBase(magic_enum::enum_count<HeapType>())
-    , device(device)
+DX12Allocator::DX12Allocator(NonNullPtr<DX12GPUContext> ctx)
+    : RHIAllocator(magic_enum::enum_count<HeapType>())
+    , ctx(ctx)
 {
 }
 
@@ -21,12 +22,12 @@ Allocation DX12Allocator::AllocateResource(ComPtr<ID3D12Resource>& resource,
                                            HeapType heapType,
                                            u64 forcedAlignment,
                                            D3D12_BARRIER_LAYOUT initialLayout,
-                                           std::optional<D3D12_CLEAR_VALUE> optionalClearValue)
+                                           const std::optional<D3D12_CLEAR_VALUE>& optionalClearValue)
 {
     // Query device for the byte size and alignment of the resource.
     // We cannot compute this ourselves as this depends on hardware/vendors.
     D3D12_RESOURCE_ALLOCATION_INFO allocInfo =
-        device->GetResourceAllocationInfo3(0, 1, &resourceDesc, nullptr, nullptr, nullptr);
+        ctx->device->GetResourceAllocationInfo3(0, 1, &resourceDesc, nullptr, nullptr, nullptr);
 
     // If the caller has requested a forced alignment, take this into account.
     if (forcedAlignment != 0)
@@ -81,19 +82,24 @@ Allocation DX12Allocator::AllocateResource(ComPtr<ID3D12Resource>& resource,
 
     auto& heapList = heaps[std::to_underlying(heapType)];
 
-    chk << device->CreatePlacedResource2(heapList[allocation.pageHandle].Get(),
-                                         allocation.memoryRange.offset,
-                                         &resourceDesc,
-                                         initialLayout,
-                                         optionalClearValue.has_value() ? &optionalClearValue.value() : nullptr,
-                                         0,
-                                         nullptr,
-                                         IID_PPV_ARGS(&resource));
+    chk << ctx->device->CreatePlacedResource2(heapList[allocation.pageHandle].Get(),
+                                              allocation.memoryRange.offset,
+                                              &resourceDesc,
+                                              initialLayout,
+                                              optionalClearValue.has_value() ? &optionalClearValue.value() : nullptr,
+                                              0,
+                                              nullptr,
+                                              IID_PPV_ARGS(&resource));
 
     return allocation;
 }
 
-void DX12Allocator::FreeResource(const Allocation& allocation)
+} // namespace vex::dx12
+
+namespace vex
+{
+
+void RHIAllocator::FreeResource(const Allocation& allocation)
 {
 #if VEX_DX12_ALLOCATOR_DEBUG_OVERLAPS
     // Overlap debug requires leaking all resources.
@@ -104,9 +110,10 @@ void DX12Allocator::FreeResource(const Allocation& allocation)
     Free(allocation);
 }
 
-void DX12Allocator::OnPageAllocated(PageHandle pageHandle, u32 heapIndex)
+void RHIAllocator::OnPageAllocated(PageHandle pageHandle, u32 heapIndex)
 {
-    auto& heapList = heaps[heapIndex];
+    auto& self = Impl();
+    auto& heapList = self.heaps[heapIndex];
     u64 pageByteSize = pageInfos[heapIndex][pageHandle].GetByteSize();
 
     // Using D3D12_DEFAULT_RESOURCE_PLACEMENT_ALIGNMENT will default to 64KB, which is valid for all resources APART
@@ -115,36 +122,37 @@ void DX12Allocator::OnPageAllocated(PageHandle pageHandle, u32 heapIndex)
     D3D12_HEAP_FLAGS heapFlags = D3D12_HEAP_FLAG_CREATE_NOT_ZEROED | D3D12_HEAP_FLAG_ALLOW_ALL_BUFFERS_AND_TEXTURES;
 
     CD3DX12_HEAP_DESC heapDesc;
-    switch (static_cast<HeapType>(heapIndex))
+    switch (static_cast<dx12::HeapType>(heapIndex))
     {
-    case HeapType::GPUOnly:
+    case dx12::HeapType::GPUOnly:
         heapDesc = CD3DX12_HEAP_DESC(pageByteSize, D3D12_HEAP_TYPE_DEFAULT, heapAlignment, heapFlags);
         break;
-    case HeapType::CPURead:
+    case dx12::HeapType::CPURead:
         heapDesc = CD3DX12_HEAP_DESC(pageByteSize, D3D12_HEAP_TYPE_READBACK, heapAlignment, heapFlags);
         break;
-    case HeapType::CPUWrite:
+    case dx12::HeapType::CPUWrite:
         heapDesc = CD3DX12_HEAP_DESC(pageByteSize, D3D12_HEAP_TYPE_UPLOAD, heapAlignment, heapFlags);
         break;
     default:
-        VEX_LOG(Fatal, "Unsupported heapType!");
-        break;
+        VEX_LOG(Fatal, "Unsupported dx12::HeapType!");
     }
 
-    chk << device->CreateHeap(&heapDesc, IID_PPV_ARGS(&heapList[pageHandle]));
-#if !VEX_SHIPPING
-    chk << heapList[pageHandle]->SetName(
-        PlatformUtil::StringToWString(
-            std::format("AllocatorHeap: {}", magic_enum::enum_name(static_cast<HeapType>(heapIndex))))
-            .c_str());
-#endif
+    chk << self.ctx->device->CreateHeap(&heapDesc, IID_PPV_ARGS(&heapList[pageHandle]));
+    if (self.ctx->settings->creation.enableNamedGPUResources)
+    {
+        chk << heapList[pageHandle]->SetName(
+            PlatformUtil::StringToWString(
+                std::format("AllocatorHeap: {}", magic_enum::enum_name(static_cast<dx12::HeapType>(heapIndex))))
+                .c_str());
+    }
 }
 
-void DX12Allocator::OnPageFreed(PageHandle pageHandle, u32 heapIndex)
+void RHIAllocator::OnPageFreed(PageHandle pageHandle, u32 heapIndex)
 {
+    auto& self = Impl();
     // A page is only freed when a resource is freed and its the last occupying the page. Since resource clearing is
     // handled by ResourceCleanup, we can be certain that immediately deleting the heap is safe.
-    heaps[heapIndex].erase(pageHandle);
+    self.heaps[heapIndex].erase(pageHandle);
 }
 
-} // namespace vex::dx12
+} // namespace vex

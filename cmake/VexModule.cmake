@@ -3,6 +3,8 @@
 #     [PUBLIC_LIBS <library>...]
 #     [PRIVATE_LIBS <library>...]
 #     [INSTALL_EXCLUDE <folder>...]
+#     [ALSO_ALLOW <module>...]
+#     [NO_INSTALL]
 # )
 #
 # Turns <target> into one of the modules Vex is built from. The target must be an OBJECT library, created with
@@ -20,13 +22,16 @@
 # PRIVATE_LIBS  External libraries only used in this module's .cpp files. Users of Vex link with them, but do not get
 #               their include paths.
 # INSTALL_EXCLUDE  Folders whose headers are not installed.
+# ALSO_ALLOW    Modules whose headers can be included without depending on them.
+# NO_INSTALL    The module's headers are not installed, the module installs the public ones itself.
 function(vex_setup_module NAME)
-    cmake_parse_arguments(PARSE_ARGV 1 ARG "" "" "MODULES;PUBLIC_LIBS;PRIVATE_LIBS;INSTALL_EXCLUDE")
+    cmake_parse_arguments(PARSE_ARGV 1 ARG "NO_INSTALL" "" "MODULES;PUBLIC_LIBS;PRIVATE_LIBS;INSTALL_EXCLUDE;ALSO_ALLOW")
     if(ARG_UNPARSED_ARGUMENTS)
         message(FATAL_ERROR "vex_setup_module(${NAME}): unknown arguments: ${ARG_UNPARSED_ARGUMENTS}")
     endif()
 
     target_compile_features(${NAME} PUBLIC cxx_std_23)
+    target_compile_definitions(${NAME} PRIVATE VEX_MODULES=0)
     set_target_properties(${NAME} PROPERTIES CXX_SCAN_FOR_MODULES OFF)
     target_include_directories(${NAME} PUBLIC "${PROJECT_SOURCE_DIR}/src")
     target_link_libraries(${NAME}
@@ -43,6 +48,7 @@ function(vex_setup_module NAME)
         get_target_property(MODULE_DEPENDENCIES ${MODULE} VEX_ALLOWED_MODULES)
         list(APPEND ALLOWED_MODULES ${MODULE_DEPENDENCIES})
     endforeach()
+    list(APPEND ALLOWED_MODULES ${ARG_ALSO_ALLOW})
     list(REMOVE_DUPLICATES ALLOWED_MODULES)
     set_target_properties(${NAME} PROPERTIES VEX_ALLOWED_MODULES "${ALLOWED_MODULES}")
     list(JOIN ALLOWED_MODULES "," ALLOWED_MODULES)
@@ -59,6 +65,10 @@ function(vex_setup_module NAME)
     )
     add_custom_target(${NAME}CheckIncludes DEPENDS "${CHECK_STAMP}")
     add_dependencies(${NAME} ${NAME}CheckIncludes)
+
+    if(ARG_NO_INSTALL)
+        return()
+    endif()
 
     list(TRANSFORM ARG_INSTALL_EXCLUDE REPLACE "(.+)" "PATTERN;\\1;EXCLUDE")
     file(RELATIVE_PATH FOLDER "${PROJECT_SOURCE_DIR}/src/Vex" "${CMAKE_CURRENT_SOURCE_DIR}")

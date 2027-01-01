@@ -3,15 +3,14 @@
 #include <ranges>
 #include <utility>
 
+#include <Vex/Core/Logger.h>
 #include <VexMacros.h>
-
-#include <Vex/RHI/RHIBuffer.h>
 
 namespace vex
 {
 
-MappedMemory::MappedMemory(const RHIBuffer& buffer)
-    : mappedData{ buffer.GetMappedData() }
+MappedMemory::MappedMemory(Span<byte> mappedData)
+    : mappedData{ mappedData }
 {
 }
 

@@ -1,8 +1,6 @@
 add_library(VexRHI OBJECT
-        Buffer.cpp
-        Formats.cpp
-        MappedMemory.cpp
         PipelineState.cpp
+        RHI.cpp
         RHIAccelerationStructure.cpp
         RHIAllocator.cpp
         RHIBuffer.cpp
@@ -11,12 +9,13 @@ add_library(VexRHI OBJECT
         RHIDescriptorPool.cpp
         RHIPhysicalDevice.cpp
         RHIResourceLayout.cpp
-        RHIScopedGPUEvent.cpp
         RHITimestampQueryPool.cpp
-        ResourceCopy.cpp
-        Texture.cpp
         RHIObject.h
 )
 vex_setup_module(VexRHI
         MODULES VexCore
+        NO_INSTALL
 )
+
+# The RHI is internal, public headers only use its forward declarations.
+install(FILES RHIFwd.h DESTINATION include/Vex/RHI)

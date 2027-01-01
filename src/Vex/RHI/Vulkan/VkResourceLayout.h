@@ -13,7 +13,7 @@ namespace vex::vk
 class VkDescriptorPool;
 struct VkGPUContext;
 
-class VkResourceLayout final : public RHIResourceLayoutBase
+class VkResourceLayout final : public RHIResourceLayout
 {
 public:
     VkResourceLayout(NonNullPtr<VkGPUContext> ctx, NonNullPtr<VkDescriptorPool> descriptorPool);
@@ -22,10 +22,6 @@ public:
     ::vk::DescriptorSet GetStaticSamplerDescriptorSet() const;
 
     static ::vk::ShaderStageFlags GetPushConstantStageFlags();
-
-private:
-    virtual void Cleanup(std::vector<RHIDeferredRelease>& deferredReleases) override;
-    virtual void Compile() override;
 
     ::vk::UniquePipelineLayout CreateLayout();
     MaybeUninitialized<VkDescriptorSet> samplerSet;
@@ -37,3 +33,9 @@ private:
 };
 
 } // namespace vex::vk
+
+template <>
+struct vex::RHIImplType<vex::RHIResourceLayout>
+{
+    using Type = vk::VkResourceLayout;
+};

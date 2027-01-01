@@ -1,6 +1,6 @@
 #pragma once
 
-#include <Vex/RHI/Formats.h>
+#include <Vex/Core/Formats.h>
 
 #include <Vex/RHI/Vulkan/VkHeaders.h>
 

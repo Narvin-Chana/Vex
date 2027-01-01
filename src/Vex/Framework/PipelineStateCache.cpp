@@ -1,11 +1,11 @@
 #include "PipelineStateCache.h"
 
+#include <Vex/Core/RayTracing.h>
+#include <Vex/Core/ShaderView.h>
 #include <VexMacros.h>
 
+#include <Vex/RHI/RHI.h>
 #include <Vex/RHI/RHIBuffer.h>
-#include <Vex/RHI/RHIImpl/RHI.h>
-#include <Vex/RHI/RayTracing.h>
-#include <Vex/RHI/ShaderView.h>
 
 namespace vex
 {
@@ -22,14 +22,14 @@ RHIGraphicsPipelineState* PipelineStateCache::GetGraphicsPipelineState(
     const DrawDesc& drawDesc,
     const RenderTargetState& renderTargetState,
     std::optional<IndexFormat> indexFormat,
-    std::vector<RHIDeferredRelease>& deferredReleases)
+    std::vector<std::unique_ptr<RHIObject>>& deferredReleases)
 {
     if ((drawDesc.pixelShader && drawDesc.pixelShader->IsErrored()) || drawDesc.vertexShader.IsErrored())
     {
         return nullptr;
     }
 
-    GraphicsPSOKey key{ drawDesc, renderTargetState, indexFormat };
+    GraphicsPSOKey key{ drawDesc, renderTargetState, indexFormat, rhi->GetPhysicalDevice() };
     auto it = graphicsPSCache.find(key);
     if (it == graphicsPSCache.end())
     {
@@ -37,7 +37,7 @@ RHIGraphicsPipelineState* PipelineStateCache::GetGraphicsPipelineState(
             PSOUtil::GetGraphicsPSOName(drawDesc, renderTargetState, graphicsPSCache.hash_function()(key));
         it = graphicsPSCache.emplace(key, rhi->CreateGraphicsPipelineState(std::move(psName), key)).first;
     }
-    RHIGraphicsPipelineState& ps = it->second;
+    RHIGraphicsPipelineState& ps = *it->second;
 
     bool pipelineStateStale = false;
     pipelineStateStale |= resourceLayout->version > ps.rootSignatureVersion;
@@ -54,7 +54,7 @@ RHIGraphicsPipelineState* PipelineStateCache::GetGraphicsPipelineState(
 RHIGraphicsPipelineState* PipelineStateCache::GetGraphicsPipelineState(
     const DispatchMeshDesc& drawDesc,
     const RenderTargetState& renderTargetState,
-    std::vector<RHIDeferredRelease>& deferredReleases)
+    std::vector<std::unique_ptr<RHIObject>>& deferredReleases)
 {
     if (drawDesc.meshShader.IsErrored() ||
         (drawDesc.amplificationShader && drawDesc.amplificationShader->IsErrored()) ||
@@ -63,7 +63,7 @@ RHIGraphicsPipelineState* PipelineStateCache::GetGraphicsPipelineState(
         return nullptr;
     }
 
-    GraphicsPSOKey key{ drawDesc, renderTargetState };
+    GraphicsPSOKey key{ drawDesc, renderTargetState, rhi->GetPhysicalDevice() };
     auto it = graphicsPSCache.find(key);
     if (it == graphicsPSCache.end())
     {
@@ -71,7 +71,7 @@ RHIGraphicsPipelineState* PipelineStateCache::GetGraphicsPipelineState(
             PSOUtil::GetGraphicsPSOName(drawDesc, renderTargetState, graphicsPSCache.hash_function()(key));
         it = graphicsPSCache.emplace(key, rhi->CreateGraphicsPipelineState(std::move(psName), key)).first;
     }
-    RHIGraphicsPipelineState& ps = it->second;
+    RHIGraphicsPipelineState& ps = *it->second;
 
     bool pipelineStateStale = false;
     pipelineStateStale |= resourceLayout->version > ps.rootSignatureVersion;
@@ -88,8 +88,8 @@ RHIGraphicsPipelineState* PipelineStateCache::GetGraphicsPipelineState(
     return &ps;
 }
 
-RHIComputePipelineState* PipelineStateCache::GetComputePipelineState(const ShaderView& computeShader,
-                                                                     std::vector<RHIDeferredRelease>& deferredReleases)
+RHIComputePipelineState* PipelineStateCache::GetComputePipelineState(
+    const ShaderView& computeShader, std::vector<std::unique_ptr<RHIObject>>& deferredReleases)
 {
     if (computeShader.IsErrored())
     {
@@ -103,7 +103,7 @@ RHIComputePipelineState* PipelineStateCache::GetComputePipelineState(const Shade
         std::string psName = PSOUtil::GetComputePSOName(computeShader, computePSCache.hash_function()(key));
         it = computePSCache.emplace(key, rhi->CreateComputePipelineState(std::move(psName), key)).first;
     }
-    RHIComputePipelineState& ps = it->second;
+    RHIComputePipelineState& ps = *it->second;
 
     // Recompile PSO if any associated data has changed.
     bool pipelineStateStale = false;
@@ -121,7 +121,7 @@ RHIComputePipelineState* PipelineStateCache::GetComputePipelineState(const Shade
 RHIRayTracingPipelineState* PipelineStateCache::GetRayTracingPipelineState(
     const RayTracingShaderCollection& shaderCollection,
     RHIAllocator& allocator,
-    std::vector<RHIDeferredRelease>& deferredReleases,
+    std::vector<std::unique_ptr<RHIObject>>& deferredReleases,
     RHIRayTracingPipelineState::ShaderTableBuffers& oldBuffers)
 {
     if (std::ranges::any_of(shaderCollection.rayGenerationShaders,
@@ -150,7 +150,7 @@ RHIRayTracingPipelineState* PipelineStateCache::GetRayTracingPipelineState(
         it = rayTracingPSCache.emplace(key, rhi->CreateRayTracingPipelineState(std::move(psName), key)).first;
     }
 
-    RHIRayTracingPipelineState& ps = it->second;
+    RHIRayTracingPipelineState& ps = *it->second;
     // Recompile PSO if any associated data has changed.
     bool pipelineStateStale = false;
     pipelineStateStale |= resourceLayout->version > ps.rootSignatureVersion;

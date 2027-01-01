@@ -5,16 +5,15 @@
 
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Platform/Windows/HRChecker.h>
-#include <Vex/Core/Utility/Formattable.h>
 #include <Vex/Core/Utility/WString.h>
 
-#include <Vex/RHI/PhysicalDevice.h>
 #include <Vex/RHI/RHIDescriptorPool.h>
-#include <Vex/RHI/RHIImpl/RHIAllocator.h>
-#include <Vex/RHI/RHIImpl/RHIDescriptorPool.h>
-#include <Vex/RHI/RHIImpl/RHIPhysicalDevice.h>
 
+#include <Vex/RHI/DX12/DX12Allocator.h>
+#include <Vex/RHI/DX12/DX12DescriptorPool.h>
 #include <Vex/RHI/DX12/DX12Formats.h>
+#include <Vex/RHI/DX12/DX12GPUContext.h>
+#include <Vex/RHI/DX12/DX12PhysicalDevice.h>
 
 namespace vex::dx12
 {
@@ -58,7 +57,6 @@ static D3D12_RENDER_TARGET_VIEW_DESC CreateRenderTargetViewDesc(const TextureDes
                 "Unsupported texture dimension type for RTV creation: {} for resource \"{}\"",
                 view.viewType,
                 textureDesc.name);
-        std::unreachable();
     }
 
     return desc;
@@ -84,7 +82,6 @@ static D3D12_DEPTH_STENCIL_VIEW_DESC CreateDepthStencilViewDesc(const TextureVie
         break;
     default:
         VEX_LOG(Fatal, "Unsupported texture dimension type for DSV creation: {}", view.viewType);
-        std::unreachable();
     }
     return desc;
 }
@@ -150,15 +147,12 @@ static D3D12_SHADER_RESOURCE_VIEW_DESC CreateShaderResourceViewDesc(const Textur
         break;
     default:
         VEX_LOG(Fatal, "Unsupported texture dimension type for SRV creation: {}", view.viewType);
-        std::unreachable();
     }
 
     return desc;
 }
 
-static D3D12_UNORDERED_ACCESS_VIEW_DESC CreateUnorderedAccessViewDesc(const TextureDesc& textureDesc,
-                                                                      const TextureViewDesc& view,
-                                                                      DXGI_FORMAT format)
+static D3D12_UNORDERED_ACCESS_VIEW_DESC CreateUnorderedAccessViewDesc(const TextureViewDesc& view, DXGI_FORMAT format)
 {
     D3D12_UNORDERED_ACCESS_VIEW_DESC desc{ .Format = GetNonSRGBEquivalentForSRGBCompatibleDX12Format(format) };
 
@@ -194,7 +188,6 @@ static D3D12_UNORDERED_ACCESS_VIEW_DESC CreateUnorderedAccessViewDesc(const Text
         break;
     default:
         VEX_LOG(Fatal, "Unsupported texture dimension type for UAV creation: {}", view.viewType);
-        std::unreachable();
     }
 
     return desc;
@@ -211,10 +204,10 @@ DXGI_FORMAT TextureViewToDXGIFormat(const TextureDesc& desc, const TextureViewDe
                : dxgiFormat;
 }
 
-DX12Texture::DX12Texture(ComPtr<DX12Device>& device, RHIAllocator& allocator, const TextureDesc& desc)
+DX12Texture::DX12Texture(NonNullPtr<DX12GPUContext> ctx, RHIAllocator& allocator, const TextureDesc& desc)
     : RHITexture(allocator)
+    , ctx(ctx)
     , texture(nullptr)
-    , device(device)
 {
     this->desc = desc;
 
@@ -240,7 +233,6 @@ DX12Texture::DX12Texture(ComPtr<DX12Device>& device, RHIAllocator& allocator, co
         break;
     default:
         VEX_LOG(Fatal, "Unsupported texture dimension type for texture creation: {}", desc.type);
-        std::unreachable();
     }
 
     bool useFastTextureClear = false;
@@ -248,7 +240,7 @@ DX12Texture::DX12Texture(ComPtr<DX12Device>& device, RHIAllocator& allocator, co
     if (desc.usage & TextureUsage::RenderTarget)
     {
         texDesc.Flags |= D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
-        rtvHeap = DX12DescriptorHeap<DX12HeapType::RTV>(device, InitialViewCountPerRTVHeap, desc.name);
+        rtvHeap.emplace(ctx, InitialViewCountPerRTVHeap, desc.name);
         rtvHeapAllocator = FreeListAllocator(InitialViewCountPerRTVHeap);
         useFastTextureClear = true;
     }
@@ -264,13 +256,12 @@ DX12Texture::DX12Texture(ComPtr<DX12Device>& device, RHIAllocator& allocator, co
         }
 
         texDesc.Flags |= D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL;
-        dsvHeap = DX12DescriptorHeap<DX12HeapType::DSV>(device, InitialViewCountPerDSVHeap, desc.name);
+        dsvHeap.emplace(ctx, InitialViewCountPerDSVHeap, desc.name);
         dsvHeapAllocator = FreeListAllocator(InitialViewCountPerDSVHeap);
         useFastTextureClear = true;
     }
 
-    D3D12_CLEAR_VALUE clearValue{};
-    clearValue.Format = texDesc.Format;
+    D3D12_CLEAR_VALUE clearValue{ .Format = texDesc.Format };
     std::memcpy(clearValue.Color, desc.clearValue.color.data(), sizeof(float) * 4);
     clearValue.DepthStencil = { .Depth = desc.clearValue.depth, .Stencil = desc.clearValue.stencil };
 
@@ -289,40 +280,41 @@ DX12Texture::DX12Texture(ComPtr<DX12Device>& device, RHIAllocator& allocator, co
         texDesc.Format = GetTypelessFormatForSRGBCompatibleDX12Format(texDesc.Format);
     }
 
-    if (VEX_USE_CUSTOM_RESOURCE_ALLOCATOR && GPhysicalDevice->SupportsTightAlignment())
+    // Use tight alignment if available to reduce alignment padding costs.
+    if (VEX_USE_CUSTOM_RESOURCE_ALLOCATOR && ctx->physicalDevice->SupportsTightAlignment())
     {
         texDesc.Flags |= D3D12_RESOURCE_FLAG_USE_TIGHT_ALIGNMENT;
     }
 
 #if VEX_USE_CUSTOM_RESOURCE_ALLOCATOR
-    allocation =
-        allocator.AllocateResource(texture,
-                                   texDesc,
-                                   desc.memoryLocality,
-                                   0,
-                                   D3D12_BARRIER_LAYOUT_UNDEFINED,
-                                   useFastTextureClear ? std::optional<D3D12_CLEAR_VALUE>(clearValue) : std::nullopt);
+    allocation = allocator.Impl().AllocateResource(texture,
+                                                   texDesc,
+                                                   desc.memoryLocality,
+                                                   0,
+                                                   D3D12_BARRIER_LAYOUT_UNDEFINED,
+                                                   useFastTextureClear ? std::optional(clearValue) : std::nullopt);
 #else
-    chk << device->CreateCommittedResource3(&heapProps,
-                                            D3D12_HEAP_FLAG_NONE,
-                                            &texDesc,
-                                            D3D12_BARRIER_LAYOUT_UNDEFINED,
-                                            useFastTextureClear ? &clearValue : nullptr,
-                                            nullptr,
-                                            0,
-                                            nullptr,
-                                            IID_PPV_ARGS(&texture));
+    chk << ctx->device->CreateCommittedResource3(&heapProps,
+                                                 D3D12_HEAP_FLAG_NONE,
+                                                 &texDesc,
+                                                 D3D12_BARRIER_LAYOUT_UNDEFINED,
+                                                 useFastTextureClear ? &clearValue : nullptr,
+                                                 nullptr,
+                                                 0,
+                                                 nullptr,
+                                                 IID_PPV_ARGS(&texture));
 #endif
 
-#if !VEX_SHIPPING
-    chk << texture->SetName(
-        PlatformUtil::StringToWString(std::format("{}: {}", magic_enum::enum_name(desc.type), desc.name)).data());
-#endif
+    if (ctx->settings->creation.enableNamedGPUResources)
+    {
+        chk << texture->SetName(
+            PlatformUtil::StringToWString(std::format("{}: {}", magic_enum::enum_name(desc.type), desc.name)).data());
+    }
 }
 
-DX12Texture::DX12Texture(ComPtr<DX12Device>& device, std::string name, ComPtr<ID3D12Resource> nativeTex)
-    : texture(std::move(nativeTex))
-    , device(device)
+DX12Texture::DX12Texture(NonNullPtr<DX12GPUContext> ctx, std::string name, ComPtr<ID3D12Resource> nativeTex)
+    : ctx(ctx)
+    , texture(std::move(nativeTex))
 {
     VEX_ASSERT(texture, "The texture passed in should be defined!");
     desc.name = std::move(name);
@@ -347,7 +339,6 @@ DX12Texture::DX12Texture(ComPtr<DX12Device>& device, std::string name, ComPtr<ID
     else
     {
         VEX_LOG(Fatal, "Vex DX12 RHI does not support 1D textures.");
-        return;
     }
     desc.width = static_cast<u32>(nativeDesc.Width);
     desc.height = nativeDesc.Height;
@@ -362,7 +353,7 @@ DX12Texture::DX12Texture(ComPtr<DX12Device>& device, std::string name, ComPtr<ID
     if (nativeDesc.Flags & D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET)
     {
         desc.usage |= TextureUsage::RenderTarget;
-        rtvHeap = DX12DescriptorHeap<DX12HeapType::RTV>(device, InitialViewCountPerRTVHeap, desc.name);
+        rtvHeap.emplace(ctx, InitialViewCountPerRTVHeap, desc.name);
         rtvHeapAllocator = FreeListAllocator(InitialViewCountPerRTVHeap);
     }
     if (nativeDesc.Flags & D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS)
@@ -372,14 +363,15 @@ DX12Texture::DX12Texture(ComPtr<DX12Device>& device, std::string name, ComPtr<ID
     if (nativeDesc.Flags & D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL)
     {
         desc.usage |= TextureUsage::DepthStencil;
-        dsvHeap = DX12DescriptorHeap<DX12HeapType::DSV>(device, InitialViewCountPerDSVHeap, desc.name);
+        dsvHeap.emplace(ctx, InitialViewCountPerDSVHeap, desc.name);
         dsvHeapAllocator = FreeListAllocator(InitialViewCountPerDSVHeap);
     }
 
-#if !VEX_SHIPPING
-    chk << texture->SetName(
-        PlatformUtil::StringToWString(std::format("{}: {}", magic_enum::enum_name(desc.type), desc.name)).data());
-#endif
+    if (ctx->settings->creation.enableNamedGPUResources)
+    {
+        chk << texture->SetName(
+            PlatformUtil::StringToWString(std::format("{}: {}", magic_enum::enum_name(desc.type), desc.name)).data());
+    }
 }
 
 CD3DX12_CPU_DESCRIPTOR_HANDLE DX12Texture::GetOrCreateRTVDSVView(const TextureViewDesc& view)
@@ -395,11 +387,11 @@ CD3DX12_CPU_DESCRIPTOR_HANDLE DX12Texture::GetOrCreateRTVDSVView(const TextureVi
     {
         if (isRTVView)
         {
-            return rtvHeap.GetCPUDescriptorHandle(it->second.heapSlot);
+            return rtvHeap->GetCPUDescriptorHandle(it->second.heapSlot);
         }
         else // if (isDSVView)
         {
-            return dsvHeap.GetCPUDescriptorHandle(it->second.heapSlot);
+            return dsvHeap->GetCPUDescriptorHandle(it->second.heapSlot);
         }
     }
 
@@ -409,8 +401,8 @@ CD3DX12_CPU_DESCRIPTOR_HANDLE DX12Texture::GetOrCreateRTVDSVView(const TextureVi
         auto idx = rtvHeapAllocator.Allocate();
         viewCache[view] = { .heapSlot = idx };
         auto rtvDesc = CreateRenderTargetViewDesc(desc, view, TextureViewToDXGIFormat(desc, view));
-        auto rtvDescriptor = rtvHeap.GetCPUDescriptorHandle(idx);
-        device->CreateRenderTargetView(texture.Get(), &rtvDesc, rtvDescriptor);
+        auto rtvDescriptor = rtvHeap->GetCPUDescriptorHandle(idx);
+        ctx->device->CreateRenderTargetView(texture.Get(), &rtvDesc, rtvDescriptor);
         return rtvDescriptor;
     }
     else // if (isDSVView)
@@ -418,8 +410,8 @@ CD3DX12_CPU_DESCRIPTOR_HANDLE DX12Texture::GetOrCreateRTVDSVView(const TextureVi
         auto idx = dsvHeapAllocator.Allocate();
         viewCache[view] = { .heapSlot = idx };
         auto dsvDesc = CreateDepthStencilViewDesc(view, TextureViewToDXGIFormat(desc, view));
-        auto dsvDescriptor = dsvHeap.GetCPUDescriptorHandle(idx);
-        device->CreateDepthStencilView(texture.Get(), &dsvDesc, dsvDescriptor);
+        auto dsvDescriptor = dsvHeap->GetCPUDescriptorHandle(idx);
+        ctx->device->CreateDepthStencilView(texture.Get(), &dsvDesc, dsvDescriptor);
 
         return dsvDescriptor;
     }
@@ -434,9 +426,7 @@ BindlessHandle RHITexture::GetOrCreateBindlessView(const TextureViewDesc& view, 
 {
     using namespace dx12::Texture_Internal;
     auto& self = Impl();
-    auto& viewCache = self.viewCache;
-    auto& device = self.device;
-    auto& texture = self.texture;
+    auto& device = self.ctx->device;
 
     bool isSRVView = (view.usage == TextureUsage::ShaderRead) && (desc.usage & TextureUsage::ShaderRead);
     bool isUAVView = (view.usage == TextureUsage::ShaderReadWrite) && (desc.usage & TextureUsage::ShaderReadWrite);
@@ -445,8 +435,8 @@ BindlessHandle RHITexture::GetOrCreateBindlessView(const TextureViewDesc& view, 
                "Texture view requested must be of type SRV or UAV AND the underlying texture must support this usage.");
 
     // Check cache first
-    if (auto it = viewCache.find(view);
-        it != viewCache.end() && descriptorPool.IsValid(DescriptorType::Resource, it->second.bindlessHandle))
+    if (auto it = self.viewCache.find(view);
+        it != self.viewCache.end() && descriptorPool.IsValid(DescriptorType::Resource, it->second.bindlessHandle))
     {
         return it->second.bindlessHandle;
     }
@@ -456,31 +446,31 @@ BindlessHandle RHITexture::GetOrCreateBindlessView(const TextureViewDesc& view, 
     if (isSRVView)
     {
         auto srvDesc = CreateShaderResourceViewDesc(desc, view, dx12::TextureViewToDXGIFormat(desc, view));
-        auto cpuDescriptorHandle = descriptorPool.GetCPUDescriptor(handle);
-        device->CreateShaderResourceView(texture.Get(), &srvDesc, cpuDescriptorHandle);
+        auto cpuDescriptorHandle = descriptorPool.Impl().GetCPUDescriptor(handle);
+        device->CreateShaderResourceView(self.texture.Get(), &srvDesc, cpuDescriptorHandle);
     }
     else // if (isUAVView)
     {
-        auto uavDesc = CreateUnorderedAccessViewDesc(desc, view, dx12::TextureViewToDXGIFormat(desc, view));
-        auto cpuDescriptorHandle = descriptorPool.GetCPUDescriptor(handle);
-        device->CreateUnorderedAccessView(texture.Get(), nullptr, &uavDesc, cpuDescriptorHandle);
+        auto uavDesc = CreateUnorderedAccessViewDesc(view, dx12::TextureViewToDXGIFormat(desc, view));
+        auto cpuDescriptorHandle = descriptorPool.Impl().GetCPUDescriptor(handle);
+        device->CreateUnorderedAccessView(self.texture.Get(), nullptr, &uavDesc, cpuDescriptorHandle);
     }
 
-    viewCache[view] = { .bindlessHandle = handle };
+    self.viewCache[view] = { .bindlessHandle = handle };
     return handle;
 }
 
 void RHITexture::FreeBindlessHandles(RHIDescriptorPool& descriptorPool)
 {
-    auto& viewCache = Impl().viewCache;
-    for (auto& [_, bindlessHandle] : viewCache | std::views::values)
+    auto& self = Impl();
+    for (auto& [_, bindlessHandle] : self.viewCache | std::views::values)
     {
         if (bindlessHandle != GInvalidBindlessHandle)
         {
             descriptorPool.FreeStaticDescriptor(DescriptorType::Resource, bindlessHandle);
         }
     }
-    viewCache.clear();
+    self.viewCache.clear();
 }
 
 void RHITexture::FreeAllocation()

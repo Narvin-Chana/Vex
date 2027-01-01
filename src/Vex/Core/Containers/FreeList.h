@@ -47,14 +47,12 @@ struct FreeListAllocator
         if (!indices.empty())
         {
             freeIndices.insert(freeIndices.end(), indices.begin(), indices.end());
-            std::sort(freeIndices.begin(), freeIndices.end(), std::greater{});
         }
     }
 
     void Deallocate(IndexT index)
     {
         freeIndices.push_back(index);
-        std::sort(freeIndices.begin(), freeIndices.end(), std::greater{});
     }
 
     void Resize(IndexT newSize)
@@ -67,14 +65,10 @@ struct FreeListAllocator
         IndexT numNewIndices = newSize - size;
         freeIndices.reserve(freeIndices.size() + numNewIndices);
 
-        // Add new indices
-        for (IndexT i = size; i < newSize; ++i)
+        for (IndexT i = newSize; i > size; --i)
         {
-            freeIndices.push_back(i);
+            freeIndices.push_back(i - 1);
         }
-
-        // Re-sort to maintain largest-to-smallest order.
-        std::sort(freeIndices.begin(), freeIndices.end(), std::greater{});
 
         size = newSize;
     }

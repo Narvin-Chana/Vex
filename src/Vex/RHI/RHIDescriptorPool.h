@@ -1,9 +1,10 @@
 #pragma once
 
 #include <Vex/Core/Containers/FreeList.h>
+#include <Vex/Core/Resource.h>
+#include <Vex/Core/TextureSampler.h>
 
-#include <Vex/RHI/Resource.h>
-#include <Vex/RHI/TextureSampler.h>
+#include <Vex/RHI/RHIObject.h>
 
 namespace vex
 {
@@ -16,17 +17,20 @@ enum class DescriptorType : u8
     Sampler,
 };
 
-class RHIDescriptorPoolBase
+class RHIDescriptorPool : public RHIObject
 {
 public:
-    RHIDescriptorPoolBase();
+    RHIDescriptorPool(const RHIDescriptorPool&) = delete;
+    RHIDescriptorPool& operator=(const RHIDescriptorPool&) = delete;
+    RHIDescriptorPool(RHIDescriptorPool&&) = delete;
+    RHIDescriptorPool& operator=(RHIDescriptorPool&&) = delete;
 
-    virtual BindlessHandle CreateBindlessSampler(const BindlessTextureSampler& textureSampler) = 0;
-    virtual void FreeBindlessSampler(BindlessHandle handle) = 0;
+    BindlessHandle CreateBindlessSampler(const BindlessTextureSampler& textureSampler);
+    void FreeBindlessSampler(BindlessHandle handle);
 
     // Nullifies the passed in descriptor handle slot, to indicate that the resource is no longer usable.
     // We don't use BindlessHandle, as it is technically no longer valid.
-    virtual void CopyNullDescriptor(DescriptorType descriptorType, u32 slotIndex) = 0;
+    void CopyNullDescriptor(DescriptorType descriptorType, u32 slotIndex);
 
     BindlessHandle AllocateStaticDescriptor(DescriptorType descriptorType);
     void FreeStaticDescriptor(DescriptorType descriptorType, BindlessHandle handle);
@@ -34,6 +38,8 @@ public:
     bool IsValid(DescriptorType descriptorType, BindlessHandle handle) const;
 
 protected:
+    RHIDescriptorPool();
+
     struct BindlessAllocation
     {
         std::vector<u8> generations;

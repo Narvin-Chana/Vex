@@ -3,25 +3,28 @@
 #include <array>
 #include <vector>
 
+#include <Vex/Core/Barrier.h>
 #include <Vex/Core/Containers/Span.h>
+#include <Vex/Core/Query.h>
+#include <Vex/Core/QueueType.h>
+#include <Vex/Core/ResourceCopy.h>
+#include <Vex/Core/Synchronization.h>
+#include <Vex/Core/Texture.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 
-#include <Vex/RHI/QueueType.h>
-#include <Vex/RHI/RHIBarrier.h>
-#include <Vex/RHI/RHIBindings.h>
 #include <Vex/RHI/RHIFwd.h>
-#include <Vex/RHI/RHITexture.h>
-#include <Vex/RHI/RHITimestampQueryPool.h>
-#include <Vex/RHI/ResourceCopy.h>
-#include <Vex/RHI/Synchronization.h>
-#include <Vex/RHI/Texture.h>
+#include <Vex/RHI/RHIObject.h>
 
 namespace vex
 {
 
 struct InputAssembly;
-struct RHIBLASBuildDesc;
+struct RHIBufferBarrier;
+struct RHIBufferView;
+struct RHIDrawResources;
+struct RHIIndexBufferView;
+struct RHITextureBarrier;
 struct RHITLASBuildDesc;
 struct TraceRaysDesc;
 
@@ -32,98 +35,98 @@ enum class RHICommandListState : u8
     Submitted  // Submitted to GPU, waiting for completion.
 };
 
-class RHICommandListBase
+class RHICommandList : public RHIObject
 {
 public:
-    explicit RHICommandListBase(QueueType type)
-        : type(type)
-    {
-    }
+    RHICommandList(const RHICommandList&) = delete;
+    RHICommandList& operator=(const RHICommandList&) = delete;
+    RHICommandList(RHICommandList&&) = delete;
+    RHICommandList& operator=(RHICommandList&&) = delete;
 
-    virtual void Open();
-    virtual void Close();
+    void Open();
+    void Close();
 
-    virtual void SetViewport(
-        float x, float y, float width, float height, float minDepth = 0.0f, float maxDepth = 1.0f) = 0;
-    virtual void SetScissor(i32 x, i32 y, u32 width, u32 height) = 0;
+    void SetViewport(float x, float y, float width, float height, float minDepth = 0.0f, float maxDepth = 1.0f);
+    void SetScissor(i32 x, i32 y, u32 width, u32 height);
 
-    virtual void SetPipelineState(const RHIGraphicsPipelineState& graphicsPipelineState) = 0;
-    virtual void SetPipelineState(const RHIComputePipelineState& computePipelineState) = 0;
-    virtual void SetPipelineState(const RHIRayTracingPipelineState& rayTracingPipelineState) = 0;
+    void SetPipelineState(const RHIGraphicsPipelineState& graphicsPipelineState);
+    void SetPipelineState(const RHIComputePipelineState& computePipelineState);
+    void SetPipelineState(const RHIRayTracingPipelineState& rayTracingPipelineState);
     // Forgets the currently bound pipeline states, the next SetPipelineState will always bind.
-    virtual void InvalidatePipelineState() = 0;
+    void InvalidatePipelineState();
 
-    virtual void SetLayout(CommandListBindPoint bindPoint, RHIResourceLayout& layout) = 0;
-    virtual void SetConstants(CommandListBindPoint bindPoint, Span<const byte> constants) = 0;
-    virtual void SetDescriptorPool(RHIDescriptorPool& descriptorPool, RHIResourceLayout& resourceLayout) = 0;
-    virtual void SetInputAssembly(InputAssembly inputAssembly) = 0;
-    virtual void SetBlendConstants(std::array<float, 4> colorBlendConstants) = 0;
-    virtual void SetStencilReference(u8 frontStencilReference, u8 backStencilReference) = 0;
-    virtual void SetDepthBounds(float minDepthBounds, float maxDepthBounds) = 0;
+    void SetLayout(CommandListBindPoint bindPoint, RHIResourceLayout& layout);
+    void SetConstants(CommandListBindPoint bindPoint, Span<const byte> constants);
+    void SetDescriptorPool(RHIDescriptorPool& descriptorPool, RHIResourceLayout& resourceLayout);
+    void SetInputAssembly(InputAssembly inputAssembly);
+    void SetBlendConstants(std::array<float, 4> colorBlendConstants);
+    void SetStencilReference(u8 frontStencilReference, u8 backStencilReference);
+    void SetDepthBounds(float minDepthBounds, float maxDepthBounds);
 
-    virtual RHITextureState GetClearTextureBarrierState(const TextureDesc& desc,
-                                                        Span<const TextureClearRect> clearRects) = 0;
-    virtual void ClearTexture(RHITexture& texture,
-                              const TextureSubresource& subresource,
-                              TextureUsage usage,
-                              const TextureClearValue& clearValue,
-                              Span<const TextureClearRect> clearRects) = 0;
+    // TODO: remove from the RHI, clears will always use the render target or depth write access.
+    TextureState GetClearTextureBarrierState(const TextureDesc& desc, Span<const TextureClearRect> clearRects);
+    void ClearTexture(RHITexture& texture,
+                      const TextureSubresource& subresource,
+                      TextureUsage usage,
+                      const TextureClearValue& clearValue,
+                      Span<const TextureClearRect> clearRects);
 
-    virtual void EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
-                              Span<const RHITextureBarrier> textureBarriers,
-                              Span<const GlobalBarrier> globalBarriers) = 0;
+    void EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
+                      Span<const RHITextureBarrier> textureBarriers,
+                      Span<const GlobalBarrier> globalBarriers);
 
     // Need to be called before and after all draw commands with the same DrawBinding
-    virtual void BeginRendering(const RHIDrawResources& resources) = 0;
-    virtual void EndRendering() = 0;
+    void BeginRendering(const RHIDrawResources& resources);
+    void EndRendering();
 
-    virtual void Draw(u32 vertexCount, u32 instanceCount = 1, u32 vertexOffset = 0, u32 instanceOffset = 0) = 0;
-    virtual void DrawIndexed(
-        u32 indexCount, u32 instanceCount = 1, u32 indexOffset = 0, i32 vertexOffset = 0, u32 instanceOffset = 0) = 0;
+    void Draw(u32 vertexCount, u32 instanceCount = 1, u32 vertexOffset = 0, u32 instanceOffset = 0);
+    void DrawIndexed(
+        u32 indexCount, u32 instanceCount = 1, u32 indexOffset = 0, i32 vertexOffset = 0, u32 instanceOffset = 0);
 
-    virtual void SetVertexBuffers(u32 startSlot, Span<const RHIBufferView> vertexBuffers) = 0;
-    virtual void SetIndexBuffer(const RHIIndexBufferView& indexBuffer) = 0;
+    void SetVertexBuffers(u32 startSlot, Span<const RHIBufferView> vertexBuffers);
+    void SetIndexBuffer(const RHIIndexBufferView& indexBuffer);
 
-    virtual void Dispatch(const std::array<u32, 3>& groupCount) = 0;
-    virtual void DispatchMesh(const std::array<u32, 3>& groupCount) = 0;
+    void Dispatch(const std::array<u32, 3>& groupCount);
+    void DispatchMesh(const std::array<u32, 3>& groupCount);
 
-    virtual void TraceRays(const TraceRaysDesc& rayTracingArgs,
-                           const RHIRayTracingPipelineState& rayTracingPipelineState) = 0;
+    void TraceRays(const TraceRaysDesc& rayTracingArgs, const RHIRayTracingPipelineState& rayTracingPipelineState);
 
-    virtual void GenerateMips(RHITexture& texture, const TextureSubresource& subresource) = 0;
+    // TODO: remove from the RHI, Vex will use its compute mip generation on both backends.
+    void GenerateMips(RHITexture& texture, const TextureSubresource& subresource);
 
-    virtual QueryHandle BeginTimestampQuery() = 0;
-    virtual void EndTimestampQuery(QueryHandle handle) = 0;
-    virtual void ResolveTimestampQueries(u32 firstQuery, u32 queryCount) = 0;
+    QueryHandle BeginTimestampQuery();
+    void EndTimestampQuery(QueryHandle handle);
+    void ResolveTimestampQueries(u32 firstQuery, u32 queryCount);
 
-    virtual void BuildBLAS(RHIAccelerationStructure& as, RHIBuffer& scratchBuffer) = 0;
-    virtual void BuildTLAS(RHIAccelerationStructure& as,
-                           RHIBuffer& scratchBuffer,
-                           RHIBuffer& uploadBuffer,
-                           const RHITLASBuildDesc& desc) = 0;
+    void BuildBLAS(RHIAccelerationStructure& as, RHIBuffer& scratchBuffer);
+    void BuildTLAS(RHIAccelerationStructure& as,
+                   RHIBuffer& scratchBuffer,
+                   RHIBuffer& uploadBuffer,
+                   const RHITLASBuildDesc& desc);
 
     // Copies the whole texture data from src to dst. These textures should have the same size, mips, slice, type,
     // format, etc...
-    virtual void Copy(RHITexture& src, RHITexture& dst);
+    void Copy(RHITexture& src, RHITexture& dst);
     // Copies from src to dst the various copy descriptions.
-    virtual void Copy(RHITexture& src, RHITexture& dst, Span<const TextureCopyDesc> textureCopyDescriptions) = 0;
+    void Copy(RHITexture& src, RHITexture& dst, Span<const TextureCopyDesc> textureCopyDescriptions);
     // Copies the whole contents of src to dst. Buffers need to have the same byte size.
-    virtual void Copy(RHIBuffer& src, RHIBuffer& dst);
+    void Copy(RHIBuffer& src, RHIBuffer& dst);
     // Copies the buffer from src to dst.
-    virtual void Copy(RHIBuffer& src, RHIBuffer& dst, const BufferCopyDesc& bufferCopyDescription) = 0;
+    void Copy(RHIBuffer& src, RHIBuffer& dst, const BufferCopyDesc& bufferCopyDescription);
     // Copies the complete contents of the buffer to the dst texture.
     // This assumes the texture regions are contiguously arranged in the buffer. The whole content of the texture must
     // be in the buffer.
-    virtual void Copy(RHIBuffer& src, RHITexture& dst);
+    void Copy(RHIBuffer& src, RHITexture& dst);
     // Copies the different regions of buffers to dst texture regions.
-    virtual void Copy(RHIBuffer& src, RHITexture& dst, Span<const BufferTextureCopyDesc> copyDescs) = 0;
+    void Copy(RHIBuffer& src, RHITexture& dst, Span<const BufferTextureCopyDesc> copyDescs);
 
     // Copies a texture into a buffer.
-    virtual void Copy(RHITexture& src, RHIBuffer& dst);
+    void Copy(RHITexture& src, RHIBuffer& dst);
     // Copies a texture into a buffer using copyDescs.
-    virtual void Copy(RHITexture& src, RHIBuffer& dst, Span<const BufferTextureCopyDesc> copyDescs) = 0;
+    void Copy(RHITexture& src, RHIBuffer& dst, Span<const BufferTextureCopyDesc> copyDescs);
 
-    virtual RHIScopedGPUEvent CreateScopedMarker(const char* label, std::array<float, 3> labelColor) = 0;
+    void BeginEvent(const char* label, std::array<float, 3> color);
+    void EndEvent();
 
     QueueType GetQueue() const
     {
@@ -160,6 +163,11 @@ public:
     [[nodiscard]] bool SupportsBindPoint(CommandListBindPoint bindPoint) const;
 
 protected:
+    explicit RHICommandList(QueueType type)
+        : type(type)
+    {
+    }
+
     QueueType type;
 
     RHICommandListState state = RHICommandListState::Available;
@@ -170,6 +178,13 @@ protected:
     std::vector<QueryHandle> queries;
 
     bool isOpen = false;
+    bool emitGPUScopedEvents = false;
+
+private:
+    void BeginRecording();
+    void EndRecording();
+    void EmitBeginEvent(const char* label, std::array<float, 3> color);
+    void EmitEndEvent();
 };
 
 } // namespace vex

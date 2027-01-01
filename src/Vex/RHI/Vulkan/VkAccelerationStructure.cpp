@@ -1,7 +1,5 @@
 #include "VkAccelerationStructure.h"
 
-#include <Vex/RHI/PhysicalDevice.h>
-
 #include <Vex/RHI/Vulkan/VkBuffer.h>
 #include <Vex/RHI/Vulkan/VkErrorHandler.h>
 #include <Vex/RHI/Vulkan/VkGPUContext.h>
@@ -68,7 +66,7 @@ VkAccelerationStructure::VkAccelerationStructure(NonNullPtr<VkGPUContext> ctx, c
 
 ::vk::DeviceAddress VkAccelerationStructure::GetNativeAddress()
 {
-    return VEX_VK_CHECK <<= ctx->device.getAccelerationStructureAddressKHR({
+    return VEX_VK_CHECK <<= ctx->device->getAccelerationStructureAddressKHR({
                .accelerationStructure = *vkAccelerationStructure,
            });
 }
@@ -85,9 +83,9 @@ void VkAccelerationStructure::BuildAccelerationStructure(::vk::AccelerationStruc
     };
 
     ::vk::AccelerationStructureBuildSizesInfoKHR asBuildSize =
-        ctx->device.getAccelerationStructureBuildSizesKHR(::vk::AccelerationStructureBuildTypeKHR::eDevice,
-                                                          asBuildInfo,
-                                                          geometryCount);
+        ctx->device->getAccelerationStructureBuildSizesKHR(::vk::AccelerationStructureBuildTypeKHR::eDevice,
+                                                           asBuildInfo,
+                                                           geometryCount);
 
     prebuildInfo = {
         .asByteSize = asBuildSize.accelerationStructureSize,
@@ -108,7 +106,7 @@ void VkAccelerationStructure::BuildAccelerationStructure(::vk::AccelerationStruc
         .size = asBuildSize.accelerationStructureSize,
         .type = type,
     };
-    vkAccelerationStructure = VEX_VK_CHECK <<= ctx->device.createAccelerationStructureKHRUnique(asCreateInfo);
+    vkAccelerationStructure = VEX_VK_CHECK <<= ctx->device->createAccelerationStructureKHRUnique(asCreateInfo);
 }
 
 } // namespace vex::vk
@@ -120,17 +118,14 @@ const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupBLASBuil
                                                                                   const RHIBLASBuildDesc& desc)
 {
     auto& self = Impl();
-    auto& geometries = self.geometries;
-    auto& ranges = self.ranges;
-    auto& geometryCount = self.geometryCount;
 
-    geometries.clear();
-    ranges.clear();
-    geometryCount.clear();
+    self.geometries.clear();
+    self.ranges.clear();
+    self.geometryCount.clear();
 
-    geometries.reserve(desc.geometries.size());
-    ranges.reserve(desc.geometries.size());
-    geometryCount.reserve(desc.geometries.size());
+    self.geometries.reserve(desc.geometries.size());
+    self.ranges.reserve(desc.geometries.size());
+    self.geometryCount.reserve(desc.geometries.size());
 
     for (const RHIBLASGeometryDesc& geom : desc.geometries)
     {
@@ -164,7 +159,7 @@ const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupBLASBuil
                 triangleCount = indexCount / 3;
             }
 
-            geometryCount.push_back(triangleCount);
+            self.geometryCount.push_back(triangleCount);
 
             geometry = ::vk::AccelerationStructureGeometryKHR{
                 .geometryType = ::vk::GeometryTypeKHR::eTriangles,
@@ -181,7 +176,7 @@ const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupBLASBuil
                 },
             };
 
-            ranges.push_back(::vk::AccelerationStructureBuildRangeInfoKHR{
+            self.ranges.push_back(::vk::AccelerationStructureBuildRangeInfoKHR{
                 .primitiveCount = triangleCount,
                 .primitiveOffset =
                     static_cast<u32>(geom.indexBufferView ? geom.indexBufferView->view.region.byteOffset : 0),
@@ -205,8 +200,8 @@ const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupBLASBuil
             };
 
             const u32 aabbCount = geom.aabbBufferView->view.GetElementCount(geom.aabbBufferView->buffer->GetDesc());
-            geometryCount.push_back(aabbCount);
-            ranges.push_back(::vk::AccelerationStructureBuildRangeInfoKHR{
+            self.geometryCount.push_back(aabbCount);
+            self.ranges.push_back(::vk::AccelerationStructureBuildRangeInfoKHR{
                 .primitiveCount = aabbCount,
                 .primitiveOffset = static_cast<u32>(geom.aabbBufferView->view.region.byteOffset),
             });
@@ -214,7 +209,7 @@ const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupBLASBuil
 
         geometry.flags = vk::GeometryFlagsToVkGeometryFlags(geom.flags);
 
-        geometries.push_back(geometry);
+        self.geometries.push_back(geometry);
     }
 
     self.BuildAccelerationStructure(::vk::AccelerationStructureTypeKHR::eBottomLevel, allocator);
@@ -226,17 +221,14 @@ const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupTLASBuil
                                                                                   const RHITLASBuildDesc& desc)
 {
     auto& self = Impl();
-    auto& geometries = self.geometries;
-    auto& ranges = self.ranges;
-    auto& geometryCount = self.geometryCount;
 
-    geometries.clear();
-    ranges.clear();
-    geometryCount.clear();
+    self.geometries.clear();
+    self.ranges.clear();
+    self.geometryCount.clear();
 
     VEX_ASSERT(desc.instancesView);
 
-    geometries.push_back(::vk::AccelerationStructureGeometryKHR{
+    self.geometries.push_back(::vk::AccelerationStructureGeometryKHR{
         .geometryType = ::vk::GeometryTypeKHR::eInstances,
         .geometry = {
             .instances = {
@@ -246,21 +238,21 @@ const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupTLASBuil
     });
 
     auto primitiveCount = static_cast<u32>(desc.instances.size());
-    ranges.push_back({
+    self.ranges.push_back({
         .primitiveCount = primitiveCount,
         .primitiveOffset = 0,
     });
-    geometryCount.push_back(primitiveCount);
+    self.geometryCount.push_back(primitiveCount);
 
     self.BuildAccelerationStructure(::vk::AccelerationStructureTypeKHR::eTopLevel, allocator);
 
     return prebuildInfo;
 }
 
-std::vector<std::byte> RHIAccelerationStructure::GetInstanceBufferData(const RHITLASBuildDesc& desc)
+std::vector<std::byte> RHIAccelerationStructure::GetInstanceBufferData(const RHITLASBuildDesc& tlasBuildDesc)
 {
     std::vector<::vk::AccelerationStructureInstanceKHR> instances;
-    for (const RHITLASInstanceDesc& tlasDesc : desc.instances)
+    for (const RHITLASInstanceDesc& tlasDesc : tlasBuildDesc.instances)
     {
         const TLASInstance& instance = tlasDesc.instance;
         const NonNullPtr<RHIAccelerationStructure> as = tlasDesc.blas;

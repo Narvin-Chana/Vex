@@ -1,13 +1,15 @@
 #include "RHICommandList.h"
 
+#include <VexMacros.h>
+
 #include <Vex/RHI/RHIBuffer.h>
-#include <Vex/RHI/RHIImpl/RHITimestampQueryPool.h>
 #include <Vex/RHI/RHITexture.h>
+#include <Vex/RHI/RHITimestampQueryPool.h>
 
 namespace vex
 {
 
-void RHICommandListBase::Open()
+void RHICommandList::Open()
 {
     if (isOpen)
     {
@@ -15,10 +17,11 @@ void RHICommandListBase::Open()
         return;
     }
 
+    BeginRecording();
     isOpen = true;
 }
 
-void RHICommandListBase::Close()
+void RHICommandList::Close()
 {
     if (!isOpen)
     {
@@ -28,42 +31,38 @@ void RHICommandListBase::Close()
 
     if (!queries.empty())
     {
-        queryPool->FetchQueriesTimestamps(reinterpret_cast<RHICommandList&>(*this), queries);
+        queryPool->FetchQueriesTimestamps(*this, queries);
     }
 
+    EndRecording();
     isOpen = false;
 }
 
-void RHICommandListBase::Copy(RHITexture& src, RHITexture& dst)
-{
-    Copy(src, dst, { TextureCopyDesc{} });
-}
-
-void RHICommandListBase::Copy(RHIBuffer& src, RHIBuffer& dst)
+void RHICommandList::Copy(RHIBuffer& src, RHIBuffer& dst)
 {
     Copy(src, dst, BufferCopyDesc{ 0, 0, src.GetDesc().byteSize });
 }
 
-void RHICommandListBase::Copy(RHIBuffer& src, RHITexture& dst)
+void RHICommandList::Copy(RHIBuffer& src, RHITexture& dst)
 {
     std::vector<BufferTextureCopyDesc> bufferToTextureCopies = BufferTextureCopyDesc::AllMips(dst.GetDesc());
 
     Copy(src, dst, bufferToTextureCopies);
 }
 
-void RHICommandListBase::Copy(RHITexture& src, RHIBuffer& dst)
+void RHICommandList::Copy(RHITexture& src, RHIBuffer& dst)
 {
     std::vector<BufferTextureCopyDesc> bufferToTextureCopies = BufferTextureCopyDesc::AllMips(src.GetDesc());
 
     Copy(src, dst, bufferToTextureCopies);
 }
 
-void RHICommandListBase::SetSyncTokens(Span<const SyncToken> tokens)
+void RHICommandList::SetSyncTokens(Span<const SyncToken> tokens)
 {
     syncTokens = { tokens.begin(), tokens.end() };
 }
 
-void RHICommandListBase::UpdateTimestampQueryTokens(SyncToken token)
+void RHICommandList::UpdateTimestampQueryTokens(SyncToken token)
 {
     if (queryPool)
     {
@@ -72,7 +71,26 @@ void RHICommandListBase::UpdateTimestampQueryTokens(SyncToken token)
     queries.clear();
 }
 
-bool RHICommandListBase::SupportsBindPoint(CommandListBindPoint bindPoint) const
+void RHICommandList::BeginEvent(const char* label, std::array<float, 3> color)
+{
+    if (emitGPUScopedEvents)
+    {
+        EmitBeginEvent(label, color);
+    }
+}
+
+void RHICommandList::EndEvent()
+{
+    VEX_CHECK(IsOpen(),
+              "Error: The command list is already closed! Make sure to only submit your command list once "
+              "all VEX_GPU_SCOPED_EVENTs are destroyed.");
+    if (emitGPUScopedEvents)
+    {
+        EmitEndEvent();
+    }
+}
+
+bool RHICommandList::SupportsBindPoint(CommandListBindPoint bindPoint) const
 {
     switch (type)
     {

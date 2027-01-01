@@ -1,20 +1,49 @@
 #include "RHICommandPool.h"
 
-#include <Vex/RHI/RHIImpl/RHI.h>
-#include <Vex/RHI/RHIImpl/RHICommandList.h>
+#include <algorithm>
+#include <format>
+
+#include <Vex/Core/Logger.h>
+#include <VexMacros.h>
+
+#include <Vex/RHI/RHI.h>
+#include <Vex/RHI/RHICommandList.h>
 
 namespace vex
 {
 
-RHICommandPoolBase::RHICommandPoolBase(RHI& rhi)
+RHICommandPool::~RHICommandPool() = default;
+
+RHICommandPool::RHICommandPool(RHI& rhi)
     : rhi(rhi)
 {
 }
 
-void RHICommandPoolBase::OnCommandListsSubmitted(Span<const NonNullPtr<RHICommandList>> submits,
-                                                 Span<const SyncToken> syncTokens)
+NonNullPtr<RHICommandList> RHICommandPool::GetOrCreateCommandList(QueueType queueType)
 {
-    const std::scoped_lock lock{ *mutex };
+    const std::scoped_lock lock{ mutex };
+
+    auto& commandLists = GetCommandLists(queueType);
+    auto it = std::ranges::find_if(commandLists,
+                                   [](const std::unique_ptr<RHICommandList>& cmdList)
+                                   { return cmdList->GetState() == RHICommandListState::Available; });
+    if (it == commandLists.end())
+    {
+        commandLists.push_back(
+            CreateCommandList(queueType, std::format("CommandList: {}_{}", queueType, commandLists.size())));
+        it = std::prev(commandLists.end());
+        VEX_LOG(Verbose, "Created new command list for queue {}", queueType);
+    }
+
+    RHICommandList& cmdList = **it;
+    cmdList.SetState(RHICommandListState::Recording);
+    return cmdList;
+}
+
+void RHICommandPool::OnCommandListsSubmitted(Span<const NonNullPtr<RHICommandList>> submits,
+                                             Span<const SyncToken> syncTokens)
+{
+    const std::scoped_lock lock{ mutex };
 
     // Save the state of the newly submitted command lists
     for (u32 i = 0; i < submits.size(); ++i)
@@ -25,9 +54,9 @@ void RHICommandPoolBase::OnCommandListsSubmitted(Span<const NonNullPtr<RHIComman
     }
 }
 
-void RHICommandPoolBase::ReclaimCommandLists()
+void RHICommandPool::ReclaimCommandLists()
 {
-    const std::scoped_lock lock{ *mutex };
+    const std::scoped_lock lock{ mutex };
 
     for (u32 i = 0; i < QueueTypes::Count; ++i)
     {
@@ -56,7 +85,7 @@ void RHICommandPoolBase::ReclaimCommandLists()
     }
 }
 
-std::vector<std::unique_ptr<RHICommandList>>& RHICommandPoolBase::GetCommandLists(QueueType queueType)
+std::vector<std::unique_ptr<RHICommandList>>& RHICommandPool::GetCommandLists(QueueType queueType)
 {
     return commandListsPerQueue[queueType];
 }

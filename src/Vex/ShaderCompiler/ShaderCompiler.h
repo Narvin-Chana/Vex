@@ -1,8 +1,10 @@
 #pragma once
 
+#include <memory>
 #include <utility>
 
 #include <Vex/Core/Containers/Span.h>
+#include <Vex/Core/ShaderView.h>
 #include <Vex/Core/Utility/MoveOnlyFunction.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 
@@ -10,15 +12,6 @@
 #include <Vex/ShaderCompiler/ShaderCompilerSettings.h>
 #include <Vex/ShaderCompiler/ShaderEnvironment.h>
 #include <Vex/ShaderCompiler/ShaderKey.h>
-
-#include <Vex/RHI/ShaderView.h>
-
-#if VEX_DXC
-#include <Vex/ShaderCompiler/Compiler/DXC/DXCCompiler.h>
-#endif
-#if VEX_SLANG
-#include <Vex/ShaderCompiler/Compiler/Slang/SlangCompiler.h>
-#endif
 
 namespace vex
 {
@@ -55,8 +48,8 @@ struct RayTracingShaderKey;
 struct ShaderCompiler
 {
     ShaderCompiler(const ShaderCompilerSettings& compilerSettings = {});
-    ShaderCompiler(ShaderCompiler&&) = default;
-    ShaderCompiler& operator=(ShaderCompiler&&) = default;
+    ShaderCompiler(ShaderCompiler&&);
+    ShaderCompiler& operator=(ShaderCompiler&&);
     ShaderCompiler(const ShaderCompiler&) = delete;
     ShaderCompiler& operator=(const ShaderCompiler&) = delete;
     ~ShaderCompiler();
@@ -108,17 +101,8 @@ private:
         requires std::same_as<std::ranges::range_value_t<TRange>, ShaderKey>
     u32 HotReloadShaders(TRange&& shaderKeys);
 
-    ShaderCompilerSettings compilerSettings;
-#if VEX_DXC
-    DXCCompiler dxcCompiler;
-#endif
-#if VEX_SLANG
-    SlangCompiler slangCompiler;
-#endif
-    ShaderEnvironment globalShaderEnv;
-    std::unordered_map<ShaderKey, Shader> shaderCache;
-
-    ShaderHotReloadErrorsCallback errorsCallback;
+    struct Impl;
+    std::unique_ptr<Impl> impl;
 };
 
 } // namespace vex::sc

@@ -1,12 +1,11 @@
 #pragma once
 
 #include <Vex/Core/Containers/Span.h>
+#include <Vex/Core/ShaderView.h>
 #include <Vex/Core/Types.h>
 
 #include <Vex/ShaderCompiler/Compiler/CompilerBase.h>
 #include <Vex/ShaderCompiler/ShaderKey.h>
-
-#include <Vex/RHI/ShaderView.h>
 
 namespace vex::sc
 {

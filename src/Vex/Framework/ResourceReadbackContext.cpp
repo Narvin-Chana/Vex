@@ -2,10 +2,11 @@
 
 #include <utility>
 
+#include <Vex/Core/ResourceCopy.h>
 #include <Vex/Framework/Graphics.h>
 #include <VexMacros.h>
 
-#include <Vex/RHI/ResourceCopy.h>
+#include <Vex/RHI/RHIBuffer.h>
 
 namespace vex
 {

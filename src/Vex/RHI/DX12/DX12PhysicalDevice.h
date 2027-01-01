@@ -1,8 +1,5 @@
 #pragma once
 
-#include <Vex/Core/Types.h>
-
-#include <Vex/RHI/Formats.h>
 #include <Vex/RHI/RHIPhysicalDevice.h>
 
 #include <Vex/RHI/DX12/DX12Headers.h>
@@ -10,31 +7,14 @@
 namespace vex::dx12
 {
 
-class DX12PhysicalDevice final : public RHIPhysicalDeviceBase
+class DX12PhysicalDevice final : public RHIPhysicalDevice
 {
 public:
     DX12PhysicalDevice(ComPtr<IDXGIAdapter4> adapter, const ComPtr<ID3D12Device>& device);
-    ~DX12PhysicalDevice() = default;
-
-    DX12PhysicalDevice(const DX12PhysicalDevice&) = delete;
-    DX12PhysicalDevice& operator=(const DX12PhysicalDevice&) = delete;
-
-    DX12PhysicalDevice(DX12PhysicalDevice&&) = default;
-    DX12PhysicalDevice& operator=(DX12PhysicalDevice&&) = default;
-
-    virtual bool IsFeatureSupported(Feature feature) const override;
-    virtual bool HasCapability(Capability capability) const override;
-    virtual FeatureLevel GetFeatureLevel() const override;
-    virtual ResourceBindingTier GetResourceBindingTier() const override;
-    virtual ShaderModel GetShaderModel() const override;
-    virtual u32 GetMaxLocalConstantsByteSize() const override;
-    virtual bool FormatSupportsLinearFiltering(TextureFormat format, bool isSRGB) const override;
-    virtual GPUDeviceType GetDeviceType() const override;
 
     bool SupportsTightAlignment() const;
     bool SupportsIndependentFrontAndBackStencilRef() const;
     bool SupportsAlphaBlendFactor() const;
-    bool SupportsMinimalRequirements() const override;
 
     static FeatureLevel ConvertDX12FeatureLevelToFeatureLevel(D3D_FEATURE_LEVEL featureLevel);
     static D3D_FEATURE_LEVEL ConvertFeatureLevelToDX12FeatureLevel(FeatureLevel featureLevel);
@@ -52,3 +32,9 @@ public:
 };
 
 } // namespace vex::dx12
+
+template <>
+struct vex::RHIImplType<vex::RHIPhysicalDevice>
+{
+    using Type = dx12::DX12PhysicalDevice;
+};

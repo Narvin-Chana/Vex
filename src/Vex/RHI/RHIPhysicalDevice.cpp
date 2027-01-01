@@ -8,7 +8,7 @@ namespace vex
 {
 
 #if !VEX_SHIPPING
-void RHIPhysicalDeviceBase::DumpPhysicalDeviceInfo()
+void RHIPhysicalDevice::DumpPhysicalDeviceInfo()
 {
     VEX_LOG(Info,
             "Dumping feature support for physical device:\n\tDevice name: {}\n\tVideo memory (MB): {}\n"
@@ -28,7 +28,7 @@ void RHIPhysicalDeviceBase::DumpPhysicalDeviceInfo()
 }
 #endif
 
-bool RHIPhysicalDeviceBase::operator>(const RHIPhysicalDeviceBase& other) const
+bool RHIPhysicalDevice::operator>(const RHIPhysicalDevice& other) const
 {
     if (GetFeatureLevel() != other.GetFeatureLevel())
     {

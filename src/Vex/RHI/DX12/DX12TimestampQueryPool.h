@@ -6,14 +6,8 @@
 namespace vex::dx12
 {
 
-class DX12TimestampQueryPool final : public RHITimestampQueryPoolBase
+class DX12TimestampQueryPool final : public RHITimestampQueryPool
 {
-    ComPtr<ID3D12QueryHeap> heap;
-    NonNullPtr<RHI> rhi;
-
-protected:
-    double GetTimestampPeriod(QueueType queueType) override;
-
 public:
     DX12TimestampQueryPool(RHI& rhi, RHIAllocator& allocator);
 
@@ -21,6 +15,14 @@ public:
     {
         return heap.Get();
     }
+
+    ComPtr<ID3D12QueryHeap> heap;
 };
 
 } // namespace vex::dx12
+
+template <>
+struct vex::RHIImplType<vex::RHITimestampQueryPool>
+{
+    using Type = dx12::DX12TimestampQueryPool;
+};

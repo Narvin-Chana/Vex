@@ -4,8 +4,8 @@
 
 #include <Vex/Core/Logger.h>
 
-#include <Vex/RHI/RHIImpl/RHIAllocator.h>
-#include <Vex/RHI/RHIImpl/RHIDescriptorPool.h>
+#include <Vex/RHI/RHIAllocator.h>
+#include <Vex/RHI/RHIDescriptorPool.h>
 
 namespace vex
 {

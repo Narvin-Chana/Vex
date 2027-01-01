@@ -5,36 +5,34 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <unordered_map>
 #include <vector>
 
+#include <Vex/Core/AccelerationStructure.h>
 #include <Vex/Core/Containers/FreeList.h>
 #include <Vex/Core/Containers/Span.h>
+#include <Vex/Core/DeviceSettings.h>
+#include <Vex/Core/MappedMemory.h>
+#include <Vex/Core/PhysicalDevice.h>
 #include <Vex/Core/Platform/PlatformWindow.h>
-#include <Vex/Core/Utility/MaybeUninitialized.h>
+#include <Vex/Core/Query.h>
+#include <Vex/Core/QueueType.h>
+#include <Vex/Core/SwapChain.h>
+#include <Vex/Core/Synchronization.h>
+#include <Vex/Core/TextureSampler.h>
 #include <Vex/Core/Utility/MoveOnlyFunction.h>
-#include <Vex/Framework/PipelineStateCache.h>
+#include <Vex/Core/Utility/NonNullPtr.h>
 #include <Vex/Framework/ResourceCleanup.h>
 #include <Vex/Framework/ResourceHandles.h>
 #include <Vex/Framework/TextureStateMap.h>
 
-#include <Vex/RHI/AccelerationStructure.h>
-#include <Vex/RHI/MappedMemory.h>
-#include <Vex/RHI/QueueType.h>
 #include <Vex/RHI/RHIFwd.h>
-#include <Vex/RHI/RHIImpl/RHI.h>
-#include <Vex/RHI/RHIImpl/RHIAllocator.h>
-#include <Vex/RHI/RHIImpl/RHICommandPool.h>
-#include <Vex/RHI/RHIImpl/RHIDescriptorPool.h>
-#include <Vex/RHI/RHIImpl/RHIPhysicalDevice.h>
-#include <Vex/RHI/RHIImpl/RHISwapChain.h>
-#include <Vex/RHI/RHIImpl/RHITimestampQueryPool.h>
-#include <Vex/RHI/Synchronization.h>
-#include <Vex/RHI/TextureSampler.h>
 
 namespace vex
 {
 class TextureReadbackContext;
 class CommandContext;
+class PipelineStateCache;
 struct Texture;
 struct TextureBinding;
 struct BufferBinding;
@@ -56,6 +54,8 @@ struct GraphicsCreateDesc
     bool enableGPUDebugLayer = !VEX_SHIPPING;
     // Enables GPU-based validation. Can be very costly in terms of performance.
     bool enableGPUBasedValidation = VEX_DEBUG;
+    // Gives GPU resources debug names, visible in GPU capture tools.
+    bool enableNamedGPUResources = !VEX_SHIPPING;
 
     // This specifies the device to use when desired. If unset the "best" device according to Vex will be picked
     std::optional<PhysicalDeviceInfo> specifiedDevice;
@@ -183,6 +183,9 @@ public:
     // Determines if the current RHI supports raytracing.
     [[nodiscard]] bool IsRayTracingSupported() const;
 
+    // Settings which can be changed after creation, see DeviceRuntimeSettings.
+    [[nodiscard]] DeviceRuntimeSettings& GetRuntimeSettings();
+
     // Returns Query or status if query is not yet ready
     [[nodiscard]] std::expected<Query, QueryStatus> GetTimestampValue(QueryHandle handle);
 
@@ -192,10 +195,11 @@ public:
 private:
     void EnqueueCPUWork(CPUCallback&& callback, Span<const SyncToken> tokens);
     void ExecuteCPUWork();
+    std::array<SyncToken, QueueTypes::Count> GetMostRecentSyncTokens() const;
     template <class... Ts>
     void DeferDestruction(Ts&&... objects)
     {
-        EnqueueCPUWork([... held = std::forward<Ts>(objects)]() mutable {}, rhi.GetMostRecentSyncTokenPerQueue());
+        EnqueueCPUWork([... held = std::forward<Ts>(objects)]() mutable {}, GetMostRecentSyncTokens());
     }
 
     std::optional<SyncToken> FlushPendingInitializations(Span<const CommandContext> commandContexts);
@@ -223,24 +227,24 @@ private:
 
     GraphicsCreateDesc desc;
 
-    RHI rhi;
+    std::unique_ptr<RHI> rhi;
 
     // =========================================================================
     //  RHI RESOURCES (should be destroyed before rhi and their order matters)
     // =========================================================================
 
-    MaybeUninitialized<RHICommandPool> commandPool;
+    std::unique_ptr<RHICommandPool> commandPool;
 
     // Used for allocating/freeing bindless descriptors for resources and samplers.
-    MaybeUninitialized<RHIDescriptorPool> descriptorPool;
+    std::unique_ptr<RHIDescriptorPool> descriptorPool;
 
-    MaybeUninitialized<PipelineStateCache> psCache;
+    std::unique_ptr<PipelineStateCache> psCache;
 
-    MaybeUninitialized<RHIAllocator> allocator;
+    std::unique_ptr<RHIAllocator> allocator;
 
-    MaybeUninitialized<RHISwapChain> swapChain;
+    std::unique_ptr<RHISwapChain> swapChain;
 
-    MaybeUninitialized<RHITimestampQueryPool> queryPool;
+    std::unique_ptr<RHITimestampQueryPool> queryPool;
 
     // Converts from the Handle to the actual underlying RHI resource.
     FreeList<std::unique_ptr<RHITexture>, TextureHandle> textureRegistry;
@@ -270,22 +274,7 @@ private:
     friend class TextureReadbackContext;
     friend class BufferReadbackContext;
 
-    friend struct RHIAccessor;
-};
-
-struct RHIAccessor
-{
-    explicit RHIAccessor(Graphics& graphics);
-
-    RHI& GetRHI() const;
-
-    RHIDescriptorPool& GetDescriptorPool() const;
-    RHITexture& GetTexture(const Texture& texture) const;
-    RHIResourceLayout& GetResourceLayout() const;
-    RHIPhysicalDevice& GetPhysicalDevice() const;
-
-private:
-    NonNullPtr<Graphics> graphics;
+    friend struct NativeAccess;
 };
 
 } // namespace vex

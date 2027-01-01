@@ -24,7 +24,7 @@ if(VEX_ENABLE_VULKAN)
 endif()
 
 vex_setup_module(VexShaderCompiler
-    MODULES VexRHI
+    MODULES VexCore
     PUBLIC_LIBS ${COMPILER_LIBS}
     PRIVATE_LIBS ${REFLECT_LIB}
 )
