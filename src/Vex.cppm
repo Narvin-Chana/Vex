@@ -1,15 +1,15 @@
 module;
 #include <Vex.h>
 // Needed for access to RHI internals.
-#include <Vex/RHIImpl/RHI.h>
-#include <Vex/RHIImpl/RHICommandList.h>
-#include <Vex/RHIImpl/RHIDescriptorPool.h>
-#include <Vex/RHIImpl/RHIResourceLayout.h>
+#include <Vex/RHI/RHIImpl/RHI.h>
+#include <Vex/RHI/RHIImpl/RHICommandList.h>
+#include <Vex/RHI/RHIImpl/RHIDescriptorPool.h>
+#include <Vex/RHI/RHIImpl/RHIResourceLayout.h>
 #if VEX_DX12
-#include <DX12/DX12Formats.h>
+#include <Vex/RHI/DX12/DX12Formats.h>
 #endif
 #if VEX_VULKAN
-#include <Vulkan/VkFormats.h>
+#include <Vex/RHI/Vulkan/VkFormats.h>
 #endif
 export module Vex;
 
@@ -27,6 +27,7 @@ using vex::ASGeometry;
 using vex::ASGeometryType;
 using vex::ASInstance;
 using vex::ASType;
+using vex::BarrierAccess;
 using vex::BindlessHandle;
 using vex::BindlessTextureSampler;
 using vex::BLASBuildDesc;
@@ -41,7 +42,6 @@ using vex::BufferDesc;
 using vex::BufferReadbackContext;
 using vex::BufferRegion;
 using vex::BufferUsage;
-using vex::BufferUtil;
 using vex::ByteUtil;
 using vex::ColorBlendState;
 using vex::ColorSpace;
@@ -94,7 +94,6 @@ using vex::RenderTargetBinding;
 using vex::ResourceBinding;
 using vex::ResourceMemoryLocality;
 using vex::RHIAccessor;
-using vex::RHIBarrierAccess;
 using vex::ShaderType;
 using vex::ShaderView;
 using vex::Span;
@@ -117,6 +116,7 @@ using vex::TextureUtil;
 using vex::TextureViewDesc;
 using vex::TextureViewType;
 using vex::TLASBuildDesc;
+using vex::TLASInstance;
 using vex::TLASInstanceDesc;
 using vex::TraceRaysDesc;
 using vex::UniqueAccelerationStructure;

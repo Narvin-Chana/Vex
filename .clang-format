@@ -147,6 +147,26 @@ IncludeCategories:
       Priority: 1
       SortPriority: 1
       CaseSensitive: false
+    # Vex/ShaderCompiler/ headers
+    - Regex: '^<Vex/ShaderCompiler/.*>$'
+      Priority: 4
+      SortPriority: 4
+      CaseSensitive: true
+    # Vex/RHI/DX12/ headers
+    - Regex: '^<Vex/RHI/DX12/.*>$'
+      Priority: 6
+      SortPriority: 6
+      CaseSensitive: true
+    # Vex/RHI/Vulkan/ headers
+    - Regex: '^<Vex/RHI/Vulkan/.*>$'
+      Priority: 7
+      SortPriority: 7
+      CaseSensitive: true
+    # Vex/RHI/ headers
+    - Regex: '^<Vex/RHI/.*>$'
+      Priority: 5
+      SortPriority: 5
+      CaseSensitive: true
     # Vex/ headers (BEFORE third-party includes to ensure it matches first)
     - Regex: '^<Vex/.*>$'
       Priority: 3
@@ -161,26 +181,6 @@ IncludeCategories:
     - Regex: '^<VexMacros.h>$'
       Priority: 3
       SortPriority: 3
-      CaseSensitive: true
-  # ShaderCompiler/ headers (BEFORE third-party includes to ensure it matches first)
-    - Regex: '^<ShaderCompiler/.*>$'
-      Priority: 4
-      SortPriority: 4
-      CaseSensitive: true
-    # RHI/ headers (BEFORE third-party includes to ensure it matches first)
-    - Regex: '^<RHI/.*>$'
-      Priority: 5
-      SortPriority: 5
-      CaseSensitive: true
-    # DX12/ headers
-    - Regex: '^<DX12/.*>$'
-      Priority: 6
-      SortPriority: 6
-      CaseSensitive: true
-    # Vulkan/ headers
-    - Regex: '^<Vulkan/.*>$'
-      Priority: 7
-      SortPriority: 7
       CaseSensitive: true
     # Everything else (third-party libraries)
     - Regex: '^<.*>$'

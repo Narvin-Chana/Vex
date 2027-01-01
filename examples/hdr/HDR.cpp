@@ -8,7 +8,7 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
 
-#include <Vex/Utility/MagicEnum.h>
+#include <Vex/Core/Utility/MagicEnum.h>
 
 float* hdrData;
 vex::i32 hdrWidth, hdrHeight, hdrChannels;
