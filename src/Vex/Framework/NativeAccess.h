@@ -13,11 +13,6 @@ struct NativeAccess
         return *graphics.rhi;
     }
 
-    static RHIDescriptorPool& GetDescriptorPool(Graphics& graphics)
-    {
-        return *graphics.descriptorPool;
-    }
-
     static RHITexture& GetTexture(Graphics& graphics, const Texture& texture)
     {
         return graphics.GetRHITexture(texture.handle);

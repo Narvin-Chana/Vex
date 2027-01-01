@@ -26,6 +26,7 @@ public:
     DX12Texture(NonNullPtr<DX12GPUContext> ctx, RHIAllocator& allocator, const TextureDesc& desc);
     // Takes ownership of the passed in texture.
     DX12Texture(NonNullPtr<DX12GPUContext> ctx, std::string name, ComPtr<ID3D12Resource> rawTex);
+    ~DX12Texture() override;
 
     ID3D12Resource* GetNativeTexture() const
     {

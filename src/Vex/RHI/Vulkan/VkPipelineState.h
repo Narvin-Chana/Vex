@@ -13,42 +13,29 @@ namespace vex::vk
 class VkGraphicsPipelineState final : public RHIGraphicsPipelineState
 {
 public:
-    VkGraphicsPipelineState(std::string name,
-                            const Key& key,
-                            NonNullPtr<VkGPUContext> ctx,
-                            ::vk::PipelineCache psoCache);
-
-    void CreateGraphicsPipeline(RHIResourceLayout& resourceLayout,
-                                std::span<const ::vk::PipelineShaderStageCreateInfo> stages,
-                                std::span<const ::vk::DynamicState> dynamicStates);
+    VkGraphicsPipelineState(NonNullPtr<VkGPUContext> ctx,
+                            ::vk::PipelineCache psoCache,
+                            const RHIGraphicsPipelineDesc& desc);
 
     ::vk::UniquePipeline graphicsPipeline;
-
-    NonNullPtr<VkGPUContext> ctx;
-    ::vk::PipelineCache psoCache;
 };
 
 class VkComputePipelineState final : public RHIComputePipelineState
 {
 public:
-    VkComputePipelineState(std::string name,
-                           const Key& key,
-                           NonNullPtr<VkGPUContext> ctx,
-                           ::vk::PipelineCache psoCache);
+    VkComputePipelineState(NonNullPtr<VkGPUContext> ctx,
+                           ::vk::PipelineCache psoCache,
+                           const RHIComputePipelineDesc& desc);
 
     ::vk::UniquePipeline computePipeline;
-
-    NonNullPtr<VkGPUContext> ctx;
-    ::vk::PipelineCache psoCache;
 };
 
 class VkRayTracingPipelineState final : public RHIRayTracingPipelineState
 {
 public:
-    VkRayTracingPipelineState(std::string name,
-                              const Key& key,
-                              NonNullPtr<VkGPUContext> ctx,
-                              ::vk::PipelineCache psoCache);
+    VkRayTracingPipelineState(NonNullPtr<VkGPUContext> ctx,
+                              ::vk::PipelineCache psoCache,
+                              const RHIRayTracingPipelineDesc& desc);
 
     ::vk::UniquePipeline rtPipeline;
 
@@ -57,8 +44,6 @@ public:
     MaybeUninitialized<VkShaderTable> groupHitTable;
     MaybeUninitialized<VkShaderTable> rayCallableTable;
 
-    NonNullPtr<VkGPUContext> ctx;
-    ::vk::PipelineCache psoCache;
 };
 
 } // namespace vex::vk

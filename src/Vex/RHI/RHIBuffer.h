@@ -4,11 +4,11 @@
 #include <unordered_map>
 
 #include <Vex/Core/Buffer.h>
+#include <Vex/Core/MemoryAllocation.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 #include <Vex/Core/ViewDesc.h>
 
-#include <Vex/RHI/MemoryAllocation.h>
 #include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHIObject.h>
 
@@ -18,6 +18,7 @@ namespace vex
 class RHIBuffer : public RHIObject
 {
 public:
+    ~RHIBuffer() override;
     RHIBuffer(const RHIBuffer&) = delete;
     RHIBuffer& operator=(const RHIBuffer&) = delete;
     RHIBuffer(RHIBuffer&&) = delete;
@@ -27,10 +28,6 @@ public:
     [[nodiscard]] Span<byte> GetMappedData() const;
 
     BindlessHandle GetOrCreateBindlessView(const BufferViewDesc& view, RHIDescriptorPool& descriptorPool);
-    void FreeBindlessHandles(RHIDescriptorPool& descriptorPool);
-    // TODO: free the allocation in the destructor instead, once ~Graphics no longer destroys the allocator before
-    // the resources.
-    void FreeAllocation();
 
     [[nodiscard]] const BufferDesc& GetDesc() const
     {
@@ -56,6 +53,7 @@ private:
     void AllocateBindlessHandle(RHIDescriptorPool& descriptorPool, BindlessHandle handle, const BufferViewDesc& view);
 
     std::unordered_map<BufferViewDesc, BindlessHandle> viewCache;
+    RHIDescriptorPool* bindlessPool{};
 };
 
 } // namespace vex

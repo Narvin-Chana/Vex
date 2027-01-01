@@ -5,11 +5,12 @@
 namespace vex::dx12
 {
 
-DX12DescriptorPool::DX12DescriptorPool(NonNullPtr<DX12GPUContext> ctx)
+DX12DescriptorPool::DX12DescriptorPool(NonNullPtr<DX12GPUContext> ctx, u32 size)
     // TODO(https://trello.com/c/uGignSlW): allow resizing of the GPU heap, currently disallowed due to synchro issues.
     // The sampler heap however cannot be larger than GMaxBindlessSamplerCount.
-    : ctx{ ctx }
-    , gpuHeap(ctx, GDefaultDescriptorPoolSize, "ResourceDescriptorHeap")
+    : RHIDescriptorPool(size)
+    , ctx{ ctx }
+    , gpuHeap(ctx, size, "ResourceDescriptorHeap")
     , samplerHeap(ctx, GMaxBindlessSamplerCount, "SamplerDescriptorHeap")
     , nullHeap(ctx, 1, "NullResourceDescriptorHeap")
     , samplerNullHeap(ctx, 1, "NullSamplerDescriptorHeap")

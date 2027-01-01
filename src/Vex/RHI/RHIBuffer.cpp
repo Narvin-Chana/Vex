@@ -33,6 +33,7 @@ Span<byte> RHIBuffer::GetMappedData() const
 
 BindlessHandle RHIBuffer::GetOrCreateBindlessView(const BufferViewDesc& view, RHIDescriptorPool& descriptorPool)
 {
+    bindlessPool = &descriptorPool;
     auto [it, inserted] = viewCache.try_emplace(view);
     if (inserted)
     {
@@ -42,20 +43,14 @@ BindlessHandle RHIBuffer::GetOrCreateBindlessView(const BufferViewDesc& view, RH
     return it->second;
 }
 
-void RHIBuffer::FreeBindlessHandles(RHIDescriptorPool& descriptorPool)
+RHIBuffer::~RHIBuffer()
 {
-    for (const auto handle : viewCache | std::views::values)
+    for (const BindlessHandle handle : viewCache | std::views::values)
     {
-        descriptorPool.FreeStaticDescriptor(DescriptorType::Resource, handle);
+        bindlessPool->FreeStaticDescriptor(DescriptorType::Resource, handle);
     }
-    viewCache.clear();
-}
-
-void RHIBuffer::FreeAllocation()
-{
 #if VEX_USE_CUSTOM_RESOURCE_ALLOCATOR
     allocator->FreeResource(allocation);
-    allocation = {};
 #endif
 }
 

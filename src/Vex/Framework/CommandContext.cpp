@@ -275,8 +275,7 @@ void CommandContext::Dispatch(const ShaderView& computeShader,
     SetConstants(CommandListBindPoint::Compute, constants);
 
     // Register shader and get Pipeline if exists (if not we create it).
-    RHIComputePipelineState* pipelineState =
-        graphics->psCache->GetComputePipelineState(computeShader, deferredReleases);
+    RHIComputePipelineState* pipelineState = graphics->psCache->GetComputePipelineState(computeShader);
     if (!pipelineState)
     {
         return;
@@ -329,20 +328,8 @@ void CommandContext::TraceRays(const RayTracingShaderCollection& rayTracingShade
     SetResourceLayout(CommandListBindPoint::Compute);
     SetConstants(CommandListBindPoint::Compute, constants);
 
-    RHIRayTracingPipelineState::ShaderTableBuffers oldSBTs;
-
     RHIRayTracingPipelineState* pipelineState =
-        graphics->psCache->GetRayTracingPipelineState(rayTracingShaderCollection,
-                                                      *graphics->allocator,
-                                                      deferredReleases,
-                                                      oldSBTs);
-#if __cpp_lib_containers_ranges >= 202202L && __cpp_lib_ranges_as_rvalue >= 202207L
-    temporaryResources.append_range(oldSBTs | std::views::as_rvalue);
-#else
-    temporaryResources.insert(temporaryResources.end(),
-                              std::make_move_iterator(oldSBTs.begin()),
-                              std::make_move_iterator(oldSBTs.end()));
-#endif
+        graphics->psCache->GetRayTracingPipelineState(rayTracingShaderCollection);
     if (!pipelineState)
     {
         return;
@@ -985,7 +972,7 @@ void CommandContext::BuildBLAS(const AccelerationStructure& accelerationStructur
 
     const RHIAccelerationStructureBuildInfo& buildInfo =
         graphics->GetRHIAccelerationStructure(accelerationStructure.handle)
-            .SetupBLASBuild(*graphics->allocator,
+            .SetupBLASBuild(graphics->rhi->GetAllocator(),
                             RHIBLASBuildDesc{ .type = desc.type, .geometries = rhiBLASGeometryDescs });
 
     BufferDesc scratchBufferDesc{
@@ -1036,7 +1023,8 @@ void CommandContext::BuildTLAS(const AccelerationStructure& accelerationStructur
     BufferBinding binding = BufferBinding::CreateStructured(instanceBuffer, accelStruct.GetInstanceBufferStride());
     rhiTLASDesc.instancesView = ResourceBindingUtils::GetRHIBufferView(*graphics, binding);
 
-    const RHIAccelerationStructureBuildInfo& buildInfo = accelStruct.SetupTLASBuild(*graphics->allocator, rhiTLASDesc);
+    const RHIAccelerationStructureBuildInfo& buildInfo =
+        accelStruct.SetupTLASBuild(graphics->rhi->GetAllocator(), rhiTLASDesc);
     Buffer scratchBuffer = CreateTemporaryBuffer({
         .name = accelStruct.GetDesc().name + "_build_tlas_scratch",
         .byteSize = buildInfo.scratchByteSize,
@@ -1069,7 +1057,7 @@ void CommandContext::ExecuteInDrawContext(const DrawResourceBinding& drawBinding
     // Reset cached states as the callback could have changed the pipeline.
     cmdList->InvalidatePipelineState();
     cachedInputAssembly = {};
-    cachedLayoutVersions = {};
+    cachedLayoutBound = {};
     SetDescriptorPool();
 }
 
@@ -1350,7 +1338,7 @@ std::optional<RHIDrawResources> CommandContext::PrepareDrawCall(DrawDesc desc,
     SetConstants(CommandListBindPoint::Graphics, constants);
 
     RHIGraphicsPipelineState* pipelineState =
-        graphics->psCache->GetGraphicsPipelineState(desc, renderTargetState, indexFormat, deferredReleases);
+        graphics->psCache->GetGraphicsPipelineState(desc, renderTargetState, indexFormat);
     if (!pipelineState)
     {
         return std::nullopt;
@@ -1365,6 +1353,9 @@ std::optional<RHIDrawResources> CommandContext::PrepareDrawCall(DrawDesc desc,
     }
 
     cmdList->SetBlendConstants(desc.dynamicState.blendConstants);
+    ValidationUtil::ValidateStencilReference(desc.dynamicState.frontStencilReference,
+                                             desc.dynamicState.backStencilReference,
+                                             graphics->rhi->GetPhysicalDevice());
     cmdList->SetStencilReference(desc.dynamicState.frontStencilReference, desc.dynamicState.backStencilReference);
     if (desc.depthStencilState.depthBoundsTestEnabled)
     {
@@ -1393,8 +1384,7 @@ std::optional<RHIDrawResources> CommandContext::PrepareDispatchMeshCall(Dispatch
     SetResourceLayout(CommandListBindPoint::Graphics);
     SetConstants(CommandListBindPoint::Graphics, constants);
 
-    RHIGraphicsPipelineState* pipelineState =
-        graphics->psCache->GetGraphicsPipelineState(desc, renderTargetState, deferredReleases);
+    RHIGraphicsPipelineState* pipelineState = graphics->psCache->GetGraphicsPipelineState(desc, renderTargetState);
     if (!pipelineState)
     {
         return std::nullopt;
@@ -1403,6 +1393,9 @@ std::optional<RHIDrawResources> CommandContext::PrepareDispatchMeshCall(Dispatch
     cmdList->SetPipelineState(*pipelineState);
 
     cmdList->SetBlendConstants(desc.dynamicState.blendConstants);
+    ValidationUtil::ValidateStencilReference(desc.dynamicState.frontStencilReference,
+                                             desc.dynamicState.backStencilReference,
+                                             graphics->rhi->GetPhysicalDevice());
     cmdList->SetStencilReference(desc.dynamicState.frontStencilReference, desc.dynamicState.backStencilReference);
     if (desc.depthStencilState.depthBoundsTestEnabled)
     {
@@ -1475,17 +1468,17 @@ void CommandContext::SetDescriptorPool() const
     {
         return;
     }
-    cmdList->SetDescriptorPool(*graphics->descriptorPool, *graphics->psCache->resourceLayout);
+    cmdList->SetDescriptorPool(graphics->rhi->GetDescriptorPool(), graphics->rhi->GetResourceLayout());
 }
 
 void CommandContext::SetResourceLayout(CommandListBindPoint bindPoint)
 {
-    RHIResourceLayout& resourceLayout = *graphics->psCache->resourceLayout;
-    if (std::optional<u32>& boundVersion = cachedLayoutVersions[std::to_underlying(bindPoint)];
-        boundVersion != resourceLayout.version)
+    RHIResourceLayout& resourceLayout = graphics->rhi->GetResourceLayout();
+    bool& bound = cachedLayoutBound[std::to_underlying(bindPoint)];
+    if (!bound)
     {
         cmdList->SetLayout(bindPoint, resourceLayout);
-        boundVersion = resourceLayout.version;
+        bound = true;
     }
 }
 

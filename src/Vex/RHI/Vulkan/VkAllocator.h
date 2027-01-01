@@ -38,6 +38,8 @@ public:
     ::vk::DeviceMemory GetMemoryFromAllocation(const Allocation& allocation);
     Span<byte> GetMappedDataFromAllocation(const Allocation& allocation);
 
+    void CreatePage(const Allocation& allocation);
+
     // Not using UniqueDeviceMemory here because of weird quirk with maps in vectors.
     // Contains a pair of the memory with its (potentially empty) mapped memory.
     std::vector<std::unordered_map<PageHandle, std::pair<::vk::DeviceMemory, Span<byte>>>> memoryPagesByType;

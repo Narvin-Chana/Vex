@@ -3,6 +3,7 @@ add_library(VexCore OBJECT
     Formats.cpp
     Logger.cpp
     MappedMemory.cpp
+    MemoryAllocation.cpp
     ResourceCopy.cpp
     Texture.cpp
     Utility/Hash.cpp

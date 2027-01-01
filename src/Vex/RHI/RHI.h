@@ -11,6 +11,7 @@
 #include <Vex/Core/PhysicalDevice.h>
 #include <Vex/Core/Platform/PlatformWindow.h>
 #include <Vex/Core/QueueType.h>
+#include <Vex/Core/TextureSampler.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
 
 #include <Vex/RHI/RHIFwd.h>
@@ -21,9 +22,6 @@ namespace vex
 
 struct BufferDesc;
 struct TextureDesc;
-struct GraphicsPSOKey;
-struct ComputePSOKey;
-struct RayTracingPSOKey;
 struct SwapChainDesc;
 struct SyncToken;
 struct AccelerationStructureDesc;
@@ -34,6 +32,8 @@ struct CreateRHIDesc
     DeviceCreationSettings creation;
     DeviceRuntimeSettings runtime;
     std::optional<PhysicalDeviceInfo> specifiedDevice;
+    std::vector<StaticTextureSampler> staticSamplers;
+    u32 descriptorPoolSize = 65536;
 };
 
 class RHI : public RHIObject
@@ -70,20 +70,17 @@ public:
 
     std::unique_ptr<RHICommandPool> CreateCommandPool();
 
-    std::unique_ptr<RHIGraphicsPipelineState> CreateGraphicsPipelineState(std::string name, const GraphicsPSOKey& key);
-    std::unique_ptr<RHIComputePipelineState> CreateComputePipelineState(std::string name, const ComputePSOKey& key);
-    std::unique_ptr<RHIRayTracingPipelineState> CreateRayTracingPipelineState(std::string name,
-                                                                              const RayTracingPSOKey& key);
-    std::unique_ptr<RHIResourceLayout> CreateResourceLayout(RHIDescriptorPool& descriptorPool);
+    std::unique_ptr<RHIGraphicsPipelineState> CreateGraphicsPipelineState(const RHIGraphicsPipelineDesc& desc);
+    std::unique_ptr<RHIComputePipelineState> CreateComputePipelineState(const RHIComputePipelineDesc& desc);
+    std::unique_ptr<RHIRayTracingPipelineState> CreateRayTracingPipelineState(const RHIRayTracingPipelineDesc& desc);
+    RHIAllocator& GetAllocator();
+    RHIDescriptorPool& GetDescriptorPool();
+    RHIResourceLayout& GetResourceLayout();
 
-    std::unique_ptr<RHITexture> CreateTexture(RHIAllocator& allocator, const TextureDesc& desc);
-    std::unique_ptr<RHIBuffer> CreateBuffer(RHIAllocator& allocator, const BufferDesc& desc);
+    std::unique_ptr<RHITexture> CreateTexture(const TextureDesc& desc);
+    std::unique_ptr<RHIBuffer> CreateBuffer(const BufferDesc& desc);
 
-    std::unique_ptr<RHIDescriptorPool> CreateDescriptorPool();
-
-    std::unique_ptr<RHIAllocator> CreateAllocator();
-
-    std::unique_ptr<RHITimestampQueryPool> CreateTimestampQueryPool(RHIAllocator& allocator);
+    std::unique_ptr<RHITimestampQueryPool> CreateTimestampQueryPool();
 
     std::unique_ptr<RHIAccelerationStructure> CreateAS(const AccelerationStructureDesc& desc);
 
@@ -102,6 +99,8 @@ protected:
     explicit RHI(const CreateRHIDesc& desc);
 
     DeviceSettings settings;
+    std::vector<StaticTextureSampler> staticSamplers;
+    u32 descriptorPoolSize;
 
     std::unique_ptr<RHIPhysicalDevice> physicalDevice;
     std::array<std::unique_ptr<RHIFence>, QueueTypes::Count> fences;

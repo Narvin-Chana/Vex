@@ -2,12 +2,12 @@
 
 #include <optional>
 
-#include <Vex/Core/Types.h>
-#include <Vex/Core/Utility/Hash.h>
-
 #include <Vex/Core/Buffer.h>
 #include <Vex/Core/GraphicsPipeline.h>
+#include <Vex/Core/Logger.h>
 #include <Vex/Core/Texture.h>
+#include <Vex/Core/Types.h>
+#include <Vex/Core/Utility/Hash.h>
 
 namespace vex
 {

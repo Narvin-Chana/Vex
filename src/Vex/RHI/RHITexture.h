@@ -1,9 +1,9 @@
 #pragma once
 
+#include <Vex/Core/MemoryAllocation.h>
 #include <Vex/Core/Texture.h>
 #include <Vex/Core/ViewDesc.h>
 
-#include <Vex/RHI/MemoryAllocation.h>
 #include <Vex/RHI/RHIFwd.h>
 #include <Vex/RHI/RHIObject.h>
 
@@ -13,16 +13,13 @@ namespace vex
 class RHITexture : public RHIObject
 {
 public:
+    ~RHITexture() override;
     RHITexture(const RHITexture&) = delete;
     RHITexture& operator=(const RHITexture&) = delete;
     RHITexture(RHITexture&&) = delete;
     RHITexture& operator=(RHITexture&&) = delete;
 
     BindlessHandle GetOrCreateBindlessView(const TextureViewDesc& view, RHIDescriptorPool& descriptorPool);
-    void FreeBindlessHandles(RHIDescriptorPool& descriptorPool);
-    // TODO: free the allocation in the destructor instead, once ~Graphics no longer destroys the allocator before
-    // the resources.
-    void FreeAllocation();
 
     [[nodiscard]] const TextureDesc& GetDesc() const
     {
@@ -44,6 +41,7 @@ protected:
     TextureDesc desc{};
     RHIAllocator* allocator{};
     Allocation allocation;
+    RHIDescriptorPool* bindlessPool{};
 };
 
 } // namespace vex
