@@ -67,7 +67,8 @@ bool IsMemoryTypeIndexMappable(::vk::PhysicalDevice device, u32 memoryTypeIndex)
 } // namespace AllocatorUtils
 
 VkAllocator::VkAllocator(NonNullPtr<VkGPUContext> ctx)
-    : RHIAllocator(ctx->physicalDevice->physicalDevice.getMemoryProperties().memoryTypeCount)
+    : RHIAllocator(ctx->physicalDevice->physicalDevice.getMemoryProperties().memoryTypeCount,
+                   ctx->settings->creation.useCustomResourceAllocator ? ctx->settings->creation.allocatorPageSize : 0)
     , ctx{ ctx }
 {
     memoryPagesByType.resize(ctx->physicalDevice->physicalDevice.getMemoryProperties().memoryTypeCount);

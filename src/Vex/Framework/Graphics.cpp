@@ -89,7 +89,9 @@ static CreateRHIDesc MakeRHIDesc(const GraphicsCreateDesc& desc)
         .windowHandle = desc.platformWindow.windowHandle,
         .creation = { .enableGPUDebugLayer = desc.enableGPUDebugLayer,
                       .enableGPUBasedValidation = desc.enableGPUBasedValidation,
-                      .enableNamedGPUResources = desc.enableNamedGPUResources },
+                      .enableNamedGPUResources = desc.enableNamedGPUResources,
+                      .useCustomResourceAllocator = desc.useCustomResourceAllocator,
+                      .allocatorPageSize = desc.allocatorPageSize },
         .specifiedDevice = desc.specifiedDevice,
         .staticSamplers = desc.staticSamplers,
     };

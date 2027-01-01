@@ -21,6 +21,7 @@ RHI::RHI(const CreateRHIDesc& desc)
     , staticSamplers{ desc.staticSamplers }
     , descriptorPoolSize{ desc.descriptorPoolSize }
 {
+    VEX_CHECK(desc.creation.allocatorPageSize > 0, "The resource allocator's page size must be larger than 0.");
 }
 
 RHI::~RHI()

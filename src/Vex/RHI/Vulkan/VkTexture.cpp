@@ -241,22 +241,9 @@ void VkTexture::CreateImage(RHIAllocator& allocator)
 
     ::vk::MemoryRequirements imageMemoryReq = ctx->device->getImageMemoryRequirements(*imageTmp);
 
-#if VEX_USE_CUSTOM_RESOURCE_ALLOCATOR
     auto [memory, newAllocation] = allocator.Impl().AllocateResource(desc.memoryLocality, imageMemoryReq);
     allocation = newAllocation;
     VEX_VK_CHECK << ctx->device->bindImageMemory(*imageTmp, memory, allocation.memoryRange.offset);
-#else
-    // memory allocation should be done elsewhere in a central place
-    ::vk::MemoryAllocateInfo allocateInfo{
-        .allocationSize = imageMemoryReq.size,
-        .memoryTypeIndex = AllocatorUtils::GetBestSuitedMemoryTypeIndex(ctx->physicalDevice->physicalDevice,
-                                                                        imageMemoryReq.memoryTypeBits,
-                                                                        ::vk::MemoryPropertyFlagBits::eDeviceLocal),
-    };
-    memory = VEX_VK_CHECK <<= ctx->device->allocateMemoryUnique(allocateInfo);
-    SetDebugName(*ctx, *memory, std::format("Memory: {}", desc.name).c_str());
-    VEX_VK_CHECK << ctx->device->bindImageMemory(*imageTmp, *memory, 0);
-#endif
     SetDebugName(*ctx, imageTmp.get(), std::format("{}: {}", desc.type, desc.name).c_str());
 
     image = std::move(imageTmp);

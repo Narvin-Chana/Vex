@@ -36,10 +36,7 @@ struct MemoryRange
 
 struct MemoryPageInfo
 {
-    // Vex allocates pages of a default size of 256MB.
-    static constexpr u64 DefaultPageByteSize = 256 * 1024 * 1024;
-
-    MemoryPageInfo(u32 memoryTypeIndex, u64 pageByteSize = DefaultPageByteSize);
+    MemoryPageInfo(u32 memoryTypeIndex, u64 pageByteSize);
 
     std::optional<MemoryRange> Allocate(u64 size, u64 alignment);
     void Free(const MemoryRange& range);
@@ -82,8 +79,8 @@ struct Allocation
     MemoryRange memoryRange = {};
 };
 
-// Provides simple CPU-side tracking logic for allocating memory ranges inside memory pages (default size of 256MB per
-// page). The caller owns the native memory of each page.
+// Provides simple CPU-side tracking logic for allocating memory ranges inside memory pages. The caller owns the native
+// memory of each page.
 class PageAllocator
 {
 public:
@@ -94,7 +91,8 @@ public:
         bool isNewPage = false;
     };
 
-    explicit PageAllocator(u32 memoryTypeCount);
+    // A default page size of 0 gives each allocation its own page.
+    PageAllocator(u32 memoryTypeCount, u64 defaultPageByteSize);
 
     [[nodiscard]] Result Allocate(u64 size, u64 alignment, u32 memoryTypeIndex);
     // Returns true if the page was removed, its native memory then has to be freed.
@@ -103,6 +101,7 @@ public:
     [[nodiscard]] u64 GetPageByteSize(const Allocation& allocation) const;
 
 private:
+    u64 defaultPageByteSize;
     std::vector<FreeList<MemoryPageInfo, PageHandle>> pageInfos;
 };
 

@@ -30,9 +30,7 @@ Span<byte> RHIBuffer::GetMappedData() const
 
 RHIBuffer::~RHIBuffer()
 {
-#if VEX_USE_CUSTOM_RESOURCE_ALLOCATOR
     allocator->FreeResource(allocation);
-#endif
 }
 
 } // namespace vex

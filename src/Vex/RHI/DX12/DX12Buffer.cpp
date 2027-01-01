@@ -58,40 +58,13 @@ DX12Buffer::DX12Buffer(NonNullPtr<DX12GPUContext> ctx, RHIAllocator& allocator, 
         forcedAlignment = std::max<u64>(forcedAlignment, D3D12_RAYTRACING_SHADER_TABLE_BYTE_ALIGNMENT);
     }
 
-    CD3DX12_HEAP_PROPERTIES heapProps;
-
-    if (desc.memoryLocality == ResourceMemoryLocality::CPURead)
-    {
-        heapProps = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_READBACK);
-    }
-    else if (desc.memoryLocality == ResourceMemoryLocality::CPUWrite)
-    {
-        heapProps = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_UPLOAD);
-    }
-    else
-    {
-        heapProps = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_DEFAULT);
-    }
-
     // Use tight alignment if available to reduce alignment padding costs.
-    if (VEX_USE_CUSTOM_RESOURCE_ALLOCATOR && ctx->physicalDevice->SupportsTightAlignment())
+    if (ctx->settings->creation.useCustomResourceAllocator && ctx->physicalDevice->SupportsTightAlignment())
     {
         bufferDesc.Flags |= D3D12_RESOURCE_FLAG_USE_TIGHT_ALIGNMENT;
     }
 
-#if VEX_USE_CUSTOM_RESOURCE_ALLOCATOR
     allocation = allocator.Impl().AllocateResource(buffer, bufferDesc, desc.memoryLocality, forcedAlignment);
-#else
-    chk << ctx->device->CreateCommittedResource3(&heapProps,
-                                                 D3D12_HEAP_FLAG_NONE,
-                                                 &bufferDesc,
-                                                 D3D12_BARRIER_LAYOUT_UNDEFINED,
-                                                 nullptr,
-                                                 nullptr,
-                                                 0,
-                                                 nullptr,
-                                                 IID_PPV_ARGS(&buffer));
-#endif
 
     if (IsMappable())
     {

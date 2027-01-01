@@ -79,8 +79,6 @@ DX12Texture::DX12Texture(NonNullPtr<DX12GPUContext> ctx, RHIAllocator& allocator
     std::memcpy(clearValue.Color, desc.clearValue.color.data(), sizeof(float) * 4);
     clearValue.DepthStencil = { .Depth = desc.clearValue.depth, .Stencil = desc.clearValue.stencil };
 
-    static const D3D12_HEAP_PROPERTIES heapProps = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_DEFAULT);
-
     // In order to allow for a depth stencil texture to be read as an SRV, it must have the equivalent typeless format
     // (converted to the equivalent typed/D_ format for the actual view).
     if (desc.usage & TextureUsage::DepthStencil && desc.usage & TextureUsage::ShaderRead)
@@ -95,29 +93,17 @@ DX12Texture::DX12Texture(NonNullPtr<DX12GPUContext> ctx, RHIAllocator& allocator
     }
 
     // Use tight alignment if available to reduce alignment padding costs.
-    if (VEX_USE_CUSTOM_RESOURCE_ALLOCATOR && ctx->physicalDevice->SupportsTightAlignment())
+    if (ctx->settings->creation.useCustomResourceAllocator && ctx->physicalDevice->SupportsTightAlignment())
     {
         texDesc.Flags |= D3D12_RESOURCE_FLAG_USE_TIGHT_ALIGNMENT;
     }
 
-#if VEX_USE_CUSTOM_RESOURCE_ALLOCATOR
     allocation = allocator.Impl().AllocateResource(texture,
                                                    texDesc,
                                                    desc.memoryLocality,
                                                    0,
                                                    D3D12_BARRIER_LAYOUT_UNDEFINED,
                                                    useFastTextureClear ? std::optional(clearValue) : std::nullopt);
-#else
-    chk << ctx->device->CreateCommittedResource3(&heapProps,
-                                                 D3D12_HEAP_FLAG_NONE,
-                                                 &texDesc,
-                                                 D3D12_BARRIER_LAYOUT_UNDEFINED,
-                                                 useFastTextureClear ? &clearValue : nullptr,
-                                                 nullptr,
-                                                 0,
-                                                 nullptr,
-                                                 IID_PPV_ARGS(&texture));
-#endif
 
     SetDebugName(*ctx, texture.Get(), std::format("{}: {}", magic_enum::enum_name(desc.type), desc.name));
 }

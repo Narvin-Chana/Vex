@@ -63,6 +63,16 @@ struct GraphicsCreateDesc
     // Samplers that need to change at runtime must be bindless samplers.
     std::vector<StaticTextureSampler> staticSamplers;
 
+    // Allocates buffers and textures from large shared memory pages. When disabled, each one gets its own memory instead
+    // (committed resources in DX12). This is slower, but can help when debugging memory issues.
+    bool useCustomResourceAllocator = true;
+
+    // This determines the byte size of the pages from which the memory of all buffers and textures is allocated. A
+    // resource larger than this gets a page of its own. The default should be good for most applications.
+    // A smaller value wastes less memory, but causes more native allocations (some Vulkan drivers only allow 4096).
+    // Must be larger than 0.
+    u64 allocatorPageSize = 256ULL * 1024ULL * 1024ULL;
+
     // Vex uses an internal pool for uploading data to the GPU, these are two parameters exposed to help with tweaking
     // how it behaves. The defaults should be good for most applications.
 

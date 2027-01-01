@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Vex/Core/Types.h>
+
 namespace vex
 {
 
@@ -12,6 +14,10 @@ struct DeviceCreationSettings
     bool enableGPUBasedValidation = false;
     // Enables GPU resources having a name, useful while debugging to recognize a resource.
     bool enableNamedGPUResources = !VEX_SHIPPING;
+    // Resources share large memory pages when enabled, otherwise each resource gets its own memory.
+    bool useCustomResourceAllocator = true;
+    // Byte size of the memory pages from which resources are allocated.
+    u64 allocatorPageSize = 256ULL * 1024ULL * 1024ULL;
 };
 
 // Device settings that can be changed during runtime.

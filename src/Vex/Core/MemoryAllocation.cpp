@@ -77,8 +77,9 @@ std::optional<MemoryRange> MemoryPageInfo::FindFreeSpace(u64 size, u64 alignment
     return std::nullopt;
 }
 
-PageAllocator::PageAllocator(u32 memoryTypeCount)
-    : pageInfos(memoryTypeCount)
+PageAllocator::PageAllocator(u32 memoryTypeCount, u64 defaultPageByteSize)
+    : defaultPageByteSize(defaultPageByteSize)
+    , pageInfos(memoryTypeCount)
 {
 }
 
@@ -90,7 +91,7 @@ PageAllocator::Result PageAllocator::Allocate(u64 size, u64 alignment, u32 memor
     for (auto it = memoryPages.begin(); it != memoryPages.end(); ++it)
     {
         // If page is too small, skip it as there's no chance it will allow us to allocate.
-        if (alignedSize > it->GetFreeSpace())
+        if (defaultPageByteSize == 0 || alignedSize > it->GetFreeSpace())
         {
             continue;
         }
@@ -114,11 +115,11 @@ PageAllocator::Result PageAllocator::Allocate(u64 size, u64 alignment, u32 memor
 
     // No valid page was found, we have to create a new page.
     PageHandle pageHandle = memoryPages.AllocateElement(
-        MemoryPageInfo(memoryTypeIndex, std::max(alignedSize, MemoryPageInfo::DefaultPageByteSize)));
+        MemoryPageInfo(memoryTypeIndex, std::max(alignedSize, defaultPageByteSize)));
 #if !VEX_SHIPPING
     VEX_LOG(Verbose,
             "Allocated new page: size {} alignment {}!",
-            std::max(alignedSize, MemoryPageInfo::DefaultPageByteSize),
+            std::max(alignedSize, defaultPageByteSize),
             alignment);
 #endif
 
@@ -166,7 +167,7 @@ bool PageAllocator::Free(const Allocation& allocation)
 
     // If the page is a non-default sized page and was completely freed up (this was the last resource inside the
     // page), we can delete it.
-    if (page.GetByteSize() != page.DefaultPageByteSize && page.GetFreeSpace() == page.GetByteSize())
+    if (page.GetByteSize() != defaultPageByteSize && page.GetFreeSpace() == page.GetByteSize())
     {
 #if !VEX_SHIPPING
         VEX_LOG(Verbose, "Freed page: size {}", page.GetByteSize());
