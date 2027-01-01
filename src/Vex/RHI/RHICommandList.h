@@ -109,10 +109,7 @@ public:
     void ResolveTimestampQueries(RHITimestampQueryPool& queryPool, u32 firstQuery, u32 queryCount);
 
     void BuildBLAS(RHIAccelerationStructure& as, RHIBuffer& scratchBuffer);
-    void BuildTLAS(RHIAccelerationStructure& as,
-                   RHIBuffer& scratchBuffer,
-                   RHIBuffer& uploadBuffer,
-                   const RHITLASBuildDesc& desc);
+    void BuildTLAS(RHIAccelerationStructure& as, RHIBuffer& scratchBuffer, const RHITLASBuildDesc& desc);
 
     // Copies the whole texture data from src to dst. These textures should have the same size, mips, slice, type,
     // format, etc...

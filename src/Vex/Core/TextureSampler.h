@@ -1,9 +1,8 @@
 #pragma once
 
+#include <Vex/Core/GraphicsPipeline.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/Hash.h>
-
-#include <Vex/Core/GraphicsPipeline.h>
 
 namespace vex
 {

@@ -23,9 +23,6 @@ public:
     NonNullPtr<VkGPUContext> ctx;
     ::vk::UniqueBuffer buffer;
     std::optional<::vk::AccelerationStructureKHR> accelerationStructure;
-#if !VEX_USE_CUSTOM_RESOURCE_ALLOCATOR
-    ::vk::UniqueDeviceMemory memory;
-#endif
 };
 
 } // namespace vex::vk

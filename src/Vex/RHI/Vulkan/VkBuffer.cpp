@@ -77,31 +77,13 @@ VkBuffer::VkBuffer(NonNullPtr<VkGPUContext> ctx, RHIAllocator& allocator, const 
         reqs.alignment = std::max<u64>(reqs.alignment, ctx->physicalDevice->GetMinASScratchAlignment());
     }
 
-#if VEX_USE_CUSTOM_RESOURCE_ALLOCATOR
     auto [memory, newAllocation] = allocator.Impl().AllocateResource(desc.memoryLocality, reqs);
     allocation = newAllocation;
     VEX_VK_CHECK << ctx->device->bindBufferMemory(*buffer, memory, allocation.memoryRange.offset);
-#else
-    // TODO(https://trello.com/c/4CKvUpd2): Fix the non-custom allocator buffer codepath for VkBuffers.
-    ::vk::MemoryPropertyFlags memPropFlags = AllocatorUtils::GetMemoryPropsFromLocality(desc.memoryLocality);
-    memory = VEX_VK_CHECK <<= ctx->device->allocateMemoryUnique(
-        { .allocationSize = reqs.size,
-          .memoryTypeIndex = AllocatorUtils::GetBestSuitedMemoryTypeIndex(ctx->physicalDevice->physicalDevice,
-                                                                          reqs.memoryTypeBits,
-                                                                          memPropFlags) });
-
-    SetDebugName(*ctx, *memory, std::format("Memory: {}", desc.name).c_str());
-    VEX_VK_CHECK << ctx->device->bindBufferMemory(*buffer, *memory, 0);
-#endif
 
     if (IsMappable())
     {
-#if VEX_USE_CUSTOM_RESOURCE_ALLOCATOR
         mappedData = allocator.Impl().GetMappedDataFromAllocation(allocation);
-#else
-        void* ptr = VEX_VK_CHECK <<= ctx->device->mapMemory(*memory, 0, VK_WHOLE_SIZE);
-        mappedData = { static_cast<byte*>(ptr), desc.byteSize };
-#endif
     }
 
     SetDebugName(*ctx, *buffer, std::format("Buffer: {}", desc.name).c_str());

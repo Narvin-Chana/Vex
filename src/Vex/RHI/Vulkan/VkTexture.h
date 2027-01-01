@@ -52,11 +52,6 @@ public:
     NonNullPtr<VkGPUContext> ctx;
 
     bool isBackBuffer;
-#if !VEX_USE_CUSTOM_RESOURCE_ALLOCATOR
-    // Only valid if type == UniqueImage.
-    // Order is important, destroy the memory AFTER the image!
-    ::vk::UniqueDeviceMemory memory;
-#endif
     std::variant<::vk::Image, ::vk::UniqueImage> image;
 };
 

@@ -33,6 +33,10 @@ namespace vex::dx12
 namespace CommandList_Internal
 {
 
+static_assert(TextureUtil::MipAlignment % D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT == 0);
+static_assert(TextureUtil::SliceAlignment % D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT == 0);
+static_assert(TextureUtil::RowPitchAlignment % D3D12_TEXTURE_DATA_PITCH_ALIGNMENT == 0);
+
 struct DX12BufferTextureCopyDesc
 {
     D3D12_TEXTURE_COPY_LOCATION bufferLoc;
@@ -798,13 +802,11 @@ void RHICommandList::BuildBLAS(RHIAccelerationStructure& as, RHIBuffer& scratchB
     self.commandList->BuildRaytracingAccelerationStructure(&buildDesc, 0, nullptr);
 }
 
-void RHICommandList::BuildTLAS(RHIAccelerationStructure& as,
-                               RHIBuffer& scratchBuffer,
-                               RHIBuffer& uploadBuffer,
-                               const RHITLASBuildDesc& desc)
+void RHICommandList::BuildTLAS(RHIAccelerationStructure& as, RHIBuffer& scratchBuffer, const RHITLASBuildDesc& desc)
 {
     auto& self = Impl();
     VEX_ASSERT(as.GetDesc().type == ASType::TopLevel, "Invalid Acceleration Structure type...");
+    VEX_ASSERT(desc.instanceBuffer);
 
     D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_DESC buildDesc = {};
     buildDesc.Inputs = D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS{
@@ -812,7 +814,7 @@ void RHICommandList::BuildTLAS(RHIAccelerationStructure& as,
         .Flags = dx12::ASBuildFlagsToDX12ASBuildFlags(as.GetDesc().buildFlags),
         .NumDescs = static_cast<u32>(desc.instances.size()),
         .DescsLayout = D3D12_ELEMENTS_LAYOUT_ARRAY,
-        .InstanceDescs = uploadBuffer.Impl().GetGPUVirtualAddress(),
+        .InstanceDescs = desc.instanceBuffer->buffer->Impl().GetGPUVirtualAddress() + desc.instanceBuffer->byteOffset,
     };
     buildDesc.ScratchAccelerationStructureData = scratchBuffer.Impl().GetGPUVirtualAddress();
     buildDesc.DestAccelerationStructureData = as.GetRHIBuffer().Impl().GetGPUVirtualAddress();

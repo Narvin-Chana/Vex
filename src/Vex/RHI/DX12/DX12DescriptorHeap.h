@@ -93,12 +93,10 @@ private:
         heapDesc.NodeMask = 0;
         chk << ctx->device->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&heap));
 
-        SetDebugName(*ctx,
-                     heap.Get(),
-                     std::format("DescriptorHeap: {} {} ({})",
-                                 name,
-                                 magic_enum::enum_name(Type),
-                                 magic_enum::enum_name(Flags)));
+        SetDebugName(
+            *ctx,
+            heap.Get(),
+            std::format("DescriptorHeap: {} {} ({})", name, magic_enum::enum_name(Type), magic_enum::enum_name(Flags)));
         return heap;
     }
 

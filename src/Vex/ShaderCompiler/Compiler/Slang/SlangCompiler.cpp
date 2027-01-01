@@ -10,7 +10,6 @@
 #include <Vex/ShaderCompiler/ShaderCompilerSettings.h>
 #include <Vex/ShaderCompiler/ShaderKey.h>
 
-
 namespace vex::sc
 {
 

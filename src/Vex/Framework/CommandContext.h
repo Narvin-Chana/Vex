@@ -25,6 +25,7 @@
 
 namespace vex
 {
+class UploadAllocator;
 struct TraceRaysDesc;
 struct RayTracingShaderCollection;
 
@@ -235,11 +236,6 @@ private:
     void EnqueueGlobalBarrier(const GlobalBarrier& globalBarrier);
     void EnqueueBufferBarrier(const AccessScope& src, const AccessScope& dst);
 
-    // Creates a temporary staging buffer that will be destroyed once the command context is done executing.
-    Buffer CreateTemporaryStagingBuffer(const std::string& name,
-                                        u64 byteSize,
-                                        Flags<BufferUsage> additionalUsages = BufferUsage::None);
-
     // Creates a temporary buffer that will be destroyed once the command context is done executing.
     Buffer CreateTemporaryBuffer(const BufferDesc& desc);
 
@@ -266,7 +262,9 @@ private:
     NonNullPtr<Graphics> graphics;
     MovablePtr<RHICommandList> cmdList;
 
-    // Temporary resources (eg: staging resources) that will be marked for destruction once this command list is
+    std::unique_ptr<UploadAllocator> uploadAllocator;
+
+    // Temporary resources (eg: scratch buffers) that will be marked for destruction once this command list is
     // submitted.
     std::vector<Buffer> temporaryBuffers;
     std::vector<Texture> temporaryTextures;

@@ -4,9 +4,8 @@
 #include <string>
 #include <vector>
 
-#include <Vex/Core/Types.h>
-
 #include <Vex/Core/ShaderView.h>
+#include <Vex/Core/Types.h>
 
 namespace vex
 {

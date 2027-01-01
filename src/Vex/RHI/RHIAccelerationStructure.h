@@ -48,7 +48,7 @@ struct RHITLASInstanceDesc
 // RHI version of TLASBuildDesc
 struct RHITLASBuildDesc
 {
-    RHIBuffer* instanceBuffer = nullptr;
+    std::optional<RHIBufferRange> instanceBuffer;
     Span<const RHITLASInstanceDesc> instances;
 };
 

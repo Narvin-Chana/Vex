@@ -22,8 +22,8 @@ public:
 #pragma endregion
 
 protected:
-    explicit RHIAllocator(u32 memoryTypeCount)
-        : pageAllocator(memoryTypeCount)
+    RHIAllocator(u32 memoryTypeCount, u64 pageByteSize)
+        : pageAllocator(memoryTypeCount, pageByteSize)
     {
     }
 

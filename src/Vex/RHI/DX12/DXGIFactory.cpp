@@ -3,9 +3,8 @@
 
 #include "DXGIFactory.h"
 
-#include <Vex/Core/Utility/WString.h>
-
 #include <Vex/Core/Platform/Windows/HRChecker.h>
+#include <Vex/Core/Utility/WString.h>
 
 namespace vex::dx12
 {

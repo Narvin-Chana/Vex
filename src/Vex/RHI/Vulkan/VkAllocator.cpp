@@ -67,7 +67,8 @@ bool IsMemoryTypeIndexMappable(::vk::PhysicalDevice device, u32 memoryTypeIndex)
 } // namespace AllocatorUtils
 
 VkAllocator::VkAllocator(NonNullPtr<VkGPUContext> ctx)
-    : RHIAllocator(ctx->physicalDevice->physicalDevice.getMemoryProperties().memoryTypeCount)
+    : RHIAllocator(ctx->physicalDevice->physicalDevice.getMemoryProperties().memoryTypeCount,
+                   ctx->settings->creation.useCustomResourceAllocator ? ctx->settings->creation.allocatorPageSize : 0)
     , ctx{ ctx }
 {
     memoryPagesByType.resize(ctx->physicalDevice->physicalDevice.getMemoryProperties().memoryTypeCount);
@@ -129,12 +130,11 @@ void VkAllocator::CreatePage(const Allocation& allocation)
         ptr = VEX_VK_CHECK <<= ctx->device->mapMemory(allocatedMemory, 0, VK_WHOLE_SIZE);
     }
 
-    SetDebugName(*ctx,
-                 allocatedMemory,
-                 std::format("Allocated Memory Page (type: {}, handle: {})",
-                             memoryTypeIndex,
-                             allocation.pageHandle.GetIndex())
-                     .c_str());
+    SetDebugName(
+        *ctx,
+        allocatedMemory,
+        std::format("Allocated Memory Page (type: {}, handle: {})", memoryTypeIndex, allocation.pageHandle.GetIndex())
+            .c_str());
 
     memoryPagesByType[memoryTypeIndex].insert_or_assign(
         allocation.pageHandle,

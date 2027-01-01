@@ -512,22 +512,6 @@ TextureSubresource TextureSubresource::Resolve(const TextureDesc& desc) const
     };
 }
 
-std::tuple<u32, u32, u32> TextureRegion::GetExtents(const TextureDesc& desc, u16 mip) const
-{
-    return { extent.GetWidth(desc, mip), extent.GetHeight(desc, mip), extent.GetDepth(desc, mip) };
-}
-
-TextureRegion TextureRegion::AllMips(Flags<TextureAspect> aspect)
-{
-    // Defaults will specify all mips and all slices.
-    return TextureRegion{ .subresource{ .aspect = aspect } };
-}
-
-TextureRegion TextureRegion::SingleMip(u16 mipIndex, Flags<TextureAspect> aspect)
-{
-    return TextureRegion{ .subresource = { .startMip = mipIndex, .mipCount = 1, .aspect = aspect } };
-}
-
 u32 TextureExtent3D::GetWidth(const TextureDesc& desc, u16 mipIndex) const
 {
     VEX_CHECK(mipIndex < desc.mips, "Cannot obtain the size of a mip that this texture does not possess.");

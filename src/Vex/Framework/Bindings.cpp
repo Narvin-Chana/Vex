@@ -19,12 +19,13 @@ void ValidateVertexBufferBinding(const VertexBufferBinding& binding)
     ValidationUtil::ValidateBufferRegion(desc, binding.region);
 
     const u64 byteSize = binding.region.GetByteSize(desc);
-    VEX_CHECK(binding.strideByteSize > 0 && byteSize >= binding.strideByteSize,
-              "Invalid binding for vertex buffer \"{}\": The region ({} bytes) must contain at least one vertex, with a "
-              "non-zero stride ({} bytes).",
-              desc.name,
-              byteSize,
-              binding.strideByteSize);
+    VEX_CHECK(
+        binding.strideByteSize > 0 && byteSize >= binding.strideByteSize,
+        "Invalid binding for vertex buffer \"{}\": The region ({} bytes) must contain at least one vertex, with a "
+        "non-zero stride ({} bytes).",
+        desc.name,
+        byteSize,
+        binding.strideByteSize);
 }
 
 void ValidateIndexBufferBinding(const IndexBufferBinding& binding)

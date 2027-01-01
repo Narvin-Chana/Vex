@@ -665,10 +665,7 @@ void RHICommandList::BuildBLAS(RHIAccelerationStructure& as, RHIBuffer& scratchB
     self.commandBuffer->buildAccelerationStructuresKHR({ asBuildInfo }, { as.Impl().ranges.data() });
 }
 
-void RHICommandList::BuildTLAS(RHIAccelerationStructure& as,
-                               RHIBuffer& scratchBuffer,
-                               RHIBuffer& uploadBuffer,
-                               const RHITLASBuildDesc& desc)
+void RHICommandList::BuildTLAS(RHIAccelerationStructure& as, RHIBuffer& scratchBuffer, const RHITLASBuildDesc& desc)
 {
     auto& self = Impl();
     ::vk::AccelerationStructureBuildGeometryInfoKHR asBuildInfo{

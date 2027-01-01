@@ -11,8 +11,29 @@
 namespace vex::dx12
 {
 
+namespace Allocator_Internal
+{
+
+static D3D12_HEAP_TYPE HeapTypeToDX12HeapType(HeapType heapType)
+{
+    switch (heapType)
+    {
+    case HeapType::GPUOnly:
+        return D3D12_HEAP_TYPE_DEFAULT;
+    case HeapType::CPURead:
+        return D3D12_HEAP_TYPE_READBACK;
+    case HeapType::CPUWrite:
+        return D3D12_HEAP_TYPE_UPLOAD;
+    default:
+        VEX_LOG(Fatal, "Unsupported HeapType!");
+    }
+    std::unreachable();
+}
+
+} // namespace Allocator_Internal
+
 DX12Allocator::DX12Allocator(NonNullPtr<DX12GPUContext> ctx)
-    : RHIAllocator(magic_enum::enum_count<HeapType>())
+    : RHIAllocator(magic_enum::enum_count<HeapType>(), ctx->settings->creation.allocatorPageSize)
     , ctx(ctx)
 {
 }
@@ -24,6 +45,22 @@ Allocation DX12Allocator::AllocateResource(ComPtr<ID3D12Resource>& resource,
                                            D3D12_BARRIER_LAYOUT initialLayout,
                                            const std::optional<D3D12_CLEAR_VALUE>& optionalClearValue)
 {
+    if (!ctx->settings->creation.useCustomResourceAllocator)
+    {
+        const CD3DX12_HEAP_PROPERTIES heapProps{ Allocator_Internal::HeapTypeToDX12HeapType(heapType) };
+        chk << ctx->device->CreateCommittedResource3(
+            &heapProps,
+            D3D12_HEAP_FLAG_NONE,
+            &resourceDesc,
+            initialLayout,
+            optionalClearValue.has_value() ? &optionalClearValue.value() : nullptr,
+            nullptr,
+            0,
+            nullptr,
+            IID_PPV_ARGS(&resource));
+        return {};
+    }
+
     // Query device for the byte size and alignment of the resource.
     // We cannot compute this ourselves as this depends on hardware/vendors.
     D3D12_RESOURCE_ALLOCATION_INFO allocInfo =
@@ -110,21 +147,10 @@ void DX12Allocator::CreatePage(const Allocation& allocation)
     u64 heapAlignment = D3D12_DEFAULT_RESOURCE_PLACEMENT_ALIGNMENT;
     D3D12_HEAP_FLAGS heapFlags = D3D12_HEAP_FLAG_CREATE_NOT_ZEROED | D3D12_HEAP_FLAG_ALLOW_ALL_BUFFERS_AND_TEXTURES;
 
-    CD3DX12_HEAP_DESC heapDesc;
-    switch (heapType)
-    {
-    case HeapType::GPUOnly:
-        heapDesc = CD3DX12_HEAP_DESC(pageByteSize, D3D12_HEAP_TYPE_DEFAULT, heapAlignment, heapFlags);
-        break;
-    case HeapType::CPURead:
-        heapDesc = CD3DX12_HEAP_DESC(pageByteSize, D3D12_HEAP_TYPE_READBACK, heapAlignment, heapFlags);
-        break;
-    case HeapType::CPUWrite:
-        heapDesc = CD3DX12_HEAP_DESC(pageByteSize, D3D12_HEAP_TYPE_UPLOAD, heapAlignment, heapFlags);
-        break;
-    default:
-        VEX_LOG(Fatal, "Unsupported HeapType!");
-    }
+    const CD3DX12_HEAP_DESC heapDesc(pageByteSize,
+                                     Allocator_Internal::HeapTypeToDX12HeapType(heapType),
+                                     heapAlignment,
+                                     heapFlags);
 
     chk << ctx->device->CreateHeap(&heapDesc, IID_PPV_ARGS(&heap));
     SetDebugName(*ctx, heap.Get(), std::format("AllocatorHeap: {}", magic_enum::enum_name(heapType)));
@@ -141,6 +167,12 @@ void RHIAllocator::FreeResource(const Allocation& allocation)
     // Overlap debug requires leaking all resources.
     return;
 #endif
+
+    // Committed resources own their memory.
+    if (allocation.pageHandle == GInvalidPageHandle)
+    {
+        return;
+    }
 
     // Frees the underlying range, no api calls will be made if no page needs destroying, making this super fast!
     if (pageAllocator.Free(allocation))

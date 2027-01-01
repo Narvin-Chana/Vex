@@ -238,9 +238,8 @@ void VkRHI::AddWait(std::vector<::vk::SemaphoreSubmitInfo>& waitSemaphores, cons
         return;
     }
 
-    waitSemaphores.push_back({ .semaphore = semaphore,
-                               .value = wait.value,
-                               .stageMask = ::vk::PipelineStageFlagBits2::eAllCommands });
+    waitSemaphores.push_back(
+        { .semaphore = semaphore, .value = wait.value, .stageMask = ::vk::PipelineStageFlagBits2::eAllCommands });
 }
 
 SyncToken VkRHI::SubmitToQueue(QueueType queueType,

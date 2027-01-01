@@ -30,7 +30,7 @@ public:
     {
     }
     NonNullPtr(const std::unique_ptr<T>& uniquePtr)
-    : ptr(uniquePtr.get())
+        : ptr(uniquePtr.get())
     {
         VEX_ASSERT(ptr, "NonNullPtr was passed a nullptr!");
     }

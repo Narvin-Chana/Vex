@@ -11,6 +11,7 @@
 #include <Vex/Framework/CommandListPool.h>
 #include <Vex/Framework/PipelineStateCache.h>
 #include <Vex/Framework/TimestampQueryPool.h>
+#include <Vex/Framework/UploadPool.h>
 #include <Vex/Framework/Utility/Validation.h>
 #include <VexMacros.h>
 
@@ -88,7 +89,9 @@ static CreateRHIDesc MakeRHIDesc(const GraphicsCreateDesc& desc)
         .windowHandle = desc.platformWindow.windowHandle,
         .creation = { .enableGPUDebugLayer = desc.enableGPUDebugLayer,
                       .enableGPUBasedValidation = desc.enableGPUBasedValidation,
-                      .enableNamedGPUResources = desc.enableNamedGPUResources },
+                      .enableNamedGPUResources = desc.enableNamedGPUResources,
+                      .useCustomResourceAllocator = desc.useCustomResourceAllocator,
+                      .allocatorPageSize = desc.allocatorPageSize },
         .specifiedDevice = desc.specifiedDevice,
         .staticSamplers = desc.staticSamplers,
     };
@@ -139,6 +142,8 @@ Graphics::Graphics(const GraphicsCreateDesc& desc)
     psCache = std::make_unique<PipelineStateCache>(*rhi);
 
     queryPool = std::make_unique<TimestampQueryPool>(*rhi);
+
+    uploadPool = std::make_unique<UploadPool>(*rhi, desc.uploadPoolPageSize, desc.uploadPoolPageIdleTime);
 
     if (desc.useSwapChain)
     {
@@ -425,6 +430,8 @@ InlineVector<SyncToken, QueueTypes::Count> Graphics::Submit(Span<CommandContext>
         queryPool->UpdateSyncTokens(*ctxToken, ctx.timestampQueries);
         ctx.timestampQueries.clear();
 
+        ctx.uploadAllocator->OnSubmit(*ctxToken);
+
         for (const Buffer& buffer : ctx.temporaryBuffers)
         {
             if (!buffer.handle.IsValid())
@@ -633,6 +640,8 @@ void Graphics::Cleanup()
     ExecuteCPUWork();
     // Reclaim all finished command lists.
     commandPool->ReclaimCommandLists();
+    // Reclaim all finished upload pool pages.
+    uploadPool->ReclaimPages();
 }
 
 RHITexture& Graphics::GetRHITexture(TextureHandle textureHandle)
