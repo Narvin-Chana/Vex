@@ -216,7 +216,7 @@ const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupTLASBuil
         .geometryType = ::vk::GeometryTypeKHR::eInstances,
         .geometry = {
             .instances = {
-                .data = { desc.instanceBuffer->Impl().GetDeviceAddress() }
+                .data = { desc.instanceBuffer->buffer->Impl().GetDeviceAddress() + desc.instanceBuffer->byteOffset }
             },
         },
     });

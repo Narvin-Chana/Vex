@@ -7,12 +7,13 @@ add_library(VexFramework OBJECT
     PipelineStateKey.cpp
     RenderingDesc.cpp
     Utility/AccessUtils.cpp
-        Utility/ResourceBindingUtils.cpp
+    Utility/ResourceBindingUtils.cpp
     ResourceHandles.cpp
     ResourceReadbackContext.cpp
-        TimestampQueryPool.cpp
+    TimestampQueryPool.cpp
     Utility/UniqueResource.cpp
-        Utility/Validation.cpp
+    Utility/Validation.cpp
+    UploadPool.cpp
 )
 vex_setup_module(VexFramework
     MODULES VexCore VexRHI

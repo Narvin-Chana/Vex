@@ -667,7 +667,6 @@ void RHICommandList::BuildBLAS(RHIAccelerationStructure& as, RHIBuffer& scratchB
 
 void RHICommandList::BuildTLAS(RHIAccelerationStructure& as,
                                RHIBuffer& scratchBuffer,
-                               RHIBuffer& uploadBuffer,
                                const RHITLASBuildDesc& desc)
 {
     auto& self = Impl();

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <chrono>
 #include <expected>
 #include <functional>
 #include <memory>
@@ -28,6 +29,7 @@
 
 namespace vex
 {
+class UploadPool;
 class TextureReadbackContext;
 class CommandContext;
 class CommandListPool;
@@ -60,6 +62,19 @@ struct GraphicsCreateDesc
     // Static samplers are fixed at creation, the register number used in shaders is the index in this vector.
     // Samplers that need to change at runtime must be bindless samplers.
     std::vector<StaticTextureSampler> staticSamplers;
+
+    // Vex uses an internal pool for uploading data to the GPU, these are two parameters exposed to help with tweaking
+    // how it behaves. The defaults should be good for most applications.
+
+    // This determines the byte size per page inside the upload pool. Must be larger than 0.
+    // A smaller value means slightly less memory usage, but more expensive allocations.
+    // A larger value means slightly more memory usage, but cheaper allocations.
+    u64 uploadPoolPageSize = 4ULL * 1024ULL * 1024ULL;
+
+    // This determines how long an available page can remain idle before it is freed. A value of 0 never frees them.
+    // A smaller value means slightly less memory usage, but more expensive allocations.
+    // A larger value means slightly more memory usage, but cheaper allocations.
+    std::chrono::milliseconds uploadPoolPageIdleTime = std::chrono::milliseconds{ 1000 };
 };
 
 class Graphics
@@ -125,7 +140,8 @@ public:
 
     // Allows you to submit the command contexts to the GPU, receiving a SyncToken which can be optionally used to track
     // work completion.
-    InlineVector<SyncToken, QueueTypes::Count> Submit(Span<CommandContext> commandContexts, Span<const SyncToken> dependencies = {});
+    InlineVector<SyncToken, QueueTypes::Count> Submit(Span<CommandContext> commandContexts,
+                                                      Span<const SyncToken> dependencies = {});
 
     // Has the passed-in sync token been executed on the GPU yet?
     [[nodiscard]] bool IsTokenComplete(const SyncToken& token) const;
@@ -225,6 +241,8 @@ private:
     std::unique_ptr<RHISwapChain> swapChain;
 
     std::unique_ptr<TimestampQueryPool> queryPool;
+
+    std::unique_ptr<UploadPool> uploadPool;
 
     struct TextureResourceEntry
     {

@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <ranges>
 
 #include <Vex/Core/AccelerationStructure.h>
 #include <Vex/Core/DrawHelpers.h>
@@ -13,6 +12,7 @@
 #include <Vex/Framework/Graphics.h>
 #include <Vex/Framework/PipelineStateCache.h>
 #include <Vex/Framework/TimestampQueryPool.h>
+#include <Vex/Framework/UploadPool.h>
 #include <Vex/Framework/Utility/AccessUtils.h>
 #include <Vex/Framework/Utility/ResourceBindingUtils.h>
 #include <Vex/Framework/Utility/Validation.h>
@@ -24,11 +24,8 @@
 #include <Vex/RHI/RHIBindings.h>
 #include <Vex/RHI/RHIBuffer.h>
 #include <Vex/RHI/RHICommandList.h>
-#include <Vex/RHI/RHIObject.h>
 #include <Vex/RHI/RHIPhysicalDevice.h>
 #include <Vex/RHI/RHIPipelineState.h>
-#include <Vex/RHI/RHIResourceLayout.h>
-#include <Vex/RHI/RHITexture.h>
 #include <Vex/RHI/RHITextureView.h>
 
 namespace vex
@@ -39,14 +36,19 @@ namespace CommandContext_Internal
 
 static constexpr TextureRegion FullTexture = TextureRegion::AllMips();
 
+// Fixed by both the D3D12 and Vulkan specifications.
+static constexpr u64 ASTransformAlignment = 16;
+static constexpr u64 ASInstanceAlignment = 16;
+static constexpr u64 ASAABBAlignment = 8;
+
 static std::vector<BufferTextureCopyDesc> GetBufferTextureCopyDescFromTextureRegions(
-    const TextureDesc& desc, const Span<const TextureRegion> regions)
+    const TextureDesc& desc, const Span<const TextureRegion> regions, u64 baseOffset = 0)
 {
     std::vector<BufferTextureCopyDesc> copyDescs;
     copyDescs.reserve(regions.size());
 
     const float bytesPerPixel = TextureUtil::GetPixelByteSizeFromFormat(desc.format);
-    u64 stagingBufferOffset = 0;
+    u64 stagingBufferOffset = baseOffset;
 
     for (const TextureRegion& region : regions)
     {
@@ -117,6 +119,7 @@ static RenderTargetState CreateRenderTargetState(const RHIDrawResources& rhiDraw
 CommandContext::CommandContext(NonNullPtr<Graphics> graphics, NonNullPtr<RHICommandList> cmdList)
     : graphics(graphics)
     , cmdList(cmdList)
+    , uploadAllocator(std::make_unique<UploadAllocator>(*graphics->uploadPool))
 {
     cmdList->Open();
     SetDescriptorPool();
@@ -328,7 +331,8 @@ void CommandContext::GenerateMips(const Texture& texture, bool isSRGB, const Tex
               "Mip Generation must take into account all slices.");
     VEX_CHECK(desc.mips > 1,
               "The texture must have more than at least 1 mip in order to have the other mips generated.");
-    VEX_CHECK(subresource.GetMipCount(desc) > 1, "You must generate at least one mip (this means having a mip count > 1).");
+    VEX_CHECK(subresource.GetMipCount(desc) > 1,
+              "You must generate at least one mip (this means having a mip count > 1).");
     VEX_CHECK(subresource.startMip < desc.mips,
               "The startMip index must be smaller than the last mip in order to have the other mips generated.");
 
@@ -557,9 +561,9 @@ void CommandContext::Copy(const Texture& source, const Buffer& destination)
 
 void CommandContext::Copy(const Texture& source,
                           const Buffer& destination,
-                          Span<const BufferTextureCopyDesc> bufferToTextureCopyDescriptions)
+                          Span<const BufferTextureCopyDesc> bufferToTextureCopyDescs)
 {
-    for (const auto& copyDesc : bufferToTextureCopyDescriptions)
+    for (const auto& copyDesc : bufferToTextureCopyDescs)
     {
         ValidationUtil::ValidateBufferTextureCopyDesc(destination.GetDesc(), source.GetDesc(), copyDesc);
     }
@@ -568,7 +572,7 @@ void CommandContext::Copy(const Texture& source,
 
     RHITexture& sourceRHI = graphics->GetRHITexture(source.handle);
     RHIBuffer& destinationRHI = graphics->GetRHIBuffer(destination.handle);
-    cmdList->Copy(sourceRHI, destinationRHI, bufferToTextureCopyDescriptions);
+    cmdList->Copy(sourceRHI, destinationRHI, bufferToTextureCopyDescs);
 }
 
 void CommandContext::EnqueueDataUpload(const Buffer& buffer, Span<const byte> data, const BufferRegion& region)
@@ -585,12 +589,16 @@ void CommandContext::EnqueueDataUpload(const Buffer& buffer, Span<const byte> da
     ValidationUtil::ValidateBufferRegion(buffer.GetDesc(), region);
 
     const u64 uploadByteSize = region.GetByteSize(buffer.GetDesc());
+    VEX_CHECK(uploadByteSize != 0,
+              "Cannot upload to buffer \"{}\": The region size cannot be zero.",
+              buffer.GetDesc().name);
     VEX_CHECK(data.size_bytes() >= uploadByteSize,
               "Cannot upload to buffer \"{}\": The passed in data ({} bytes) is smaller than the upload region ({} "
               "bytes).",
               buffer.GetDesc().name,
               data.size_bytes(),
               uploadByteSize);
+
     const Span uploadData{ data.begin(), data.begin() + uploadByteSize };
 
     if (buffer.GetDesc().memoryLocality == ResourceMemoryLocality::CPUWrite)
@@ -600,18 +608,19 @@ void CommandContext::EnqueueDataUpload(const Buffer& buffer, Span<const byte> da
         return;
     }
 
-    Buffer stagingBuffer = CreateTemporaryStagingBuffer(buffer.GetDesc().name, uploadByteSize);
+    // No alignment necessary for buffers, we can tightly pack everything.
+    static constexpr u64 BufferUploadAlignment = 1;
 
-    RHIBuffer& rhiStagingBuffer = graphics->GetRHIBuffer(stagingBuffer.handle);
-    MappedMemory(rhiStagingBuffer.GetMappedData()).WriteData(uploadData);
+    // Allocate a section from the upload allocator.
+    UploadAllocation upload = uploadAllocator->Allocate(uploadByteSize, BufferUploadAlignment);
+    MappedMemory(upload.data).WriteData(uploadData);
 
-    Copy(stagingBuffer,
-         buffer,
-         BufferCopyDesc{
-             .srcOffset = 0,
-             .dstOffset = region.byteOffset,
-             .byteSize = uploadByteSize,
-         });
+    FlushBarriers();
+    cmdList->Copy(*upload.range.buffer,
+                  graphics->GetRHIBuffer(buffer.handle),
+                  BufferCopyDesc{ .srcOffset = upload.range.byteOffset,
+                                  .dstOffset = region.byteOffset,
+                                  .byteSize = uploadByteSize });
 }
 
 BufferReadbackContext CommandContext::EnqueueDataReadback(const Buffer& srcBuffer, const BufferRegion& region)
@@ -664,17 +673,19 @@ void CommandContext::EnqueueDataUpload(const Texture& texture,
 
     // Create aligned staging buffer.
     u64 stagingBufferByteSize = TextureUtil::ComputeAlignedUploadBufferByteSize(desc, textureRegions);
-    Buffer stagingBuffer = CreateTemporaryStagingBuffer(desc.name, stagingBufferByteSize);
-    RHIBuffer& rhiStagingBuffer = graphics->GetRHIBuffer(stagingBuffer.handle);
+    UploadAllocation upload = uploadAllocator->Allocate(stagingBufferByteSize, TextureUtil::MipAlignment);
+    TextureCopyUtil::WriteTextureDataAligned(desc, textureRegions, packedData, upload.data);
 
-    // The staging buffer has to respect the alignment that which Vex uses for uploads.
-    // We suppose however that user data is tightly packed.
-    Span<byte> stagingBufferData = rhiStagingBuffer.GetMappedData();
-    TextureCopyUtil::WriteTextureDataAligned(desc, textureRegions, packedData, stagingBufferData);
-
-    std::vector<BufferTextureCopyDesc> bufferToTexDescs =
-        CommandContext_Internal::GetBufferTextureCopyDescFromTextureRegions(desc, textureRegions);
-    Copy(stagingBuffer, texture, bufferToTexDescs);
+    std::vector<BufferTextureCopyDesc> copyDescs =
+        CommandContext_Internal::GetBufferTextureCopyDescFromTextureRegions(desc,
+                                                                            textureRegions,
+                                                                            upload.range.byteOffset);
+    for (const BufferTextureCopyDesc& copyDesc : copyDescs)
+    {
+        ValidationUtil::ValidateBufferTextureCopyDesc(upload.range.buffer->GetDesc(), desc, copyDesc);
+    }
+    FlushBarriers();
+    cmdList->Copy(*upload.range.buffer, graphics->GetRHITexture(texture.handle), copyDescs);
 }
 
 void CommandContext::EnqueueDataUpload(const Texture& texture,
@@ -770,17 +781,12 @@ void CommandContext::BuildBLAS(const AccelerationStructure& accelerationStructur
         static constexpr u64 TransformMatrixSize = sizeof(float) * 3 * 4;
 
         // Upload transform data.
-        Buffer transformBuffer;
+        std::optional<UploadAllocation> transformUpload;
         if (!transformsToUpload.empty())
         {
-            transformBuffer = CreateTemporaryStagingBuffer(
-                graphics->GetRHIAccelerationStructure(accelerationStructure.handle).GetDesc().name +
-                    "_build_blas_transforms",
-                transformsToUpload.size() * TransformMatrixSize,
-                BufferUsage::BuildAccelerationStructure);
-
-            MappedMemory mappedMemory = graphics->MapResource(transformBuffer);
-            mappedMemory.WriteData(std::as_bytes(std::span(transformsToUpload)));
+            transformUpload = uploadAllocator->Allocate(transformsToUpload.size() * TransformMatrixSize,
+                                                        CommandContext_Internal::ASTransformAlignment);
+            MappedMemory(transformUpload->data).WriteData(std::as_bytes(std::span(transformsToUpload)));
         }
 
         u32 transformIndex = 0;
@@ -821,8 +827,8 @@ void CommandContext::BuildBLAS(const AccelerationStructure& accelerationStructur
             if (blasGeometry.transform.has_value())
             {
                 rhiBLASGeometry.transformBuffer = RHIBufferRange{
-                    .buffer = graphics->GetRHIBuffer(transformBuffer.handle),
-                    .byteOffset = transformIndex * TransformMatrixSize,
+                    .buffer = transformUpload->range.buffer,
+                    .byteOffset = transformUpload->range.byteOffset + transformIndex * TransformMatrixSize,
                     .byteSize = TransformMatrixSize,
                     .strideByteSize = TransformMatrixSize,
                 };
@@ -848,28 +854,21 @@ void CommandContext::BuildBLAS(const AccelerationStructure& accelerationStructur
         }
 
         // Upload AABB data.
-        Buffer aabbBuffer;
-        if (!aabbsToUpload.empty())
-        {
-            aabbBuffer = CreateTemporaryStagingBuffer(
-                graphics->GetRHIAccelerationStructure(accelerationStructure.handle).GetDesc().name + "_build_blas_aabb",
-                aabbsToUpload.size() * sizeof(AABB),
-                BufferUsage::BuildAccelerationStructure);
-
-            MappedMemory mappedMemory = graphics->MapResource(aabbBuffer);
-            mappedMemory.WriteData(std::as_bytes(std::span(aabbsToUpload)));
-        }
+        const UploadAllocation aabbUpload = uploadAllocator->Allocate(aabbsToUpload.size() * sizeof(AABB),
+                                                                      CommandContext_Internal::ASAABBAlignment);
+        MappedMemory(aabbUpload.data).WriteData(std::as_bytes(std::span(aabbsToUpload)));
 
         u32 aabbIndex = 0;
         for (const BLASGeometryDesc& blasGeometry : desc.geometry)
         {
             RHIBLASGeometryDesc rhiBLASGeometry{
-                .aabbBuffer = RHIBufferRange{
-                    .buffer = graphics->GetRHIBuffer(aabbBuffer.handle),
-                    .byteOffset = aabbIndex * sizeof(AABB),
-                    .byteSize = blasGeometry.aabbs.size() * sizeof(AABB),
-                    .strideByteSize = sizeof(AABB),
-                },
+                .aabbBuffer =
+                    RHIBufferRange{
+                        .buffer = aabbUpload.range.buffer,
+                        .byteOffset = aabbUpload.range.byteOffset + aabbIndex * sizeof(AABB),
+                        .byteSize = blasGeometry.aabbs.size() * sizeof(AABB),
+                        .strideByteSize = sizeof(AABB),
+                    },
                 .flags = blasGeometry.flags,
             };
             aabbIndex += blasGeometry.aabbs.size();
@@ -933,12 +932,11 @@ void CommandContext::BuildTLAS(const AccelerationStructure& accelerationStructur
     RHIAccelerationStructure& accelStruct = graphics->GetRHIAccelerationStructure(accelerationStructure.handle);
     std::vector<std::byte> instanceData = accelStruct.GetInstanceBufferData(rhiTLASDesc);
 
-    Buffer instanceBuffer = CreateTemporaryStagingBuffer(accelStruct.GetDesc().name + "_build_tlas_instances",
-                                                         instanceData.size(),
-                                                         BufferUsage::BuildAccelerationStructure);
-    EnqueueDataUpload(instanceBuffer, instanceData);
+    const UploadAllocation instanceUpload =
+        uploadAllocator->Allocate(instanceData.size(), CommandContext_Internal::ASInstanceAlignment);
+    MappedMemory(instanceUpload.data).WriteData(instanceData);
 
-    rhiTLASDesc.instanceBuffer = &graphics->GetRHIBuffer(instanceBuffer.handle);
+    rhiTLASDesc.instanceBuffer = instanceUpload.range;
 
     const RHIAccelerationStructureBuildInfo& buildInfo = accelStruct.SetupTLASBuild(rhiTLASDesc);
     Buffer scratchBuffer = CreateTemporaryBuffer({
@@ -948,10 +946,7 @@ void CommandContext::BuildTLAS(const AccelerationStructure& accelerationStructur
     });
 
     FlushBarriers();
-    cmdList->BuildTLAS(accelStruct,
-                       graphics->GetRHIBuffer(scratchBuffer.handle),
-                       graphics->GetRHIBuffer(instanceBuffer.handle),
-                       rhiTLASDesc);
+    cmdList->BuildTLAS(accelStruct, graphics->GetRHIBuffer(scratchBuffer.handle), rhiTLASDesc);
 }
 
 void CommandContext::RestoreState()
@@ -1079,17 +1074,6 @@ void CommandContext::EnqueueBufferBarrier(const AccessScope& src, const AccessSc
         .srcAccess = src.access,
         .dstAccess = dst.access,
     });
-}
-
-Buffer CommandContext::CreateTemporaryStagingBuffer(const std::string& name,
-                                                    u64 byteSize,
-                                                    Flags<BufferUsage> additionalUsages)
-{
-    const Buffer stagingBuffer =
-        graphics->CreateBuffer(BufferDesc::CreateStagingBufferDesc(name + "_staging", byteSize, additionalUsages));
-    // Schedule a cleanup of the staging buffer.
-    temporaryBuffers.push_back(stagingBuffer);
-    return stagingBuffer;
 }
 
 Buffer CommandContext::CreateTemporaryBuffer(const BufferDesc& desc)
