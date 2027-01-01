@@ -66,6 +66,7 @@ enum class ShaderModel : u8
     SM_6_7,
     SM_6_8,
     SM_6_9,
+    SM_6_10,
 };
 
 struct PhysicalDeviceInfo

@@ -161,13 +161,6 @@ void HelloCubeApplication::Run()
             ctx.SetScissor(0, 0, width, height);
             ctx.SetViewport(0, 0, static_cast<float>(width), static_cast<float>(height));
 
-            // Clear present texture.
-            vex::TextureClearValue clearValue{ .color = { 0.2f, 0.2f, 0.2f, 1 } };
-            ctx.ClearTexture(graphics->GetCurrentPresentTexture(), clearValue);
-
-            // Clear depth texture.
-            ctx.ClearTexture(depthTexture);
-
             vex::DepthStencilState depthStencilState{
                 .depthTestEnabled = true,
                 .depthWriteEnabled = true,
@@ -192,12 +185,16 @@ void HelloCubeApplication::Run()
                 .buffer = indexBuffer,
                 .format = vex::IndexFormat::U32,
             };
-            vex::DepthStencilBinding depthStencilBinding{ .texture = depthTexture };
-
-            // Setup our rendering pass.
+            // Setup our rendering pass, which clears the present and depth textures.
             std::array renderTargets = { vex::RenderTargetBinding{
                 .texture = graphics->GetCurrentPresentTexture(),
+                .loadOp = vex::LoadOp::Clear,
+                .clearValue = vex::TextureClearValue{ .color = { 0.2f, 0.2f, 0.2f, 1 } },
             } };
+            vex::DepthStencilBinding depthStencilBinding{
+                .texture = depthTexture,
+                .depthLoadOp = vex::LoadOp::Clear,
+            };
 
             vex::BindlessHandle vertexBufferHandle = vertexBuffer.GetBindlessStructured<Vertex>();
             vex::BindlessHandle uvGuideHandle = uvGuideTexture.GetBindlessRead();
@@ -213,26 +210,16 @@ void HelloCubeApplication::Run()
                 .currentTime = static_cast<float>(currentTime),
                 .uvGuideHandle = uvGuideHandle,
             };
+            ctx.BeginRendering({ .renderTargets = renderTargets, .depthStencil = &depthStencilBinding });
             {
                 VEX_GPU_SCOPED_EVENT(ctx, "HLSL Cube");
-                ctx.DrawIndexed(hlslDrawDesc,
-                                { .renderTargets = renderTargets,
-                                  .depthStencil = &depthStencilBinding,
-                                  .indexBuffer = indexBufferBinding },
-                                vex::ConstantBinding(data),
-                                {},
-                                IndexCount);
+                ctx.DrawIndexed(hlslDrawDesc, indexBufferBinding, vex::ConstantBinding(data), IndexCount);
             }
             {
                 VEX_GPU_SCOPED_EVENT(ctx, "Slang Cube");
-                ctx.DrawIndexed(slangDrawDesc,
-                                { .renderTargets = renderTargets,
-                                  .depthStencil = &depthStencilBinding,
-                                  .indexBuffer = indexBufferBinding },
-                                vex::ConstantBinding(data),
-                                {},
-                                IndexCount);
+                ctx.DrawIndexed(slangDrawDesc, indexBufferBinding, vex::ConstantBinding(data), IndexCount);
             }
+            ctx.EndRendering();
             graphics->Submit(ctx);
         }
         graphics->Present();

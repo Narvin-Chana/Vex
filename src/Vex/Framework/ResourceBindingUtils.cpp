@@ -43,9 +43,14 @@ RHIDrawResources ResourceBindingUtils::CollectRHIDrawResources(Graphics& graphic
             .sliceCount = rt.depthSliceCount,
             .aspect = TextureAspect::Color,
         };
-        drawResources.renderTargets.push_back(graphics.GetRHIView(
-            rt.texture.handle,
-            TextureViewDesc::Create(rt.texture.GetDesc(), subresource, TextureUsage::RenderTarget, rt.isSRGB)));
+        drawResources.renderTargets.push_back(RHIRenderTarget{
+            .view = graphics.GetRHIView(
+                rt.texture.handle,
+                TextureViewDesc::Create(rt.texture.GetDesc(), subresource, TextureUsage::RenderTarget, rt.isSRGB)),
+            .loadOp = rt.loadOp,
+            .storeOp = rt.storeOp,
+            .clearValue = rt.clearValue.value_or(rt.texture.GetDesc().clearValue),
+        });
     }
     if (depthStencil)
     {
@@ -56,9 +61,23 @@ RHIDrawResources ResourceBindingUtils::CollectRHIDrawResources(Graphics& graphic
             .sliceCount = depthStencil->depthSliceCount,
             .aspect = depthStencil->aspect,
         };
-        drawResources.depthStencil = &graphics.GetRHIView(
-            depthStencil->texture.handle,
-            TextureViewDesc::Create(depthStencil->texture.GetDesc(), subresource, TextureUsage::DepthStencil));
+        const TextureDesc& desc = depthStencil->texture.GetDesc();
+        TextureViewDesc viewDesc = TextureViewDesc::Create(desc, subresource, TextureUsage::DepthStencil);
+        // Aspects which are not bound must be left untouched.
+        const Flags<TextureAspect> boundAspect = subresource.GetAspect(desc);
+        const bool isDepthBound = boundAspect & TextureAspect::Depth;
+        const bool isStencilBound = boundAspect & TextureAspect::Stencil;
+        viewDesc.readOnlyDepth = depthStencil->readOnlyDepth || !isDepthBound;
+        viewDesc.readOnlyStencil =
+            FormatUtil::IsDepthAndStencilFormat(desc.format) && (depthStencil->readOnlyStencil || !isStencilBound);
+        drawResources.depthStencil = RHIDepthStencil{
+            .view = graphics.GetRHIView(depthStencil->texture.handle, viewDesc),
+            .depthLoadOp = isDepthBound ? depthStencil->depthLoadOp : LoadOp::Load,
+            .depthStoreOp = isDepthBound ? depthStencil->depthStoreOp : StoreOp::Store,
+            .stencilLoadOp = isStencilBound ? depthStencil->stencilLoadOp : LoadOp::Load,
+            .stencilStoreOp = isStencilBound ? depthStencil->stencilStoreOp : StoreOp::Store,
+            .clearValue = depthStencil->clearValue.value_or(desc.clearValue),
+        };
     }
     return drawResources;
 }

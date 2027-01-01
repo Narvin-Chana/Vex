@@ -103,6 +103,7 @@ enum class StencilOp : u8
 struct DepthStencilState
 {
     bool depthTestEnabled = false;
+    // Requires depthTestEnabled, otherwise depth is never written.
     bool depthWriteEnabled = false;
     CompareOp depthCompareOp = CompareOp::Always;
     bool depthBoundsTestEnabled = false;

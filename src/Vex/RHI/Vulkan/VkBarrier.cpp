@@ -52,8 +52,6 @@ namespace vex::vk
         return eAllCommands;
     case Blit:
         return eBlit;
-    case Clear:
-        return eClear;
     default:
         VEX_LOG(Fatal, "Unsupported BarrierSync!");
         std::unreachable();
@@ -82,7 +80,7 @@ namespace vex::vk
     case RenderTarget:
         return eColorAttachmentRead | eColorAttachmentWrite;
     case DepthStencilRead:
-        return eDepthStencilAttachmentRead;
+        return eDepthStencilAttachmentRead | eShaderRead;
     case DepthStencilWrite:
         return eDepthStencilAttachmentWrite;
     case DepthStencilReadWrite:

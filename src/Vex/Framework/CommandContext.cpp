@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <functional>
 #include <iterator>
 #include <ranges>
 
@@ -113,14 +112,14 @@ static RenderTargetState CreateRenderTargetState(const RHIDrawResources& rhiDraw
 {
     RenderTargetState rtState;
 
-    for (const NonNullPtr<RHITextureView> renderTarget : rhiDrawRes.renderTargets)
+    for (const RHIRenderTarget& renderTarget : rhiDrawRes.renderTargets)
     {
-        rtState.colorFormats.emplace_back(renderTarget->GetDesc().format, renderTarget->GetDesc().isSRGB);
+        rtState.colorFormats.emplace_back(renderTarget.view->GetDesc().format, renderTarget.view->GetDesc().isSRGB);
     }
 
     if (rhiDrawRes.depthStencil)
     {
-        rtState.depthStencilFormat = rhiDrawRes.depthStencil->GetDesc().format;
+        rtState.depthStencilFormat = rhiDrawRes.depthStencil->view->GetDesc().format;
     }
 
     return rtState;
@@ -165,49 +164,56 @@ void CommandContext::SetScissor(i32 x, i32 y, u32 width, u32 height)
 
 void CommandContext::ClearTexture(const Texture& texture,
                                   const std::optional<TextureClearValue>& textureClearValue,
-                                  const TextureSubresource& subresource,
-                                  Span<const TextureClearRect> clearRects)
+                                  const TextureSubresource& subresource)
 {
     const TextureDesc& desc = texture.GetDesc();
 
-    ValidationUtil::ValidateTextureClear(desc, subresource, clearRects);
+    ValidationUtil::ValidateTextureClear(desc, subresource, GetQueue());
 
-    RHITexture& rhiTexture = graphics->GetRHITexture(texture.handle);
-
-    const auto [dstSync, dstAccess, dstLayout] = cmdList->GetClearTextureBarrierState(desc, clearRects);
-    EnqueueTextureBarrier(texture, subresource, dstSync, dstAccess, dstLayout);
+    EnqueueTextureBarrier(texture, subresource, BarrierSync::Copy, BarrierAccess::CopyDest, TextureLayout::CopyDest);
     FlushBarriers();
 
-    // This is a safe cast, textures can only contain one of the two usages (RT/DS).
-    const TextureUsage usage =
-        static_cast<TextureUsage>((desc.usage & (TextureUsage::RenderTarget | TextureUsage::DepthStencil)).data);
+    cmdList->ClearTexture(graphics->GetRHITexture(texture.handle),
+                          subresource,
+                          textureClearValue.value_or(desc.clearValue));
+}
 
-    std::vector<NonNullPtr<RHITextureView>> mipViews;
-    if (usage != TextureUsage::None)
-    {
-        const bool is3D = desc.type == TextureType::Texture3D;
-        const u16 endMip = subresource.startMip + subresource.GetMipCount(desc);
-        for (u16 mip = subresource.startMip; mip < endMip; ++mip)
-        {
-            const TextureSubresource mipSubresource{
-                .startMip = mip,
-                .mipCount = 1,
-                .startSlice = is3D ? 0u : subresource.startSlice,
-                .sliceCount = is3D ? GTextureAllSlices : subresource.GetSliceCount(desc),
-            };
-            mipViews.push_back(
-                graphics->GetRHIView(texture.handle, TextureViewDesc::Create(desc, mipSubresource, usage)));
-        }
-    }
+void CommandContext::ClearBuffer(const Buffer& buffer, u32 clearValue, const BufferRegion& region)
+{
+    const BufferDesc& desc = buffer.GetDesc();
 
-    TextureClearValue clearValue = textureClearValue.value_or(desc.clearValue);
-    cmdList->ClearTexture(rhiTexture, subresource, usage, mipViews, std::move(clearValue), clearRects);
+    ValidationUtil::ValidateBufferClear(desc, region, GetQueue());
+
+    SynchronizeBufferAccesses(BarrierSync::Copy, BarrierAccess::CopyDest);
+    FlushBarriers();
+
+    cmdList->ClearBuffer(graphics->GetRHIBuffer(buffer.handle), region.Resolve(desc), clearValue);
+}
+
+void CommandContext::BeginRendering(const RenderingDesc& renderingDesc, Span<const ResourceBinding> trackedResources)
+{
+    VEX_CHECK(!currentRenderTargetState, "BeginRendering was called twice without calling EndRendering in between.");
+
+    InferResourceBarriers(BarrierSync::AllGraphics, trackedResources);
+    const RHIDrawResources drawResources = PrepareDrawResources(renderingDesc);
+    FlushBarriers();
+
+    cmdList->BeginRendering(drawResources);
+    currentRenderTargetState = CommandContext_Internal::CreateRenderTargetState(drawResources);
+    isDepthReadOnly = drawResources.depthStencil && drawResources.depthStencil->view->GetDesc().readOnlyDepth;
+    isStencilReadOnly = drawResources.depthStencil && drawResources.depthStencil->view->GetDesc().readOnlyStencil;
+}
+
+void CommandContext::EndRendering()
+{
+    VEX_CHECK(currentRenderTargetState, "EndRendering was called without calling BeginRendering beforehand.");
+
+    cmdList->EndRendering();
+    currentRenderTargetState.reset();
 }
 
 void CommandContext::Draw(const DrawDesc& drawDesc,
-                          const DrawResourceBinding& drawBindings,
                           ConstantBinding constants,
-                          Span<const ResourceBinding> trackedResources,
                           u32 vertexCount,
                           u32 instanceCount,
                           u32 vertexOffset,
@@ -215,56 +221,43 @@ void CommandContext::Draw(const DrawDesc& drawDesc,
 {
     CheckViewportAndScissor();
 
-    auto drawResources = PrepareDrawCall(drawDesc, drawBindings, constants, trackedResources);
-    FlushBarriers();
-    if (!drawResources.has_value())
+    if (!PrepareDrawCall(drawDesc, constants))
     {
         return;
     }
 
-    cmdList->BeginRendering(*drawResources);
     // TODO(https://trello.com/c/IGxuLci9): Validate draw vertex count (eg: versus the currently used vertex buffer
     // size)
     cmdList->Draw(vertexCount, instanceCount, vertexOffset, instanceOffset);
-    cmdList->EndRendering();
 }
 
 void CommandContext::DrawIndexed(const DrawDesc& drawDesc,
-                                 const DrawIndexedResourceBinding& drawBindings,
+                                 const IndexBufferBinding& indexBuffer,
                                  ConstantBinding constants,
-                                 Span<const ResourceBinding> trackedResources,
                                  u32 indexCount,
                                  u32 instanceCount,
                                  u32 indexOffset,
                                  i32 vertexOffset,
                                  u32 instanceOffset)
 {
-    BindingUtil::ValidateIndexBufferBinding(drawBindings.indexBuffer);
+    BindingUtil::ValidateIndexBufferBinding(indexBuffer);
     CheckViewportAndScissor();
 
-    DrawResourceBinding bindings = { .renderTargets = drawBindings.renderTargets,
-                                     .depthStencil = drawBindings.depthStencil };
-    auto drawResources =
-        PrepareDrawCall(drawDesc, bindings, constants, trackedResources, drawBindings.indexBuffer.format);
-    FlushBarriers();
-    if (!drawResources.has_value())
+    if (!PrepareDrawCall(drawDesc, constants, indexBuffer.format))
     {
         return;
     }
 
-    SetIndexBuffer(drawBindings.indexBuffer);
+    SetIndexBuffer(indexBuffer);
 
-    cmdList->BeginRendering(*drawResources);
     // TODO(https://trello.com/c/IGxuLci9): Validate draw index count (eg: versus the currently used index buffer size)
     cmdList->DrawIndexed(indexCount, instanceCount, indexOffset, vertexOffset, instanceOffset);
-    cmdList->EndRendering();
 }
 
 void CommandContext::DrawIndirect()
 {
     CheckViewportAndScissor();
 
-    FlushBarriers();
     VEX_NOT_YET_IMPLEMENTED();
 }
 
@@ -272,7 +265,6 @@ void CommandContext::DrawIndexedIndirect()
 {
     CheckViewportAndScissor();
 
-    FlushBarriers();
     VEX_NOT_YET_IMPLEMENTED();
 }
 
@@ -311,22 +303,17 @@ void CommandContext::DispatchIndirect()
     VEX_NOT_YET_IMPLEMENTED();
 }
 void CommandContext::DispatchMesh(const DispatchMeshDesc& drawDesc,
-                                  const DrawResourceBinding& drawBindings,
                                   const std::array<u32, 3>& groupCount,
-                                  ConstantBinding constants,
-                                  Span<const ResourceBinding> trackedResources)
+                                  ConstantBinding constants)
 {
     CheckViewportAndScissor();
-    auto drawResources = PrepareDispatchMeshCall(drawDesc, drawBindings, constants, trackedResources);
-    FlushBarriers();
-    if (!drawResources.has_value())
+
+    if (!PrepareDispatchMeshCall(drawDesc, constants))
     {
         return;
     }
 
-    cmdList->BeginRendering(*drawResources);
     cmdList->DispatchMesh(groupCount);
-    cmdList->EndRendering();
 }
 
 void CommandContext::TraceRays(const RayTracingShaderCollection& rayTracingShaderCollection,
@@ -1074,28 +1061,13 @@ void CommandContext::BuildTLAS(const AccelerationStructure& accelerationStructur
                        rhiTLASDesc);
 }
 
-void CommandContext::ExecuteInDrawContext(const DrawResourceBinding& drawBindings,
-                                          Span<const ResourceBinding> trackedResources,
-                                          const std::function<void()>& callback)
+void CommandContext::RestoreState()
 {
-    BindingUtil::ValidateDrawResourceBindings(drawBindings, true);
-    InferResourceBarriers(BarrierSync::AllGraphics, trackedResources);
-    BarrierDrawResources(drawBindings, nullptr);
-
-    RHIDrawResources drawResources =
-        ResourceBindingUtils::CollectRHIDrawResources(*graphics, drawBindings.renderTargets, drawBindings.depthStencil);
-    FlushBarriers();
-    cmdList->BeginRendering(drawResources);
-    callback();
-    cmdList->EndRendering();
-
-    // Reset cached states as the callback could have changed the pipeline.
     cmdList->InvalidatePipelineState();
     cachedInputAssembly = {};
     cachedLayoutBound = {};
     SetDescriptorPool();
 
-    // The callback could also have changed the viewport and scissor.
     if (currentViewport)
     {
         const auto [x, y, width, height, minDepth, maxDepth] = *currentViewport;
@@ -1367,31 +1339,67 @@ Buffer CommandContext::CreateTemporaryBuffer(const BufferDesc& desc)
     return buf;
 }
 
-std::optional<RHIDrawResources> CommandContext::PrepareDrawCall(DrawDesc desc,
-                                                                const DrawResourceBinding& drawBindings,
-                                                                const ConstantBinding constants,
-                                                                Span<const ResourceBinding> trackedResources,
-                                                                std::optional<IndexFormat> indexFormat)
+RHIDrawResources CommandContext::PrepareDrawResources(const RenderingDesc& renderingDesc)
 {
-    BindingUtil::ValidateDrawResourceBindings(drawBindings, desc.pixelShader.has_value());
-    InferResourceBarriers(BarrierSync::AllGraphics, trackedResources);
-    BarrierDrawResources(drawBindings, &desc.depthStencilState);
+    BindingUtil::ValidateRenderingDesc(renderingDesc);
 
-    RHIDrawResources drawResources =
-        ResourceBindingUtils::CollectRHIDrawResources(*graphics, drawBindings.renderTargets, drawBindings.depthStencil);
-    desc.colorBlendState.attachments.resize(drawResources.renderTargets.size());
+    for (const RenderTargetBinding& rt : renderingDesc.renderTargets)
+    {
+        EnqueueTextureBarrier(rt.texture,
+                              rt.GetSubresourceForBarrier(),
+                              BarrierSync::RenderTarget,
+                              BarrierAccess::RenderTarget,
+                              TextureLayout::RenderTarget);
+    }
+    if (const DepthStencilBinding* depthStencil = renderingDesc.depthStencil)
+    {
+        const auto EnqueueDepthStencilBarrier = [&](Flags<TextureAspect> aspect, bool isReadOnly)
+        {
+            TextureSubresource subresource = depthStencil->GetSubresourceForBarrier();
+            subresource.aspect = aspect;
+            EnqueueTextureBarrier(depthStencil->texture,
+                                  subresource,
+                                  isReadOnly ? BarrierSync::AllGraphics : BarrierSync::DepthStencil,
+                                  isReadOnly ? BarrierAccess::DepthStencilRead : BarrierAccess::DepthStencilReadWrite,
+                                  isReadOnly ? TextureLayout::DepthStencilRead : TextureLayout::DepthStencilWrite);
+        };
+        const Flags<TextureAspect> boundAspect =
+            depthStencil->GetSubresourceForBarrier().GetAspect(depthStencil->texture.GetDesc());
+        const bool isDepthBound = boundAspect & TextureAspect::Depth;
+        const bool isStencilBound = boundAspect & TextureAspect::Stencil;
+        if (isDepthBound && isStencilBound && depthStencil->readOnlyDepth != depthStencil->readOnlyStencil)
+        {
+            EnqueueDepthStencilBarrier(TextureAspect::Depth, depthStencil->readOnlyDepth);
+            EnqueueDepthStencilBarrier(TextureAspect::Stencil, depthStencil->readOnlyStencil);
+        }
+        else
+        {
+            EnqueueDepthStencilBarrier(boundAspect,
+                                       isDepthBound ? depthStencil->readOnlyDepth : depthStencil->readOnlyStencil);
+        }
+    }
 
-    RenderTargetState renderTargetState = CommandContext_Internal::CreateRenderTargetState(drawResources);
+    return ResourceBindingUtils::CollectRHIDrawResources(*graphics,
+                                                         renderingDesc.renderTargets,
+                                                         renderingDesc.depthStencil);
+}
+
+bool CommandContext::PrepareDrawCall(DrawDesc desc,
+                                     const ConstantBinding& constants,
+                                     std::optional<IndexFormat> indexFormat)
+{
+    CheckRenderingScope(desc.pixelShader.has_value(), desc.depthStencilState, desc.colorBlendState);
+    desc.colorBlendState.attachments.resize(currentRenderTargetState->colorFormats.size());
 
     // Setup the layout for our pass (must be done before PSO handling).
     SetResourceLayout(CommandListBindPoint::Graphics);
     SetConstants(CommandListBindPoint::Graphics, constants);
 
     RHIGraphicsPipelineState* pipelineState =
-        graphics->psCache->GetGraphicsPipelineState(desc, renderTargetState, indexFormat);
+        graphics->psCache->GetGraphicsPipelineState(desc, *currentRenderTargetState, indexFormat);
     if (!pipelineState)
     {
-        return std::nullopt;
+        return false;
     }
 
     cmdList->SetPipelineState(*pipelineState);
@@ -1412,32 +1420,23 @@ std::optional<RHIDrawResources> CommandContext::PrepareDrawCall(DrawDesc desc,
         cmdList->SetDepthBounds(desc.dynamicState.minDepthBounds, desc.dynamicState.maxDepthBounds);
     }
 
-    return drawResources;
+    return true;
 }
 
-std::optional<RHIDrawResources> CommandContext::PrepareDispatchMeshCall(DispatchMeshDesc desc,
-                                                                        const DrawResourceBinding& drawBindings,
-                                                                        ConstantBinding constants,
-                                                                        Span<const ResourceBinding> trackedResources)
+bool CommandContext::PrepareDispatchMeshCall(DispatchMeshDesc desc, const ConstantBinding& constants)
 {
-    BindingUtil::ValidateDrawResourceBindings(drawBindings, desc.pixelShader.has_value());
-    InferResourceBarriers(BarrierSync::AllGraphics, trackedResources);
-    BarrierDrawResources(drawBindings, &desc.depthStencilState);
-
-    RHIDrawResources drawResources =
-        ResourceBindingUtils::CollectRHIDrawResources(*graphics, drawBindings.renderTargets, drawBindings.depthStencil);
-    desc.colorBlendState.attachments.resize(drawResources.renderTargets.size());
-
-    RenderTargetState renderTargetState = CommandContext_Internal::CreateRenderTargetState(drawResources);
+    CheckRenderingScope(desc.pixelShader.has_value(), desc.depthStencilState, desc.colorBlendState);
+    desc.colorBlendState.attachments.resize(currentRenderTargetState->colorFormats.size());
 
     // Setup the layout for our pass (must be done before PSO handling).
     SetResourceLayout(CommandListBindPoint::Graphics);
     SetConstants(CommandListBindPoint::Graphics, constants);
 
-    RHIGraphicsPipelineState* pipelineState = graphics->psCache->GetGraphicsPipelineState(desc, renderTargetState);
+    RHIGraphicsPipelineState* pipelineState =
+        graphics->psCache->GetGraphicsPipelineState(desc, *currentRenderTargetState);
     if (!pipelineState)
     {
-        return std::nullopt;
+        return false;
     }
 
     cmdList->SetPipelineState(*pipelineState);
@@ -1452,46 +1451,33 @@ std::optional<RHIDrawResources> CommandContext::PrepareDispatchMeshCall(Dispatch
         cmdList->SetDepthBounds(desc.dynamicState.minDepthBounds, desc.dynamicState.maxDepthBounds);
     }
 
-    return drawResources;
+    return true;
 }
 
-void CommandContext::BarrierDrawResources(const DrawResourceBinding& drawBindings,
-                                          const DepthStencilState* depthStencilState)
+void CommandContext::CheckRenderingScope(bool hasPixelShader,
+                                         const DepthStencilState& depthStencilState,
+                                         const ColorBlendState& colorBlendState) const
 {
-    // Transition RTs/DepthStencil
-    for (const auto& rt : drawBindings.renderTargets)
-    {
-        EnqueueTextureBarrier(rt.texture,
-                              rt.GetSubresourceForBarrier(),
-                              BarrierSync::RenderTarget,
-                              BarrierAccess::RenderTarget,
-                              TextureLayout::RenderTarget);
-    }
-    if (drawBindings.depthStencil)
-    {
-        // Use the draw desc (we use it to deduce the strictest access/layout the barrier needs).
-        // If no draw desc was passed, we use the most conservative access/layout.
-        BarrierAccess depthAccess;
-        if (depthStencilState && !depthStencilState->depthWriteEnabled)
-        {
-            depthAccess = BarrierAccess::DepthStencilRead;
-        }
-        else
-        {
-            depthAccess = !depthStencilState || depthStencilState->depthTestEnabled
-                              ? BarrierAccess::DepthStencilReadWrite
-                              : BarrierAccess::DepthStencilWrite;
-        }
-        const TextureLayout depthLayout = !depthStencilState || depthStencilState->depthWriteEnabled
-                                              ? TextureLayout::DepthStencilWrite
-                                              : TextureLayout::DepthStencilRead;
+    VEX_CHECK(currentRenderTargetState, "Draws must be recorded between BeginRendering and EndRendering.");
+    VEX_CHECK(hasPixelShader || currentRenderTargetState->colorFormats.empty(),
+              "Invalid draw: When the pixel shader is absent, no render targets should be provided");
 
-        EnqueueTextureBarrier(drawBindings.depthStencil->texture,
-                              drawBindings.depthStencil->GetSubresourceForBarrier(),
-                              BarrierSync::DepthStencil,
-                              depthAccess,
-                              depthLayout);
-    }
+    // DX12 ignores writes to read-only depth and stencil while Vulkan performs them, neither of them report it.
+    VEX_CHECK(!isDepthReadOnly || !depthStencilState.depthTestEnabled || !depthStencilState.depthWriteEnabled,
+              "Invalid draw: Depth writes are enabled but the depth is read-only or not bound.");
+    const auto WritesStencil = [](const DepthStencilState::StencilOpState& state)
+    {
+        return state.writeMask != 0 && (state.failOp != StencilOp::Keep || state.passOp != StencilOp::Keep ||
+                                        state.depthFailOp != StencilOp::Keep);
+    };
+    VEX_CHECK(!isStencilReadOnly || !depthStencilState.stencilTestEnabled ||
+                  (!WritesStencil(depthStencilState.front) && !WritesStencil(depthStencilState.back)),
+              "Invalid draw: Stencil writes are enabled but the stencil is read-only or not bound.");
+
+    VEX_ASSERT(colorBlendState.attachments.size() <= currentRenderTargetState->colorFormats.size(),
+               "Invalid draw: There are more blend attachments ({}) than render targets ({}).",
+               colorBlendState.attachments.size(),
+               currentRenderTargetState->colorFormats.size());
 }
 
 void CommandContext::CheckViewportAndScissor() const

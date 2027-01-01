@@ -57,8 +57,8 @@ void HDRApplication::Run()
             vex::CommandContext ctx = graphics->CreateCommandContext(vex::QueueType::Graphics);
 
             vex::RenderTargetBinding renderTarget = { .texture = graphics->GetCurrentPresentTexture(),
-                                                      .isSRGB = false };
-            ctx.ClearTexture(graphics->GetCurrentPresentTexture());
+                                                      .isSRGB = false,
+                                                      .loadOp = vex::LoadOp::Clear };
 
             ctx.SetScissor(0, 0, width, height);
             ctx.SetViewport(0, 0, texWidth, texHeight);
@@ -95,18 +95,12 @@ void HDRApplication::Run()
                 .hdrTextureHandle = hdrTexture.GetBindlessRead(),
             };
 
-            ctx.Draw(drawDesc,
-                     { .renderTargets = { &renderTarget, 1 } },
-                     vex::ConstantBinding{ data },
-                     { shaderRead },
-                     3);
+            ctx.BeginRendering({ .renderTargets = { &renderTarget, 1 } }, { shaderRead });
+
+            ctx.Draw(drawDesc, vex::ConstantBinding{ data }, 3);
 
             ctx.SetViewport(texWidth, 0, texWidth, texHeight);
-            ctx.Draw(drawDesc,
-                     { .renderTargets = { &renderTarget, 1 } },
-                     vex::ConstantBinding{ data },
-                     { shaderRead },
-                     3);
+            ctx.Draw(drawDesc, vex::ConstantBinding{ data }, 3);
 
             hdrVertexShader.filepath = (ExamplesDir / "hdr" / "HDR.slang").string();
             hdrPixelShader.filepath = (ExamplesDir / "hdr" / "HDR.slang").string();
@@ -116,11 +110,7 @@ void HDRApplication::Run()
             drawDesc.pixelShader = shaderCompiler.GetShaderView(hdrPixelShader);
 
             ctx.SetViewport(0, texHeight, texWidth, texHeight);
-            ctx.Draw(drawDesc,
-                     { .renderTargets = { &renderTarget, 1 } },
-                     vex::ConstantBinding{ data },
-                     { shaderRead },
-                     3);
+            ctx.Draw(drawDesc, vex::ConstantBinding{ data }, 3);
 
             hdrPixelShader.defines.emplace_back(
                 "COLOR_SPACE",
@@ -128,11 +118,9 @@ void HDRApplication::Run()
             drawDesc.pixelShader = shaderCompiler.GetShaderView(hdrPixelShader);
 
             ctx.SetViewport(texWidth, texHeight, texWidth, texHeight);
-            ctx.Draw(drawDesc,
-                     { .renderTargets = { &renderTarget, 1 } },
-                     vex::ConstantBinding{ data },
-                     { shaderRead },
-                     3);
+            ctx.Draw(drawDesc, vex::ConstantBinding{ data }, 3);
+
+            ctx.EndRendering();
 
             graphics->Submit(ctx);
         }

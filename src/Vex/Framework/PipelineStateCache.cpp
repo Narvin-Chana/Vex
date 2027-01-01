@@ -75,7 +75,6 @@ RHIGraphicsPipelineState* PipelineStateCache::GetGraphicsPipelineState(const Dis
                                                              .meshShader = drawDesc.meshShader,
                                                              .amplificationShader = drawDesc.amplificationShader,
                                                              .pixelShader = drawDesc.pixelShader,
-                                                             .inputAssembly = drawDesc.inputAssembly,
                                                              .rasterizerState = drawDesc.rasterizerState,
                                                              .depthStencilState = drawDesc.depthStencilState,
                                                              .colorBlendState = drawDesc.colorBlendState,

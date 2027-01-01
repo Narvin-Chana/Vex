@@ -10,6 +10,9 @@ class DXGIFactory
 {
 public:
     static void InitializeDXGIFactory();
+    // Must be called before creating any device. Devices with native support for async commands are unaffected.
+    static void EnableAsyncCommandsFallback();
+
     // A nullptr adapter will create a device using the default adapter. Strict means this will crash the application if
     // an error occurs during creation.
     static ComPtr<DX12Device> CreateDeviceStrict(IDXGIAdapter* adapter, D3D_FEATURE_LEVEL minimumFeatureLevel);

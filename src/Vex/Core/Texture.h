@@ -194,19 +194,6 @@ struct TextureOffset3D
 inline constexpr u16 GTextureAllMips = ~static_cast<u16>(0);
 inline constexpr u32 GTextureAllSlices = ~static_cast<u32>(0);
 
-inline constexpr u32 GTextureClearRectMax = ~static_cast<u32>(0);
-
-struct TextureClearRect
-{
-    i32 offsetX = 0, offsetY = 0;
-    u32 extentX = GTextureClearRectMax, extentY = GTextureClearRectMax;
-
-    u32 GetExtentX(const TextureDesc& desc, u16 mip) const;
-    u32 GetExtentY(const TextureDesc& desc, u16 mip) const;
-
-    constexpr bool operator==(const TextureClearRect&) const = default;
-};
-
 struct TextureSubresource
 {
     u16 startMip = 0;
@@ -275,6 +262,8 @@ struct TextureUtil
     // any multi planar format)
     static TextureFormat GetCopyFormat(TextureFormat format, TextureAspect aspect);
     static float GetPixelByteSizeFromFormat(TextureFormat format);
+    // Raw bits of the clear color, integer formats have to be cleared with integers instead of floats.
+    static std::array<u32, 4> GetClearColorBits(TextureFormat format, const std::array<float, 4>& color);
 
     static u32 TextureAspectToPlaneIndex(TextureAspect aspect);
     static Flags<TextureAspect> PlaneStartCountToTextureAspect(TextureFormat format, u32 startPlane, u32 planeCount);

@@ -86,18 +86,17 @@ void ImGuiApplication::RenderImGui()
     vex::Texture presentTexture = graphics->GetCurrentPresentTexture();
     ctx.Copy(presentTexture, lastFrameTexture);
 
-    vex::TextureClearValue clearValue{ .color = { 0, 0, 0, 0 } };
-    ctx.ClearTexture(presentTexture, clearValue);
-
     // ImGui renders to the texture that is currently set as render target. In this case we want to render
-    // directly to the present texture. For this we use the ExecuteInDrawContext function, which will take care of
-    // binding the render targets/depth stencil and then execute the passed in callback.
-    ctx.ExecuteInDrawContext(
-        vex::DrawResourceBinding{
-            .renderTargets = { vex::RenderTargetBinding{ .texture = presentTexture } },
-        },
-        { vex::TextureBinding{ lastFrameTexture, vex::TextureBindingUsage::ShaderRead } },
-        [&ctx] { ImGui_ImplVex_RenderDrawData(ImGui::GetDrawData(), ctx); });
+    // directly to the present texture.
+    std::array renderTargets = { vex::RenderTargetBinding{
+        .texture = presentTexture,
+        .loadOp = vex::LoadOp::Clear,
+        .clearValue = vex::TextureClearValue{ .color = { 0, 0, 0, 0 } },
+    } };
+    ctx.BeginRendering({ .renderTargets = renderTargets },
+                       { vex::TextureBinding{ lastFrameTexture, vex::TextureBindingUsage::ShaderRead } });
+    ImGui_ImplVex_RenderDrawData(ImGui::GetDrawData(), ctx);
+    ctx.EndRendering();
 
     // Submit our command context.
     graphics->Submit(ctx);

@@ -1,5 +1,6 @@
 #include "DX12CommandList.h"
 
+#include <algorithm>
 #include <optional>
 
 #include <WinPixEventRuntime/pix3.h>
@@ -96,6 +97,26 @@ static DX12BufferTextureCopyDesc GetCopyLocationsFromCopyDesc(RHIBuffer& buffer,
     box.back = desc.textureRegion.offset.z + depth;
 
     return { .bufferLoc = bufferLoc, .textureLoc = textureLoc, .box = box };
+}
+
+static D3D12_RENDER_PASS_BEGINNING_ACCESS GetBeginningAccess(LoadOp loadOp, const D3D12_CLEAR_VALUE& clearValue)
+{
+    switch (loadOp)
+    {
+    case LoadOp::Load:
+        return { .Type = D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE_PRESERVE };
+    case LoadOp::Clear:
+        return { .Type = D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE_CLEAR, .Clear = { .ClearValue = clearValue } };
+    case LoadOp::Discard:
+        return { .Type = D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE_DISCARD };
+    }
+    std::unreachable();
+}
+
+static D3D12_RENDER_PASS_ENDING_ACCESS GetEndingAccess(StoreOp storeOp)
+{
+    return { .Type = storeOp == StoreOp::Store ? D3D12_RENDER_PASS_ENDING_ACCESS_TYPE_PRESERVE
+                                               : D3D12_RENDER_PASS_ENDING_ACCESS_TYPE_DISCARD };
 }
 
 } // namespace CommandList_Internal
@@ -311,95 +332,57 @@ void RHICommandList::SetDepthBounds(float minDepthBounds, float maxDepthBounds)
     self.commandList->OMSetDepthBounds(minDepthBounds, maxDepthBounds);
 }
 
-TextureState RHICommandList::GetClearTextureBarrierState(const TextureDesc& desc,
-                                                         [[maybe_unused]] Span<const TextureClearRect> clearRects)
-{
-    const bool isDS = desc.usage & TextureUsage::DepthStencil;
-    return {
-        isDS ? BarrierSync::DepthStencil : BarrierSync::RenderTarget,
-        isDS ? BarrierAccess::DepthStencilReadWrite : BarrierAccess::RenderTarget,
-        isDS ? TextureLayout::DepthStencilWrite : TextureLayout::RenderTarget,
-    };
-}
-
 void RHICommandList::ClearTexture(RHITexture& texture,
                                   const TextureSubresource& subresource,
-                                  TextureUsage usage,
-                                  Span<const NonNullPtr<RHITextureView>> mipViews,
-                                  const TextureClearValue& clearValue,
-                                  Span<const TextureClearRect> clearRects)
+                                  const TextureClearValue& clearValue)
 {
     auto& self = Impl();
-
     const TextureDesc& desc = texture.GetDesc();
-    const u16 startMip = subresource.startMip;
-    const u16 endMip = startMip + subresource.GetMipCount(desc);
 
-    std::vector<D3D12_RECT> dxClearRects;
-    dxClearRects.reserve(clearRects.size());
-
-    for (const TextureClearRect& clearRect : clearRects)
+    D3D12_CLEAR_TEXTURE_DESC clearDesc{
+        .pTexture = texture.Impl().GetNativeTexture(),
+        .SubresourceIndex = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES,
+        .Format = dx12::TextureFormatToDXGI(desc.format, false),
+    };
+    if (FormatUtil::IsDepthOrDepthStencilFormat(desc.format))
     {
-        // Validation guarantees rects imply a single mip (startMip).
-        dxClearRects.push_back({
-            .left = clearRect.offsetX,
-            .top = clearRect.offsetY,
-            .right = static_cast<i32>(clearRect.offsetX + clearRect.GetExtentX(desc, startMip)),
-            .bottom = static_cast<i32>(clearRect.offsetY + clearRect.GetExtentY(desc, startMip)),
-        });
-    }
-
-    const Flags<TextureAspect> clearAspect = subresource.GetAspect(texture.GetDesc());
-
-    // Clearing in DX12 allows for multiple slices to be cleared, however you cannot clear multiple mips with one
-    // call.
-    // Instead we iterate on the mips passed in by the user.
-    if (usage == TextureUsage::RenderTarget)
-    {
-        for (u16 mip = startMip; mip < endMip; ++mip)
-        {
-            VEX_ASSERT(clearAspect & TextureAspect::Color,
-                       "Clearing the color requires the TextureClear::ClearColor flag for texture: {}.",
-                       texture.GetDesc().name);
-            self.commandList->ClearRenderTargetView(mipViews[mip - startMip]->Impl().GetCPUDescriptor(),
-                                                    clearValue.color.data(),
-                                                    dxClearRects.size(),
-                                                    !dxClearRects.empty() ? dxClearRects.data() : nullptr);
-        }
-    }
-    else if (usage == TextureUsage::DepthStencil)
-    {
-        for (u16 mip = startMip; mip < endMip; ++mip)
-        {
-            D3D12_CLEAR_FLAGS clearFlags = static_cast<D3D12_CLEAR_FLAGS>(0);
-            if (clearAspect & TextureAspect::Depth)
-            {
-                clearFlags |= D3D12_CLEAR_FLAG_DEPTH;
-            }
-            if (clearAspect & TextureAspect::Stencil)
-            {
-                clearFlags |= D3D12_CLEAR_FLAG_STENCIL;
-            }
-            VEX_ASSERT(std::to_underlying(clearFlags) != 0,
-                       "Clear flags for the depth-stencil cannot be 0, you must either clear depth, stencil, or both "
-                       "for texture: {}!",
-                       texture.GetDesc().name);
-
-            self.commandList->ClearDepthStencilView(mipViews[mip - startMip]->Impl().GetCPUDescriptor(),
-                                                    clearFlags,
-                                                    clearValue.depth,
-                                                    clearValue.stencil,
-                                                    dxClearRects.size(),
-                                                    !dxClearRects.empty() ? dxClearRects.data() : nullptr);
-        }
+        clearDesc.ClearValue.Floats[0] = clearValue.depth;
+        clearDesc.ClearValue.Uints[1] = clearValue.stencil;
     }
     else
     {
-        VEX_LOG(Fatal,
-                "The usage of the passed binding \"{}\" doesn't support clearing. Make sure you specify "
-                "the correct usage.",
-                texture.GetDesc().name);
+        std::ranges::copy(TextureUtil::GetClearColorBits(desc.format, clearValue.color), clearDesc.ClearValue.Uints);
     }
+
+    if (subresource.IsFullResource(desc))
+    {
+        self.commandList->ClearTextureSubresources(1, &clearDesc);
+        return;
+    }
+
+    std::vector<D3D12_CLEAR_TEXTURE_DESC> clearDescs;
+    TextureUtil::ForEachSubresourceIndices(subresource,
+                                           desc,
+                                           [&](u16 mip, u32 slice, u32 plane)
+                                           {
+                                               clearDesc.SubresourceIndex =
+                                                   TextureUtil::GetSubresourceIndex(desc, mip, slice, plane);
+                                               clearDescs.push_back(clearDesc);
+                                           });
+    self.commandList->ClearTextureSubresources(static_cast<u32>(clearDescs.size()), clearDescs.data());
+}
+
+void RHICommandList::ClearBuffer(RHIBuffer& buffer, const BufferRegion& region, u32 clearValue)
+{
+    auto& self = Impl();
+    const D3D12_FILL_BUFFER_DESC fillDesc{
+        .pBuffer = buffer.Impl().GetNativeBuffer(),
+        .Offset = region.byteOffset,
+        .FillValue = { .Uints = { clearValue } },
+        .Format = DXGI_FORMAT_R32_UINT,
+        .RepeatCount = static_cast<u32>(region.byteSize / sizeof(u32)),
+    };
+    self.commandList->FillBuffers(1, &fillDesc);
 }
 
 void RHICommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
@@ -447,6 +430,22 @@ void RHICommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
         dx12Barrier.LayoutAfter = dx12::TextureLayoutToDX12(tb.dstLayout);
         dx12Barrier.pResource = tb.texture->Impl().GetNativeTexture();
 
+        // DEPTH_STENCIL_READ does not allow for shader reads, unlike DIRECT_QUEUE_GENERIC_READ.
+        if (tb.texture->GetDesc().usage & TextureUsage::ShaderRead)
+        {
+            static constexpr auto AllowShaderReads = [](D3D12_BARRIER_ACCESS& access, D3D12_BARRIER_LAYOUT& layout)
+            {
+                if (layout == D3D12_BARRIER_LAYOUT_DEPTH_STENCIL_READ)
+                {
+                    access |= D3D12_BARRIER_ACCESS_SHADER_RESOURCE;
+                    layout = D3D12_BARRIER_LAYOUT_DIRECT_QUEUE_GENERIC_READ;
+                }
+            };
+
+            AllowShaderReads(dx12Barrier.AccessBefore, dx12Barrier.LayoutBefore);
+            AllowShaderReads(dx12Barrier.AccessAfter, dx12Barrier.LayoutAfter);
+        }
+
         // Copy queues only support UNDEFINED and COMMON layouts.
         if (type == QueueType::Copy)
         {
@@ -481,7 +480,10 @@ void RHICommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
         dx12Barrier.Subresources.NumArraySlices = tb.subresource.GetSliceCount(desc);
         dx12Barrier.Subresources.FirstPlane = tb.subresource.GetStartPlane();
         dx12Barrier.Subresources.NumPlanes = tb.subresource.GetPlaneCount(desc);
-        dx12Barrier.Flags = D3D12_TEXTURE_BARRIER_FLAG_NONE;
+        // The compression metadata of render targets and depth stencils has to be initialized before their first use.
+        const bool needsDiscard = dx12Barrier.LayoutBefore == D3D12_BARRIER_LAYOUT_UNDEFINED &&
+                                  desc.usage & (TextureUsage::RenderTarget | TextureUsage::DepthStencil);
+        dx12Barrier.Flags = needsDiscard ? D3D12_TEXTURE_BARRIER_FLAG_DISCARD : D3D12_TEXTURE_BARRIER_FLAG_NONE;
         self.scratchTextureBarriers.push_back(std::move(dx12Barrier));
     }
 
@@ -555,46 +557,84 @@ void RHICommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
 
 void RHICommandList::BeginRendering(const RHIDrawResources& resources)
 {
+    using namespace dx12::CommandList_Internal;
+
     auto& self = Impl();
-    InlineVector<CD3DX12_CPU_DESCRIPTOR_HANDLE, GMaxSimultaneousRenderTargetCount> rtvHandles;
+    VEX_ASSERT(!self.isInRenderPass,
+               "Cannot call BeginRendering when already rendering, you must have forgotten to call EndRendering!");
+    VEX_ASSERT(type == QueueType::Graphics, "Cannot begin rendering on a non-graphics queue CommandList.");
 
-    std::optional<CD3DX12_CPU_DESCRIPTOR_HANDLE> dsvHandle;
-
-    for (const NonNullPtr<RHITextureView> renderTarget : resources.renderTargets)
+    InlineVector<D3D12_RENDER_PASS_RENDER_TARGET_DESC, GMaxSimultaneousRenderTargetCount> renderTargets;
+    for (const RHIRenderTarget& renderTarget : resources.renderTargets)
     {
-        VEX_ASSERT(renderTarget->GetDesc().usage == TextureUsage::RenderTarget,
+        RHITextureView& view = *renderTarget.view;
+        const TextureDesc& textureDesc = view.GetTexture().GetDesc();
+        VEX_ASSERT(view.GetDesc().usage == TextureUsage::RenderTarget,
                    "The view of texture \"{}\" bound as a render target was not created with the RenderTarget usage.",
-                   renderTarget->GetTexture().GetDesc().name);
-        rtvHandles.emplace_back(renderTarget->Impl().GetCPUDescriptor());
+                   textureDesc.name);
+        const CD3DX12_CLEAR_VALUE clearValue{ dx12::TextureViewToDXGIFormat(textureDesc, view.GetDesc()),
+                                              renderTarget.clearValue.color.data() };
+        renderTargets.push_back({
+            .cpuDescriptor = view.Impl().GetCPUDescriptor(),
+            .BeginningAccess = GetBeginningAccess(renderTarget.loadOp, clearValue),
+            .EndingAccess = GetEndingAccess(renderTarget.storeOp),
+        });
     }
 
+    D3D12_RENDER_PASS_FLAGS flags = D3D12_RENDER_PASS_FLAG_ALLOW_UAV_WRITES;
+    std::optional<D3D12_RENDER_PASS_DEPTH_STENCIL_DESC> depthStencil;
     if (resources.depthStencil)
     {
-        VEX_ASSERT(resources.depthStencil->GetDesc().usage == TextureUsage::DepthStencil,
+        RHITextureView& view = *resources.depthStencil->view;
+        const TextureDesc& textureDesc = view.GetTexture().GetDesc();
+        VEX_ASSERT(view.GetDesc().usage == TextureUsage::DepthStencil,
                    "The view of texture \"{}\" bound as a depth stencil was not created with the DepthStencil usage.",
-                   resources.depthStencil->GetTexture().GetDesc().name);
-        dsvHandle = resources.depthStencil->Impl().GetCPUDescriptor();
+                   textureDesc.name);
+        const CD3DX12_CLEAR_VALUE clearValue{ dx12::TextureViewToDXGIFormat(textureDesc, view.GetDesc()),
+                                              resources.depthStencil->clearValue.depth,
+                                              resources.depthStencil->clearValue.stencil };
+        depthStencil = {
+            .cpuDescriptor = view.Impl().GetCPUDescriptor(),
+            .DepthBeginningAccess = { .Type = D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE_NO_ACCESS },
+            .StencilBeginningAccess = { .Type = D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE_NO_ACCESS },
+            .DepthEndingAccess = { .Type = D3D12_RENDER_PASS_ENDING_ACCESS_TYPE_NO_ACCESS },
+            .StencilEndingAccess = { .Type = D3D12_RENDER_PASS_ENDING_ACCESS_TYPE_NO_ACCESS },
+        };
+        const Flags<TextureAspect> boundAspect = view.GetDesc().subresource.GetAspect(textureDesc);
+        if (boundAspect & TextureAspect::Depth)
+        {
+            depthStencil->DepthBeginningAccess = GetBeginningAccess(resources.depthStencil->depthLoadOp, clearValue);
+            depthStencil->DepthEndingAccess = GetEndingAccess(resources.depthStencil->depthStoreOp);
+        }
+        if (boundAspect & TextureAspect::Stencil)
+        {
+            depthStencil->StencilBeginningAccess =
+                GetBeginningAccess(resources.depthStencil->stencilLoadOp, clearValue);
+            depthStencil->StencilEndingAccess = GetEndingAccess(resources.depthStencil->stencilStoreOp);
+        }
+        if (view.GetDesc().readOnlyDepth)
+        {
+            flags |= D3D12_RENDER_PASS_FLAG_BIND_READ_ONLY_DEPTH;
+        }
+        if (view.GetDesc().readOnlyStencil)
+        {
+            flags |= D3D12_RENDER_PASS_FLAG_BIND_READ_ONLY_STENCIL;
+        }
     }
 
-    // Bind RTV and DSVs
-    if (type == QueueType::Graphics)
-    {
-        CD3DX12_CPU_DESCRIPTOR_HANDLE* dsvHandlePtr = dsvHandle.has_value() ? &dsvHandle.value() : nullptr;
-        self.commandList->OMSetRenderTargets(static_cast<u32>(rtvHandles.size()),
-                                             rtvHandles.data(),
-                                             false,
-                                             dsvHandlePtr);
-    }
-    else
-    {
-        VEX_ASSERT(!dsvHandle.has_value() && rtvHandles.empty(),
-                   "Cannot bind a depth stencil or render target to a non-graphics queue CommandList.");
-    }
+    self.commandList->BeginRenderPass(static_cast<u32>(renderTargets.size()),
+                                      renderTargets.data(),
+                                      depthStencil ? &*depthStencil : nullptr,
+                                      flags);
+    self.isInRenderPass = true;
 }
 
 void RHICommandList::EndRendering()
 {
-    // Nothing to do here
+    auto& self = Impl();
+    VEX_ASSERT(self.isInRenderPass, "Cannot call EndRendering without calling BeginRendering first.");
+    self.commandList->EndRenderPass();
+    self.isInRenderPass = false;
 }
 
 void RHICommandList::Draw(u32 vertexCount, u32 instanceCount, u32 vertexOffset, u32 instanceOffset)
