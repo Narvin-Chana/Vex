@@ -854,8 +854,8 @@ void CommandContext::BuildBLAS(const AccelerationStructure& accelerationStructur
         }
 
         // Upload AABB data.
-        const UploadAllocation aabbUpload = uploadAllocator->Allocate(aabbsToUpload.size() * sizeof(AABB),
-                                                                      CommandContext_Internal::ASAABBAlignment);
+        const UploadAllocation aabbUpload =
+            uploadAllocator->Allocate(aabbsToUpload.size() * sizeof(AABB), CommandContext_Internal::ASAABBAlignment);
         MappedMemory(aabbUpload.data).WriteData(std::as_bytes(std::span(aabbsToUpload)));
 
         u32 aabbIndex = 0;

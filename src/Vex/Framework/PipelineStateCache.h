@@ -10,7 +10,6 @@
 namespace vex
 {
 
-
 class PipelineStateCache
 {
 public:

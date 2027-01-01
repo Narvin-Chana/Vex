@@ -114,8 +114,8 @@ PageAllocator::Result PageAllocator::Allocate(u64 size, u64 alignment, u32 memor
     }
 
     // No valid page was found, we have to create a new page.
-    PageHandle pageHandle = memoryPages.AllocateElement(
-        MemoryPageInfo(memoryTypeIndex, std::max(alignedSize, defaultPageByteSize)));
+    PageHandle pageHandle =
+        memoryPages.AllocateElement(MemoryPageInfo(memoryTypeIndex, std::max(alignedSize, defaultPageByteSize)));
 #if !VEX_SHIPPING
     VEX_LOG(Verbose,
             "Allocated new page: size {} alignment {}!",

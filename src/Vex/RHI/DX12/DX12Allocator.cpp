@@ -48,16 +48,16 @@ Allocation DX12Allocator::AllocateResource(ComPtr<ID3D12Resource>& resource,
     if (!ctx->settings->creation.useCustomResourceAllocator)
     {
         const CD3DX12_HEAP_PROPERTIES heapProps{ Allocator_Internal::HeapTypeToDX12HeapType(heapType) };
-        chk << ctx->device->CreateCommittedResource3(&heapProps,
-                                                     D3D12_HEAP_FLAG_NONE,
-                                                     &resourceDesc,
-                                                     initialLayout,
-                                                     optionalClearValue.has_value() ? &optionalClearValue.value()
-                                                                                    : nullptr,
-                                                     nullptr,
-                                                     0,
-                                                     nullptr,
-                                                     IID_PPV_ARGS(&resource));
+        chk << ctx->device->CreateCommittedResource3(
+            &heapProps,
+            D3D12_HEAP_FLAG_NONE,
+            &resourceDesc,
+            initialLayout,
+            optionalClearValue.has_value() ? &optionalClearValue.value() : nullptr,
+            nullptr,
+            0,
+            nullptr,
+            IID_PPV_ARGS(&resource));
         return {};
     }
 

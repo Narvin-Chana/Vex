@@ -9,7 +9,8 @@
 namespace vex::dx12
 {
 
-DX12AccelerationStructure::DX12AccelerationStructure(NonNullPtr<DX12GPUContext> ctx, const AccelerationStructureDesc& desc)
+DX12AccelerationStructure::DX12AccelerationStructure(NonNullPtr<DX12GPUContext> ctx,
+                                                     const AccelerationStructureDesc& desc)
     : RHIAccelerationStructure(desc)
     , ctx(ctx)
 {

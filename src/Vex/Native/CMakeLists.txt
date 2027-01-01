@@ -1,14 +1,14 @@
-if(VEX_ENABLE_DX12)
+if (VEX_ENABLE_DX12)
     set(VEX_NATIVE_BACKEND VexDX12)
-else()
+else ()
     set(VEX_NATIVE_BACKEND VexVulkan)
-endif()
+endif ()
 
 add_library(VexNative OBJECT
-    VexNative.cpp
+        VexNative.cpp
 )
 vex_setup_module(VexNative
-    MODULES VexFramework ${VEX_NATIVE_BACKEND}
-    # VexNative.h names the headers of both backends, behind the preprocessor which the include check does not evaluate.
-    ALSO_ALLOW VexDX12 VexVulkan
+        MODULES VexFramework ${VEX_NATIVE_BACKEND}
+        # VexNative.h names the headers of both backends, behind the preprocessor which the include check does not evaluate.
+        ALSO_ALLOW VexDX12 VexVulkan
 )

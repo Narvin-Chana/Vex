@@ -130,12 +130,11 @@ void VkAllocator::CreatePage(const Allocation& allocation)
         ptr = VEX_VK_CHECK <<= ctx->device->mapMemory(allocatedMemory, 0, VK_WHOLE_SIZE);
     }
 
-    SetDebugName(*ctx,
-                 allocatedMemory,
-                 std::format("Allocated Memory Page (type: {}, handle: {})",
-                             memoryTypeIndex,
-                             allocation.pageHandle.GetIndex())
-                     .c_str());
+    SetDebugName(
+        *ctx,
+        allocatedMemory,
+        std::format("Allocated Memory Page (type: {}, handle: {})", memoryTypeIndex, allocation.pageHandle.GetIndex())
+            .c_str());
 
     memoryPagesByType[memoryTypeIndex].insert_or_assign(
         allocation.pageHandle,

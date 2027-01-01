@@ -43,7 +43,6 @@ public:
     MaybeUninitialized<VkShaderTable> rayMissTable;
     MaybeUninitialized<VkShaderTable> groupHitTable;
     MaybeUninitialized<VkShaderTable> rayCallableTable;
-
 };
 
 } // namespace vex::vk

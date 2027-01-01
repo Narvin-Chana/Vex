@@ -63,10 +63,9 @@ struct GraphicsCreateDesc
     // Samplers that need to change at runtime must be bindless samplers.
     std::vector<StaticTextureSampler> staticSamplers;
 
-    // Allocates buffers and textures from large shared memory pages. When disabled, each one gets its own memory instead
-    // (committed resources in DX12). This is slower, but can help when debugging memory issues.
+    // Allocates buffers and textures from large shared memory pages. When disabled, each one gets its own memory
+    // instead (committed resources in DX12). This is slower, but can help when debugging memory issues.
     bool useCustomResourceAllocator = true;
-
     // This determines the byte size of the pages from which the memory of all buffers and textures is allocated. A
     // resource larger than this gets a page of its own. The default should be good for most applications.
     // A smaller value wastes less memory, but causes more native allocations (some Vulkan drivers only allow 4096).
@@ -80,7 +79,6 @@ struct GraphicsCreateDesc
     // A smaller value means slightly less memory usage, but more expensive allocations.
     // A larger value means slightly more memory usage, but cheaper allocations.
     u64 uploadPoolPageSize = 4ULL * 1024ULL * 1024ULL;
-
     // This determines how long an available page can remain idle before it is freed. A value of 0 never frees them.
     // A smaller value means slightly less memory usage, but more expensive allocations.
     // A larger value means slightly more memory usage, but cheaper allocations.

@@ -802,9 +802,7 @@ void RHICommandList::BuildBLAS(RHIAccelerationStructure& as, RHIBuffer& scratchB
     self.commandList->BuildRaytracingAccelerationStructure(&buildDesc, 0, nullptr);
 }
 
-void RHICommandList::BuildTLAS(RHIAccelerationStructure& as,
-                               RHIBuffer& scratchBuffer,
-                               const RHITLASBuildDesc& desc)
+void RHICommandList::BuildTLAS(RHIAccelerationStructure& as, RHIBuffer& scratchBuffer, const RHITLASBuildDesc& desc)
 {
     auto& self = Impl();
     VEX_ASSERT(as.GetDesc().type == ASType::TopLevel, "Invalid Acceleration Structure type...");

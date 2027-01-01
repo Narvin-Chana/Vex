@@ -2,10 +2,9 @@
 
 #include <utility>
 
-#include <Vex/Core/Types.h>
-
 #include <Vex/Core/Formats.h>
 #include <Vex/Core/FrameResource.h>
+#include <Vex/Core/Types.h>
 
 namespace vex
 {

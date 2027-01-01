@@ -9,9 +9,9 @@
 #if VEX_DX12
 #include <d3d12shader.h>
 
-#include <Vex/ShaderCompiler/Compiler/DXC/DXCCompiler.h>
-
 #include <Vex/Core/Platform/Windows/HRChecker.h>
+
+#include <Vex/ShaderCompiler/Compiler/DXC/DXCCompiler.h>
 #endif
 
 #if VEX_VULKAN
