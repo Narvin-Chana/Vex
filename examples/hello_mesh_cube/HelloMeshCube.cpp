@@ -172,10 +172,8 @@ void HelloMeshCubeApplication::Run()
                 .texture = graphics->GetCurrentPresentTexture(),
             } };
 
-            vex::BindlessHandle vertexBufferHandle =
-                graphics->GetBindlessHandle(vex::BufferBinding::CreateStructured<Vertex>(vertexBuffer));
-            vex::BindlessHandle indexBufferHandle =
-                graphics->GetBindlessHandle(vex::BufferBinding::CreateStructured<vex::u32>(indexBuffer));
+            vex::BindlessHandle vertexBufferHandle = vertexBuffer.GetBindlessStructured<Vertex>();
+            vex::BindlessHandle indexBufferHandle = indexBuffer.GetBindlessStructured<vex::u32>();
 
             struct UniformData
             {

@@ -31,7 +31,7 @@ int main()
         .usage = vex::BufferBindingUsage::RWStructuredBuffer,
         .strideByteSize = static_cast<vex::u32>(sizeof(float)),
     };
-    vex::BindlessHandle passHandle = graphics.GetBindlessHandle(resultBufferBinding);
+    vex::BindlessHandle passHandle = resultBuffer.GetBindlessRWStructured<float>();
 
     for (auto i = 0; i < N; ++i)
     {

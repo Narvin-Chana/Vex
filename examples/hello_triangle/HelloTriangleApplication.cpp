@@ -13,7 +13,7 @@ HelloTriangleApplication::HelloTriangleApplication()
         .enableGPUDebugLayer = !VEX_SHIPPING,
         .enableGPUBasedValidation = !VEX_SHIPPING });
 
-    vex::TextureFormat presentTextureFormat = graphics->GetCurrentPresentTexture().desc.format;
+    vex::TextureFormat presentTextureFormat = graphics->GetCurrentPresentTexture().GetDesc().format;
 
     workingTexture =
         graphics->CreateTexture({ .name = "Working Texture",
@@ -70,8 +70,11 @@ void HelloTriangleApplication::Run()
                     .usage = vex::TextureBindingUsage::ShaderReadWrite,
                 },
             };
-            std::array<vex::BindlessHandle, 3> pass1Handles;
-            graphics->GetBindlessHandles(pass1Bindings, pass1Handles);
+            std::array pass1Handles{
+                colorBuffer.GetBindlessUniform(),
+                commBuffer.GetBindlessRWStructured<float[4]>(),
+                workingTexture.GetBindlessReadWrite(),
+            };
 
             std::array<vex::ResourceBinding, 3> pass2Bindings{
                 vex::TextureBinding{
@@ -88,8 +91,11 @@ void HelloTriangleApplication::Run()
                     .usage = vex::TextureBindingUsage::ShaderRead,
                 },
             };
-            std::array<vex::BindlessHandle, 3> pass2Handles;
-            graphics->GetBindlessHandles(pass2Bindings, pass2Handles);
+            std::array pass2Handles{
+                graphics->GetCurrentPresentTexture().GetBindlessReadWrite(),
+                commBuffer.GetBindlessStructured<float[4]>(),
+                workingTexture.GetBindlessRead(),
+            };
 
             ctx.EnqueueDataUpload(colorBuffer, std::as_bytes(std::span(color)));
 
@@ -180,7 +186,7 @@ void HelloTriangleApplication::OnResize(int newWidth, int newHeight)
     workingTexture =
         graphics->CreateTexture({ .name = "Working Texture",
                                   .type = vex::TextureType::Texture2D,
-                                  .format = graphics->GetCurrentPresentTexture().desc.format,
+                                  .format = graphics->GetCurrentPresentTexture().GetDesc().format,
                                   .width = static_cast<uint32_t>(newWidth),
                                   .height = static_cast<uint32_t>(newHeight),
                                   .depthOrSliceCount = 1,

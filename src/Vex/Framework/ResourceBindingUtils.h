@@ -13,8 +13,6 @@ class Graphics;
 
 struct ResourceBindingUtils
 {
-    static TextureViewDesc GetViewDesc(const TextureBinding& textureBinding);
-    static BufferViewDesc GetViewDesc(const BufferBinding& bufferBinding);
 
     static RHIBufferRange GetBufferRange(Graphics& graphics, const BufferBinding& bufferBinding);
     static RHIBufferRange GetBufferRange(Graphics& graphics, const IndexBufferBinding& indexBufferBinding);

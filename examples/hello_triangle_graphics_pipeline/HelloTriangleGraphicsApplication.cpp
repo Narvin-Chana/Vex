@@ -109,7 +109,7 @@ void HelloTriangleGraphicsApplication::Run()
             };
 
             LocalConstants lc{
-                .colorBufferHandle = graphics->GetBindlessHandle(colorBufferBinding),
+                .colorBufferHandle = colorBuffer.GetBindlessUniform(),
                 .time = time,
             };
 

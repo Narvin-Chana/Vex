@@ -292,6 +292,25 @@ void VkBindlessDescriptorSet::UpdateDescriptor(BindlessHandle targetDescriptor,
     ctx->device->updateDescriptorSets(1, &writeSet, 0, nullptr);
 }
 
+void VkBindlessDescriptorSet::UpdateDescriptor(BindlessHandle targetDescriptor,
+                                               ::vk::AccelerationStructureKHR accelerationStructure)
+{
+    const ::vk::WriteDescriptorSetAccelerationStructureKHR accelerationStructureInfo{
+        .accelerationStructureCount = 1,
+        .pAccelerationStructures = &accelerationStructure,
+    };
+    const ::vk::WriteDescriptorSet writeSet{
+        .pNext = &accelerationStructureInfo,
+        .dstSet = *descriptorSet,
+        .dstBinding = 0,
+        .dstArrayElement = targetDescriptor.GetIndex(),
+        .descriptorCount = 1,
+        .descriptorType = ::vk::DescriptorType::eAccelerationStructureKHR,
+    };
+
+    ctx->device->updateDescriptorSets(1, &writeSet, 0, nullptr);
+}
+
 void VkBindlessDescriptorSet::SetDescriptorToNull(u32 index)
 {
     // We copy in any arbitrary null descriptor, in this case its a null buffer.

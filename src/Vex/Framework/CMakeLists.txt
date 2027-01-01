@@ -6,9 +6,11 @@ add_library(VexFramework OBJECT
     PipelineStateCache.cpp
     PipelineStateKey.cpp
     ResourceBindingUtils.cpp
+    ResourceHandles.cpp
     ResourceReadbackContext.cpp
     TextureStateMap.cpp
     TimestampQueryPool.cpp
+    Utility/UniqueResource.cpp
     Validation.cpp
 )
 vex_setup_module(VexFramework

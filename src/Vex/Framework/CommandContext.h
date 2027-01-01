@@ -318,8 +318,17 @@ private:
     BarrierSyncMask bufferWriteSyncedStages = BarrierSyncMask{}.set();
     BarrierSyncMask accelerationStructureSyncedStages = BarrierSyncMask{}.set();
 
-    bool hasInitializedViewport = false;
-    bool hasInitializedScissor = false;
+    struct Viewport
+    {
+        float x, y, width, height, minDepth, maxDepth;
+    };
+    struct Scissor
+    {
+        i32 x, y;
+        u32 width, height;
+    };
+    std::optional<Viewport> currentViewport;
+    std::optional<Scissor> currentScissor;
 
     friend class Graphics;
     friend struct NativeAccess;

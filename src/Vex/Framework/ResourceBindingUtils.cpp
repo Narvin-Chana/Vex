@@ -9,35 +9,12 @@
 namespace vex
 {
 
-TextureViewDesc ResourceBindingUtils::GetViewDesc(const TextureBinding& textureBinding)
-{
-    return TextureViewDesc::Create(textureBinding.texture.desc,
-                                   textureBinding.subresource,
-                                   static_cast<TextureUsage>(textureBinding.usage),
-                                   textureBinding.isSRGB,
-                                   textureBinding.viewTypeOverride);
-}
-
-BufferViewDesc ResourceBindingUtils::GetViewDesc(const BufferBinding& bufferBinding)
-{
-    const BufferDesc& bufferDesc = bufferBinding.buffer.desc;
-    return {
-        .usage = bufferBinding.usage,
-        .region = {
-            .byteOffset = bufferBinding.region.byteOffset,
-            .byteSize = bufferBinding.region.GetByteSize(bufferDesc),
-        },
-        .strideByteSize = bufferBinding.strideByteSize,
-        .isAccelerationStructure = bufferDesc.usage.IsSet(BufferUsage::AccelerationStructure),
-    };
-}
-
 RHIBufferRange ResourceBindingUtils::GetBufferRange(Graphics& graphics, const BufferBinding& bufferBinding)
 {
     return {
         .buffer = graphics.GetRHIBuffer(bufferBinding.buffer.handle),
         .byteOffset = bufferBinding.region.byteOffset,
-        .byteSize = bufferBinding.region.GetByteSize(bufferBinding.buffer.desc),
+        .byteSize = bufferBinding.region.GetByteSize(bufferBinding.buffer.GetDesc()),
         .strideByteSize = bufferBinding.strideByteSize,
     };
 }
@@ -47,7 +24,7 @@ RHIBufferRange ResourceBindingUtils::GetBufferRange(Graphics& graphics, const In
     return {
         .buffer = graphics.GetRHIBuffer(indexBufferBinding.buffer.handle),
         .byteOffset = indexBufferBinding.region.byteOffset,
-        .byteSize = indexBufferBinding.region.GetByteSize(indexBufferBinding.buffer.desc),
+        .byteSize = indexBufferBinding.region.GetByteSize(indexBufferBinding.buffer.GetDesc()),
         .strideByteSize = std::to_underlying(indexBufferBinding.format) / 8u,
     };
 }
@@ -68,7 +45,7 @@ RHIDrawResources ResourceBindingUtils::CollectRHIDrawResources(Graphics& graphic
         };
         drawResources.renderTargets.push_back(graphics.GetRHIView(
             rt.texture.handle,
-            TextureViewDesc::Create(rt.texture.desc, subresource, TextureUsage::RenderTarget, rt.isSRGB)));
+            TextureViewDesc::Create(rt.texture.GetDesc(), subresource, TextureUsage::RenderTarget, rt.isSRGB)));
     }
     if (depthStencil)
     {
@@ -81,7 +58,7 @@ RHIDrawResources ResourceBindingUtils::CollectRHIDrawResources(Graphics& graphic
         };
         drawResources.depthStencil = &graphics.GetRHIView(
             depthStencil->texture.handle,
-            TextureViewDesc::Create(depthStencil->texture.desc, subresource, TextureUsage::DepthStencil));
+            TextureViewDesc::Create(depthStencil->texture.GetDesc(), subresource, TextureUsage::DepthStencil));
     }
     return drawResources;
 }

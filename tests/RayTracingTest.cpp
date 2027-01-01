@@ -74,12 +74,8 @@ struct RTTestFixture : public RTVexTest
         };
         ctx.BuildTLAS(triangleTLAS, { .instances = { instanceDesc } });
 
-        data.tlas = graphics.GetBindlessHandle(triangleTLAS);
-        data.output = graphics.GetBindlessHandle(BufferBinding{
-            .buffer = outputBuffer,
-            .usage = BufferBindingUsage::RWStructuredBuffer,
-            .strideByteSize = static_cast<u32>(sizeof(float) * 3),
-        });
+        data.tlas = triangleTLAS.GetBindlessRead();
+        data.output = outputBuffer.GetBindlessRWStructured<float[3]>();
 
         graphics.Submit(ctx);
     }

@@ -154,13 +154,13 @@ QueueType CommandContext::GetQueue() const
 void CommandContext::SetViewport(float x, float y, float width, float height, float minDepth, float maxDepth)
 {
     cmdList->SetViewport(x, y, width, height, minDepth, maxDepth);
-    hasInitializedViewport = true;
+    currentViewport = { x, y, width, height, minDepth, maxDepth };
 }
 
 void CommandContext::SetScissor(i32 x, i32 y, u32 width, u32 height)
 {
     cmdList->SetScissor(x, y, width, height);
-    hasInitializedScissor = true;
+    currentScissor = { x, y, width, height };
 }
 
 void CommandContext::ClearTexture(const Texture& texture,
@@ -168,37 +168,39 @@ void CommandContext::ClearTexture(const Texture& texture,
                                   const TextureSubresource& subresource,
                                   Span<const TextureClearRect> clearRects)
 {
-    ValidationUtil::ValidateTextureClear(texture.desc, subresource, clearRects);
+    const TextureDesc& desc = texture.GetDesc();
+
+    ValidationUtil::ValidateTextureClear(desc, subresource, clearRects);
 
     RHITexture& rhiTexture = graphics->GetRHITexture(texture.handle);
 
-    const auto [dstSync, dstAccess, dstLayout] = cmdList->GetClearTextureBarrierState(texture.desc, clearRects);
+    const auto [dstSync, dstAccess, dstLayout] = cmdList->GetClearTextureBarrierState(desc, clearRects);
     EnqueueTextureBarrier(texture, subresource, dstSync, dstAccess, dstLayout);
     FlushBarriers();
 
     // This is a safe cast, textures can only contain one of the two usages (RT/DS).
-    const TextureUsage usage = static_cast<TextureUsage>(
-        (texture.desc.usage & (TextureUsage::RenderTarget | TextureUsage::DepthStencil)).data);
+    const TextureUsage usage =
+        static_cast<TextureUsage>((desc.usage & (TextureUsage::RenderTarget | TextureUsage::DepthStencil)).data);
 
     std::vector<NonNullPtr<RHITextureView>> mipViews;
     if (usage != TextureUsage::None)
     {
-        const bool is3D = texture.desc.type == TextureType::Texture3D;
-        const u16 endMip = subresource.startMip + subresource.GetMipCount(texture.desc);
+        const bool is3D = desc.type == TextureType::Texture3D;
+        const u16 endMip = subresource.startMip + subresource.GetMipCount(desc);
         for (u16 mip = subresource.startMip; mip < endMip; ++mip)
         {
             const TextureSubresource mipSubresource{
                 .startMip = mip,
                 .mipCount = 1,
                 .startSlice = is3D ? 0u : subresource.startSlice,
-                .sliceCount = is3D ? GTextureAllSlices : subresource.GetSliceCount(texture.desc),
+                .sliceCount = is3D ? GTextureAllSlices : subresource.GetSliceCount(desc),
             };
             mipViews.push_back(
-                graphics->GetRHIView(texture.handle, TextureViewDesc::Create(texture.desc, mipSubresource, usage)));
+                graphics->GetRHIView(texture.handle, TextureViewDesc::Create(desc, mipSubresource, usage)));
         }
     }
 
-    TextureClearValue clearValue = textureClearValue.value_or(texture.desc.clearValue);
+    TextureClearValue clearValue = textureClearValue.value_or(desc.clearValue);
     cmdList->ClearTexture(rhiTexture, subresource, usage, mipViews, std::move(clearValue), clearRects);
 }
 
@@ -360,22 +362,23 @@ void CommandContext::TraceRays(const RayTracingShaderCollection& rayTracingShade
 void CommandContext::GenerateMips(const TextureBinding& textureBinding)
 {
     const Texture& texture = textureBinding.texture;
+    const TextureDesc& desc = texture.GetDesc();
 
     VEX_CHECK(textureBinding.subresource.startSlice == 0 &&
-                  textureBinding.subresource.GetSliceCount(texture.desc) == texture.desc.GetSliceCount(),
+                  textureBinding.subresource.GetSliceCount(desc) == desc.GetSliceCount(),
               "Mip Generation must take into account all slices.");
-    VEX_CHECK(texture.desc.mips > 1,
+    VEX_CHECK(desc.mips > 1,
               "The texture must have more than atleast 1 mip in order to have the other mips generated.");
-    VEX_CHECK(textureBinding.subresource.GetMipCount(texture.desc) >= 1, "You must generate at least one mip.");
-    VEX_CHECK(textureBinding.subresource.startMip < texture.desc.mips,
+    VEX_CHECK(textureBinding.subresource.GetMipCount(desc) >= 1, "You must generate at least one mip.");
+    VEX_CHECK(textureBinding.subresource.startMip < desc.mips,
               "The startMip index must be smaller than the last mip in order to have the other mips generated.");
 
     u16 sourceMip = textureBinding.subresource.startMip;
-    u16 lastDestMip = sourceMip + textureBinding.subresource.GetMipCount(texture.desc) - 1;
+    u16 lastDestMip = sourceMip + textureBinding.subresource.GetMipCount(desc) - 1;
 
     const bool apiFormatSupportsLinearFiltering =
-        graphics->rhi->GetPhysicalDevice().FormatSupportsLinearFiltering(texture.desc.format, textureBinding.isSRGB);
-    const bool textureFormatSupportsMipGeneration = FormatUtil::SupportsMipGeneration(texture.desc.format);
+        graphics->rhi->GetPhysicalDevice().FormatSupportsLinearFiltering(desc.format, textureBinding.isSRGB);
+    const bool textureFormatSupportsMipGeneration = FormatUtil::SupportsMipGeneration(desc.format);
     VEX_CHECK(textureFormatSupportsMipGeneration && apiFormatSupportsLinearFiltering,
               "The texture's format must be a valid format for mip generation. Only uncompressed floating point / "
               "normalized color formats are supported.");
@@ -406,8 +409,8 @@ void CommandContext::GenerateMips(const TextureBinding& textureBinding)
     // We have to perform manual mip generation if not supported by the graphics API.
 
     const TextureViewType mipGenViewType =
-        TextureUtil::ResolveViewType(texture.desc,
-                                     TextureSubresource{ .startMip = 0, .mipCount = 1 }.Resolve(texture.desc),
+        TextureUtil::ResolveViewType(desc,
+                                     TextureSubresource{ .startMip = 0, .mipCount = 1 }.Resolve(desc),
                                      TextureUsage::ShaderRead);
     const ShaderView shaderKey =
 #if VEX_DX12
@@ -462,7 +465,13 @@ void CommandContext::GenerateMips(const TextureBinding& textureBinding)
                           BarrierAccess::ShaderReadWrite,
                           TextureLayout::ShaderReadWrite);
 
-    auto [width, height, depth] = TextureUtil::GetMipSize(texture.desc, sourceMip);
+    const auto GetMipHandle = [&texture, &desc](u16 mip, TextureUsage usage, bool isSRGB)
+    {
+        return texture.GetBindlessView(
+            TextureViewDesc::Create(desc, { .startMip = mip, .mipCount = 1 }, usage, isSRGB));
+    };
+
+    auto [width, height, depth] = TextureUtil::GetMipSize(desc, sourceMip);
     bool isLastIteration = false;
 
     for (u16 mip = sourceMip + 1; mip <= lastDestMip;)
@@ -492,11 +501,7 @@ void CommandContext::GenerateMips(const TextureBinding& textureBinding)
                 .subresource = { .startMip = static_cast<u16>(mip + 1u), .mipCount = 1 },
             }
         };
-        const u32 bindingCount = isLastIteration ? 2 : 3;
-        InlineVector<BindlessHandle, 3> handles;
-        handles.resize(bindingCount);
-        const std::span<const ResourceBinding> activeBindings = std::span(bindings).first(bindingCount);
-        graphics->GetBindlessHandles(activeBindings, handles);
+        const std::span<const ResourceBinding> activeBindings = std::span(bindings).first(isLastIteration ? 2 : 3);
 
         Uniforms uniforms{
             .linearSamplerHandle = linearSamplerHandle,
@@ -505,14 +510,17 @@ void CommandContext::GenerateMips(const TextureBinding& textureBinding)
                 2.0f / height,
                 2.0f / depth,
             },
-            .sourceMipHandle = handles[0],
+            .sourceMipHandle =
+                GetMipHandle(static_cast<u16>(mip - 1u), TextureUsage::ShaderRead, textureBinding.isSRGB),
             .sourceMipLevel = mip - 1u,
             .numMips = 1u + !isLastIteration,
-            .destinationMip0 = handles[1],
-            .destinationMip1 = !isLastIteration ? handles[2] : BindlessHandle{},
-            .npotFlag = ComputeNPOTFlag(width, height, depth, texture.desc.type == TextureType::Texture3D),
+            .destinationMip0 = GetMipHandle(mip, TextureUsage::ShaderReadWrite, false),
+            .destinationMip1 = !isLastIteration
+                                   ? GetMipHandle(static_cast<u16>(mip + 1u), TextureUsage::ShaderReadWrite, false)
+                                   : BindlessHandle{},
+            .npotFlag = ComputeNPOTFlag(width, height, depth, desc.type == TextureType::Texture3D),
             .convertToSRGB = textureBinding.isSRGB,
-            .numChannels = FormatUtil::GetNumChannels(texture.desc.format),
+            .numChannels = FormatUtil::GetNumChannels(desc.format),
         };
 
         // For 2D: z = 1
@@ -520,7 +528,7 @@ void CommandContext::GenerateMips(const TextureBinding& textureBinding)
         // For Cube: z = 6 * faces
         // For CubeArray: z = 6 * faces * numCubes
         // For 3D: z = depth
-        u32 dispatchZ = texture.desc.type == TextureType::Texture3D ? depth : texture.desc.GetSliceCount();
+        u32 dispatchZ = desc.type == TextureType::Texture3D ? depth : desc.GetSliceCount();
         std::array dispatchGroupCount{ (width + 7u) / 8u, (height + 7u) / 8u, dispatchZ };
         Dispatch(shaderKey, ConstantBinding(uniforms), activeBindings, dispatchGroupCount);
 
@@ -536,7 +544,7 @@ void CommandContext::Copy(const Texture& source, const Texture& destination)
 {
     VEX_CHECK(source.handle != destination.handle, "Cannot copy a texture entirely to itself!");
 
-    ValidationUtil::ValidateSimpleTextureCopy(source.desc, destination.desc);
+    ValidationUtil::ValidateSimpleTextureCopy(source.GetDesc(), destination.GetDesc());
 
     EnqueueTextureBarrier(source,
                           TextureSubresource{},
@@ -564,7 +572,7 @@ void CommandContext::Copy(const Texture& source, const Texture& destination, Spa
 {
     for (auto& mapping : regionMappings)
     {
-        ValidationUtil::ValidateTextureCopyDesc(source.desc, destination.desc, mapping);
+        ValidationUtil::ValidateTextureCopyDesc(source.GetDesc(), destination.GetDesc(), mapping);
         EnqueueTextureBarrier(source,
                               mapping.srcRegion.subresource,
                               BarrierSync::Copy,
@@ -587,7 +595,7 @@ void CommandContext::Copy(const Buffer& source, const Buffer& destination)
 {
     VEX_CHECK(source.handle != destination.handle, "Cannot copy a buffer entirely to itself!");
 
-    ValidationUtil::ValidateSimpleBufferCopy(source.desc, destination.desc);
+    ValidationUtil::ValidateSimpleBufferCopy(source.GetDesc(), destination.GetDesc());
 
     // Waits on previous writes to the source, and previous accesses to the dest.
     SynchronizeBufferAccesses(BarrierSync::Copy, BarrierAccess::CopyDest);
@@ -600,7 +608,7 @@ void CommandContext::Copy(const Buffer& source, const Buffer& destination)
 
 void CommandContext::Copy(const Buffer& source, const Buffer& destination, const BufferCopyDesc& bufferCopyDesc)
 {
-    ValidationUtil::ValidateBufferCopyDesc(source.desc, destination.desc, bufferCopyDesc);
+    ValidationUtil::ValidateBufferCopyDesc(source.GetDesc(), destination.GetDesc(), bufferCopyDesc);
 
     // Waits on previous writes to the source, and previous accesses to the dest.
     SynchronizeBufferAccesses(BarrierSync::Copy, BarrierAccess::CopyDest);
@@ -637,7 +645,7 @@ void CommandContext::Copy(const Buffer& source, const Texture& destination, Span
 {
     for (const BufferTextureCopyDesc& copyDesc : copyDescs)
     {
-        ValidationUtil::ValidateBufferTextureCopyDesc(source.desc, destination.desc, copyDesc);
+        ValidationUtil::ValidateBufferTextureCopyDesc(source.GetDesc(), destination.GetDesc(), copyDesc);
     }
 
     // Waits on previous writes to the source.
@@ -660,7 +668,7 @@ void CommandContext::Copy(const Buffer& source, const Texture& destination, Span
 
 void CommandContext::Copy(const Texture& source, const Buffer& destination)
 {
-    Copy(source, destination, BufferTextureCopyDesc::AllMips(source.desc));
+    Copy(source, destination, BufferTextureCopyDesc::AllMips(source.GetDesc()));
 }
 
 void CommandContext::Copy(const Texture& source,
@@ -670,8 +678,8 @@ void CommandContext::Copy(const Texture& source,
     Flags<TextureAspect> aspects;
     for (const auto& copyDesc : bufferToTextureCopyDescriptions)
     {
-        ValidationUtil::ValidateBufferTextureCopyDesc(destination.desc, source.desc, copyDesc);
-        aspects |= copyDesc.textureRegion.subresource.GetAspect(source.desc);
+        ValidationUtil::ValidateBufferTextureCopyDesc(destination.GetDesc(), source.GetDesc(), copyDesc);
+        aspects |= copyDesc.textureRegion.subresource.GetAspect(source.GetDesc());
     }
 
     for (const auto& copyDesc : bufferToTextureCopyDescriptions)
@@ -701,51 +709,59 @@ void CommandContext::EnqueueDataUpload(const Buffer& buffer, Span<const byte> da
     {
         // Error out if data does not have the same byte size as the buffer.
         // We prefer an explicit subresource for partial uploads to better diagnose mistakes.
-        VEX_CHECK(data.size_bytes() == buffer.desc.byteSize,
+        VEX_CHECK(data.size_bytes() == buffer.GetDesc().byteSize,
                   "Passing in no subresource indicates that a total upload is desired. This is not possible since the "
                   "data passed in has a different size to the actual buffer's byteSize.");
     }
 
-    if (buffer.desc.memoryLocality == ResourceMemoryLocality::CPUWrite)
+    ValidationUtil::ValidateBufferRegion(buffer.GetDesc(), region);
+
+    const u64 uploadByteSize = region.GetByteSize(buffer.GetDesc());
+    VEX_CHECK(data.size_bytes() >= uploadByteSize,
+              "Cannot upload to buffer \"{}\": The passed in data ({} bytes) is smaller than the upload region ({} "
+              "bytes).",
+              buffer.GetDesc().name,
+              data.size_bytes(),
+              uploadByteSize);
+    const Span<const byte> uploadData{ data.begin(), data.begin() + uploadByteSize };
+
+    if (buffer.GetDesc().memoryLocality == ResourceMemoryLocality::CPUWrite)
     {
         RHIBuffer& rhiDestBuffer = graphics->GetRHIBuffer(buffer.handle);
-        MappedMemory(rhiDestBuffer.GetMappedData()).WriteData(data, region.byteOffset);
+        MappedMemory(rhiDestBuffer.GetMappedData()).WriteData(uploadData, region.byteOffset);
         return;
     }
 
-    ValidationUtil::ValidateBufferRegion(buffer.desc, region);
-
-    Buffer stagingBuffer = CreateTemporaryStagingBuffer(buffer.desc.name, region.GetByteSize(buffer.desc));
+    Buffer stagingBuffer = CreateTemporaryStagingBuffer(buffer.GetDesc().name, uploadByteSize);
 
     RHIBuffer& rhiStagingBuffer = graphics->GetRHIBuffer(stagingBuffer.handle);
-    MappedMemory(rhiStagingBuffer.GetMappedData())
-        .WriteData({ data.begin(), data.begin() + region.GetByteSize(buffer.desc) });
+    MappedMemory(rhiStagingBuffer.GetMappedData()).WriteData(uploadData);
 
     Copy(stagingBuffer,
          buffer,
          BufferCopyDesc{
              .srcOffset = 0,
              .dstOffset = region.byteOffset,
-             .byteSize = region.GetByteSize(buffer.desc),
+             .byteSize = uploadByteSize,
          });
 }
 
 BufferReadbackContext CommandContext::EnqueueDataReadback(const Buffer& srcBuffer, const BufferRegion& region)
 {
-    ValidationUtil::ValidateBufferRegion(srcBuffer.desc, region);
+    ValidationUtil::ValidateBufferRegion(srcBuffer.GetDesc(), region);
 
     // Create packed readback buffer.
-    const BufferDesc readbackBufferDesc =
-        BufferDesc::CreateReadbackBufferDesc(srcBuffer.desc.name + "_readback", region.GetByteSize(srcBuffer.desc));
+    const BufferDesc readbackBufferDesc = BufferDesc::CreateReadbackBufferDesc(srcBuffer.GetDesc().name + "_readback",
+                                                                               region.GetByteSize(srcBuffer.GetDesc()));
     Buffer stagingBuffer = graphics->CreateBuffer(readbackBufferDesc);
 
-    if (srcBuffer.desc.byteSize == region.GetByteSize(srcBuffer.desc))
+    if (srcBuffer.GetDesc().byteSize == region.GetByteSize(srcBuffer.GetDesc()))
     {
         Copy(srcBuffer, stagingBuffer);
     }
     else
     {
-        Copy(srcBuffer, stagingBuffer, BufferCopyDesc{ region.byteOffset, 0, region.GetByteSize(srcBuffer.desc) });
+        Copy(srcBuffer, stagingBuffer, BufferCopyDesc{ region.byteOffset, 0, region.GetByteSize(srcBuffer.GetDesc()) });
     }
 
     return { stagingBuffer,
@@ -759,11 +775,11 @@ void CommandContext::EnqueueDataUpload(const Texture& texture,
 {
     for (const auto& region : textureRegions)
     {
-        ValidationUtil::ValidateTextureRegion(texture.desc, region);
+        ValidationUtil::ValidateTextureRegion(texture.GetDesc(), region);
     }
 
     // Validate that the upload regions match the raw data passed in.
-    u64 packedDataByteSize = TextureUtil::ComputePackedTextureDataByteSize(texture.desc, textureRegions);
+    u64 packedDataByteSize = TextureUtil::ComputePackedTextureDataByteSize(texture.GetDesc(), textureRegions);
     VEX_CHECK(packedData.size_bytes() == packedDataByteSize,
               "Cannot enqueue a data upload: The passed in packed data's size ({}) must be equal to the total texture "
               "size computed from your specified upload regions ({}). Make sure you are correctly uploading the data "
@@ -773,14 +789,14 @@ void CommandContext::EnqueueDataUpload(const Texture& texture,
               packedDataByteSize);
 
     // Create aligned staging buffer.
-    u64 stagingBufferByteSize = TextureUtil::ComputeAlignedUploadBufferByteSize(texture.desc, textureRegions);
-    Buffer stagingBuffer = CreateTemporaryStagingBuffer(texture.desc.name, stagingBufferByteSize);
+    u64 stagingBufferByteSize = TextureUtil::ComputeAlignedUploadBufferByteSize(texture.GetDesc(), textureRegions);
+    Buffer stagingBuffer = CreateTemporaryStagingBuffer(texture.GetDesc().name, stagingBufferByteSize);
     RHIBuffer& rhiStagingBuffer = graphics->GetRHIBuffer(stagingBuffer.handle);
 
     // The staging buffer has to respect the alignment that which Vex uses for uploads.
     // We suppose however that user data is tightly packed.
     Span<byte> stagingBufferData = rhiStagingBuffer.GetMappedData();
-    TextureCopyUtil::WriteTextureDataAligned(texture.desc, textureRegions, packedData, stagingBufferData);
+    TextureCopyUtil::WriteTextureDataAligned(texture.GetDesc(), textureRegions, packedData, stagingBufferData);
 
     if (textureRegions.empty())
     {
@@ -789,7 +805,7 @@ void CommandContext::EnqueueDataUpload(const Texture& texture,
     else
     {
         std::vector<BufferTextureCopyDesc> bufferToTexDescs =
-            CommandContext_Internal::GetBufferTextureCopyDescFromTextureRegions(texture.desc, textureRegions);
+            CommandContext_Internal::GetBufferTextureCopyDescFromTextureRegions(texture.GetDesc(), textureRegions);
         Copy(stagingBuffer, texture, bufferToTexDescs);
     }
 }
@@ -806,13 +822,13 @@ TextureReadbackContext CommandContext::EnqueueDataReadback(const Texture& srcTex
 {
     for (const auto& region : textureRegions)
     {
-        ValidationUtil::ValidateTextureRegion(srcTexture.desc, region);
+        ValidationUtil::ValidateTextureRegion(srcTexture.GetDesc(), region);
     }
 
     // Create packed readback buffer.
-    u64 stagingBufferByteSize = TextureUtil::ComputeAlignedUploadBufferByteSize(srcTexture.desc, textureRegions);
+    u64 stagingBufferByteSize = TextureUtil::ComputeAlignedUploadBufferByteSize(srcTexture.GetDesc(), textureRegions);
     const BufferDesc readbackBufferDesc =
-        BufferDesc::CreateReadbackBufferDesc(srcTexture.desc.name + "_readback", stagingBufferByteSize);
+        BufferDesc::CreateReadbackBufferDesc(srcTexture.GetDesc().name + "_readback", stagingBufferByteSize);
     Buffer stagingBuffer = graphics->CreateBuffer(readbackBufferDesc);
 
     if (textureRegions.empty())
@@ -823,12 +839,12 @@ TextureReadbackContext CommandContext::EnqueueDataReadback(const Texture& srcTex
     {
         Copy(srcTexture,
              stagingBuffer,
-             CommandContext_Internal::GetBufferTextureCopyDescFromTextureRegions(srcTexture.desc, textureRegions));
+             CommandContext_Internal::GetBufferTextureCopyDescFromTextureRegions(srcTexture.GetDesc(), textureRegions));
     }
 
     return { stagingBuffer,
              textureRegions,
-             srcTexture.desc,
+             srcTexture.GetDesc(),
              *graphics,
              readbackSubmissionTokens.emplace_back(std::make_shared<SyncToken>(GInvalidSyncToken)) };
 }
@@ -844,11 +860,11 @@ void CommandContext::BuildBLAS(const AccelerationStructure& accelerationStructur
     VEX_CHECK(graphics->rhi->GetPhysicalDevice().IsFeatureSupported(Feature::RayTracing),
               "Your GPU does not support ray tracing, unable to build BLAS!");
     VEX_CHECK(accelerationStructure.handle.IsValid(), "Provided acceleration structure must be valid!");
-    VEX_CHECK(accelerationStructure.desc.type == ASType::BottomLevel,
+    VEX_CHECK(accelerationStructure.GetDesc().type == ASType::BottomLevel,
               "BuildBLAS only accepts bottom level acceleration structures...");
     VEX_CHECK(!graphics->GetRHIAccelerationStructure(accelerationStructure.handle).IsSetup(),
               "Acceleration structure \"{}\" was already built, rebuilding a BLAS is not supported yet.",
-              accelerationStructure.desc.name);
+              accelerationStructure.GetDesc().name);
     VEX_CHECK(!desc.geometry.empty(), "Cannot build an empty BLAS...");
 
     std::vector<RHIBLASGeometryDesc> rhiBLASGeometryDescs;
@@ -860,11 +876,12 @@ void CommandContext::BuildBLAS(const AccelerationStructure& accelerationStructur
         {
             if (geometryDesc.indexBufferBinding)
             {
-                VEX_CHECK(geometryDesc.indexBufferBinding->buffer.desc.usage & BufferUsage::BuildAccelerationStructure,
-                          "Index buffer binding must have the BuildAccelerationStructure usage to be used as source "
-                          "for building a BLAS");
+                VEX_CHECK(
+                    geometryDesc.indexBufferBinding->buffer.GetDesc().usage & BufferUsage::BuildAccelerationStructure,
+                    "Index buffer binding must have the BuildAccelerationStructure usage to be used as source "
+                    "for building a BLAS");
             }
-            VEX_CHECK(geometryDesc.vertexBufferBinding.buffer.desc.usage & BufferUsage::BuildAccelerationStructure,
+            VEX_CHECK(geometryDesc.vertexBufferBinding.buffer.GetDesc().usage & BufferUsage::BuildAccelerationStructure,
                       "Vertex buffer binding must have the BuildAccelerationStructure usage to be used as source for "
                       "building a BLAS");
         }
@@ -1011,11 +1028,11 @@ void CommandContext::BuildTLAS(const AccelerationStructure& accelerationStructur
     VEX_CHECK(graphics->rhi->GetPhysicalDevice().IsFeatureSupported(Feature::RayTracing),
               "Your GPU does not support ray tracing, unable to build TLAS!");
     VEX_CHECK(accelerationStructure.handle.IsValid(), "Provided acceleration structure must be valid!");
-    VEX_CHECK(accelerationStructure.desc.type == ASType::TopLevel,
+    VEX_CHECK(accelerationStructure.GetDesc().type == ASType::TopLevel,
               "BuildTLAS only accepts top level acceleration structures...");
     VEX_CHECK(!graphics->GetRHIAccelerationStructure(accelerationStructure.handle).IsSetup(),
               "Acceleration structure \"{}\" was already built, rebuilding a TLAS is not supported yet.",
-              accelerationStructure.desc.name);
+              accelerationStructure.GetDesc().name);
     VEX_CHECK(!desc.instances.empty(), "Cannot build an empty TLAS...");
 
     std::vector<RHITLASInstanceDesc> rhiInstances;
@@ -1077,6 +1094,18 @@ void CommandContext::ExecuteInDrawContext(const DrawResourceBinding& drawBinding
     cachedInputAssembly = {};
     cachedLayoutBound = {};
     SetDescriptorPool();
+
+    // The callback could also have changed the viewport and scissor.
+    if (currentViewport)
+    {
+        const auto [x, y, width, height, minDepth, maxDepth] = *currentViewport;
+        cmdList->SetViewport(x, y, width, height, minDepth, maxDepth);
+    }
+    if (currentScissor)
+    {
+        const auto [x, y, width, height] = *currentScissor;
+        cmdList->SetScissor(x, y, width, height);
+    }
 }
 
 QueryHandle CommandContext::BeginTimestampQuery()
@@ -1174,7 +1203,7 @@ void CommandContext::EnqueueTextureBarrier(const Texture& texture,
     TextureStateMap& textureStateMap = GetOrFetchTextureState(texture.handle);
     RHITexture& rhiTexture = graphics->GetRHITexture(texture.handle);
     // Iterate on subresource sections which have the same source state.
-    textureStateMap.ForEachStateSection(texture.desc,
+    textureStateMap.ForEachStateSection(texture.GetDesc(),
                                         subresource,
                                         [&](const TextureSubresource& section, TextureState srcState)
                                         {
@@ -1212,7 +1241,7 @@ void CommandContext::EnqueueTextureBarrier(const Texture& texture,
 
     // Set the new state in the texture state map, no matter the previous codepath we end up with the entire passed in
     // subresource in a uniform state.
-    textureStateMap.Set(texture.desc,
+    textureStateMap.Set(texture.GetDesc(),
                         subresource,
                         TextureState{
                             .sync = dstSync,
@@ -1280,36 +1309,37 @@ void CommandContext::InferResourceBarriers(BarrierSync syncStage, Span<const Res
     for (const auto& rb : resources)
     {
         std::visit(
-            Visitor{ [&writesBuffers](const BufferBinding& bufferBinding)
-                     {
-                         using enum BufferBindingUsage;
-                         // Buffer reads need no tracking, only writes have to be synchronized.
-                         writesBuffers |=
-                             bufferBinding.usage == RWStructuredBuffer || bufferBinding.usage == RWByteAddressBuffer;
-                     },
-                     [this, syncStage](const TextureBinding& texBinding)
-                     {
-                         using enum TextureBindingUsage;
-                         BarrierAccess access;
-                         TextureLayout layout;
-                         switch (texBinding.usage)
-                         {
-                         case ShaderRead:
-                             access = BarrierAccess::ShaderRead;
-                             layout = TextureLayout::ShaderRead;
-                             break;
-                         case ShaderReadWrite:
-                             access = BarrierAccess::ShaderReadWrite;
-                             layout = TextureLayout::ShaderReadWrite;
-                             break;
-                         default:
-                             VEX_LOG(Fatal, "Invalid usage for texture binding {}...", texBinding.texture.desc.name);
-                         }
+            Visitor{
+                [&writesBuffers](const BufferBinding& bufferBinding)
+                {
+                    using enum BufferBindingUsage;
+                    // Buffer reads need no tracking, only writes have to be synchronized.
+                    writesBuffers |=
+                        bufferBinding.usage == RWStructuredBuffer || bufferBinding.usage == RWByteAddressBuffer;
+                },
+                [this, syncStage](const TextureBinding& texBinding)
+                {
+                    using enum TextureBindingUsage;
+                    BarrierAccess access;
+                    TextureLayout layout;
+                    switch (texBinding.usage)
+                    {
+                    case ShaderRead:
+                        access = BarrierAccess::ShaderRead;
+                        layout = TextureLayout::ShaderRead;
+                        break;
+                    case ShaderReadWrite:
+                        access = BarrierAccess::ShaderReadWrite;
+                        layout = TextureLayout::ShaderReadWrite;
+                        break;
+                    default:
+                        VEX_LOG(Fatal, "Invalid usage for texture binding {}...", texBinding.texture.GetDesc().name);
+                    }
 
-                         EnqueueTextureBarrier(texBinding.texture, texBinding.subresource, syncStage, access, layout);
-                     },
-                     [&readsAccelerationStructures]([[maybe_unused]] const AccelerationStructureBinding& asBinding)
-                     { readsAccelerationStructures = true; } },
+                    EnqueueTextureBarrier(texBinding.texture, texBinding.subresource, syncStage, access, layout);
+                },
+                [&readsAccelerationStructures]([[maybe_unused]] const AccelerationStructureBinding& asBinding)
+                { readsAccelerationStructures = true; } },
             rb.binding);
     }
 
@@ -1470,9 +1500,9 @@ void CommandContext::CheckViewportAndScissor() const
     // operations. Keep track of this so that the user doesn't forget. We do not want to set it automatically since
     // using the present texture's size is imprecise due to window resize being possible (additionally the user might
     // not be using a swapchain).
-    VEX_CHECK(hasInitializedViewport,
+    VEX_CHECK(currentViewport.has_value(),
               "No viewport was set! Remember to call CommandContext::SetViewport before performing a draw call!");
-    VEX_CHECK(hasInitializedScissor,
+    VEX_CHECK(currentScissor.has_value(),
               "No scissor rect was set! Remember to call CommandContext::SetScissor before performing a draw call!");
 }
 
