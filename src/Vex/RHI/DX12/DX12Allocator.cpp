@@ -3,8 +3,8 @@
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Platform/Windows/HRChecker.h>
 #include <Vex/Core/Utility/ByteUtils.h>
-#include <Vex/Core/Utility/WString.h>
 
+#include <Vex/RHI/DX12/DX12Debug.h>
 #include <Vex/RHI/DX12/DX12GPUContext.h>
 #include <Vex/RHI/DX12/DX12PhysicalDevice.h>
 
@@ -127,11 +127,7 @@ void DX12Allocator::CreatePage(const Allocation& allocation)
     }
 
     chk << ctx->device->CreateHeap(&heapDesc, IID_PPV_ARGS(&heap));
-    if (ctx->settings->creation.enableNamedGPUResources)
-    {
-        chk << heap->SetName(
-            PlatformUtil::StringToWString(std::format("AllocatorHeap: {}", magic_enum::enum_name(heapType))).c_str());
-    }
+    SetDebugName(*ctx, heap.Get(), std::format("AllocatorHeap: {}", magic_enum::enum_name(heapType)));
 }
 
 } // namespace vex::dx12

@@ -1,9 +1,9 @@
 #pragma once
 
 #include <optional>
+#include <tuple>
 
 #include <Vex/Core/Buffer.h>
-#include <Vex/Core/GraphicsPipeline.h>
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Texture.h>
 #include <Vex/Core/Types.h>
@@ -31,6 +31,13 @@ struct TextureViewDesc
                                   std::optional<TextureViewType> viewTypeOverride = std::nullopt)
     {
         TextureSubresource resolved = subresource.Resolve(desc);
+        // The slices of a 3D render target are the depth slices of its mip.
+        if (desc.type == TextureType::Texture3D && usage == TextureUsage::RenderTarget &&
+            subresource.sliceCount == GTextureAllSlices)
+        {
+            const u32 mipDepth = std::get<2>(TextureUtil::GetMipSize(desc, resolved.startMip));
+            resolved.sliceCount = mipDepth - resolved.startSlice;
+        }
         // Shader views can only address a single plane.
         if (usage == TextureUsage::ShaderRead || usage == TextureUsage::ShaderReadWrite)
         {
@@ -91,12 +98,6 @@ struct BufferViewDesc
 
         return region.GetByteSize(desc) / GetElementStride();
     }
-};
-
-struct IndexBufferViewDesc
-{
-    BufferRegion region;
-    IndexFormat format = IndexFormat::U32;
 };
 
 } // namespace vex

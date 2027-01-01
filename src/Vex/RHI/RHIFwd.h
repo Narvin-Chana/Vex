@@ -9,8 +9,8 @@ class RHI;
 class RHIAccelerationStructure;
 class RHIAllocator;
 class RHIBuffer;
+class RHIBufferView;
 class RHICommandList;
-class RHICommandPool;
 class RHIComputePipelineState;
 class RHIDescriptorPool;
 class RHIFence;
@@ -21,9 +21,12 @@ class RHIRayTracingPipelineState;
 class RHIResourceLayout;
 class RHISwapChain;
 class RHITexture;
+class RHITextureView;
 class RHITimestampQueryPool;
 
+struct RHIBufferRange;
 struct RHIComputePipelineDesc;
+struct RHIDrawResources;
 struct RHIGraphicsPipelineDesc;
 struct RHIRayTracingPipelineDesc;
 

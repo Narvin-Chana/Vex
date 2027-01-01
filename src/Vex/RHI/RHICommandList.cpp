@@ -4,7 +4,6 @@
 
 #include <Vex/RHI/RHIBuffer.h>
 #include <Vex/RHI/RHITexture.h>
-#include <Vex/RHI/RHITimestampQueryPool.h>
 
 namespace vex
 {
@@ -29,11 +28,6 @@ void RHICommandList::Close()
         return;
     }
 
-    if (!queries.empty())
-    {
-        queryPool->FetchQueriesTimestamps(*this, queries);
-    }
-
     EndRecording();
     isOpen = false;
 }
@@ -55,20 +49,6 @@ void RHICommandList::Copy(RHITexture& src, RHIBuffer& dst)
     std::vector<BufferTextureCopyDesc> bufferToTextureCopies = BufferTextureCopyDesc::AllMips(src.GetDesc());
 
     Copy(src, dst, bufferToTextureCopies);
-}
-
-void RHICommandList::SetSyncTokens(Span<const SyncToken> tokens)
-{
-    syncTokens = { tokens.begin(), tokens.end() };
-}
-
-void RHICommandList::UpdateTimestampQueryTokens(SyncToken token)
-{
-    if (queryPool)
-    {
-        queryPool->UpdateSyncTokens(token, queries);
-    }
-    queries.clear();
 }
 
 void RHICommandList::BeginEvent(const char* label, std::array<float, 3> color)

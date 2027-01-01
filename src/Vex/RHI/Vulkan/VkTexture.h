@@ -39,7 +39,6 @@ public:
 
     // Creates a new image from the description
     VkTexture(NonNullPtr<VkGPUContext> ctx, RHIAllocator& allocator, TextureDesc&& desc);
-    ~VkTexture() override;
 
     [[nodiscard]] ::vk::Image GetNativeTexture() const;
 
@@ -47,17 +46,6 @@ public:
     {
         return isBackBuffer;
     }
-
-    ::vk::ImageView GetOrCreateImageView(const TextureViewDesc& view);
-
-    struct CacheEntry
-    {
-        BindlessHandle handle = GInvalidBindlessHandle;
-        ::vk::UniqueImageView view;
-    };
-    // TODO: could potentially combine these?
-    std::unordered_map<TextureViewDesc, CacheEntry> bindlessCache;
-    std::unordered_map<TextureViewDesc, ::vk::UniqueImageView> viewCache;
 
     void CreateImage(RHIAllocator& allocator);
 

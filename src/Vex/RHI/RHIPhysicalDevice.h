@@ -24,6 +24,9 @@ public:
     void DumpPhysicalDeviceInfo();
 #endif
 
+    PhysicalDeviceInfo info;
+
+#pragma region API-Specific
     bool IsFeatureSupported(Feature feature) const;
     bool HasCapability(Capability capability) const;
     FeatureLevel GetFeatureLevel() const;
@@ -34,8 +37,7 @@ public:
     GPUDeviceType GetDeviceType() const;
 
     bool SupportsMinimalRequirements() const;
-
-    PhysicalDeviceInfo info;
+#pragma endregion
 
 protected:
     RHIPhysicalDevice() = default;

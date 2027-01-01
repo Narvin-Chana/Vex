@@ -23,6 +23,7 @@
 #include <Vex/RHI/DX12/DX12PipelineState.h>
 #include <Vex/RHI/DX12/DX12ResourceLayout.h>
 #include <Vex/RHI/DX12/DX12Texture.h>
+#include <Vex/RHI/DX12/DX12TextureView.h>
 #include <Vex/RHI/DX12/DX12TimestampQueryPool.h>
 
 namespace vex::dx12
@@ -38,6 +39,8 @@ struct DX12BufferTextureCopyDesc
     D3D12_BOX box;
 };
 
+// TODO(https://trello.com/c/W3fdI0eN): only the first slice of the texture region is copied, the subresource's slice
+// count is ignored.
 static DX12BufferTextureCopyDesc GetCopyLocationsFromCopyDesc(RHIBuffer& buffer,
                                                               const RHITexture& texture,
                                                               const BufferTextureCopyDesc& desc)
@@ -322,6 +325,7 @@ TextureState RHICommandList::GetClearTextureBarrierState(const TextureDesc& desc
 void RHICommandList::ClearTexture(RHITexture& texture,
                                   const TextureSubresource& subresource,
                                   TextureUsage usage,
+                                  Span<const NonNullPtr<RHITextureView>> mipViews,
                                   const TextureClearValue& clearValue,
                                   Span<const TextureClearRect> clearRects)
 {
@@ -330,19 +334,6 @@ void RHICommandList::ClearTexture(RHITexture& texture,
     const TextureDesc& desc = texture.GetDesc();
     const u16 startMip = subresource.startMip;
     const u16 endMip = startMip + subresource.GetMipCount(desc);
-    auto MakeClearView = [&](u16 mip)
-    {
-        const bool is3D = desc.type == TextureType::Texture3D;
-        return TextureViewDesc::Create(
-            desc,
-            TextureSubresource{
-                .startMip = mip,
-                .mipCount = 1,
-                .startSlice = is3D ? 0u : subresource.startSlice,
-                .sliceCount = is3D ? std::get<2>(TextureUtil::GetMipSize(desc, mip)) : subresource.GetSliceCount(desc),
-            },
-            usage);
-    };
 
     std::vector<D3D12_RECT> dxClearRects;
     dxClearRects.reserve(clearRects.size());
@@ -370,7 +361,7 @@ void RHICommandList::ClearTexture(RHITexture& texture,
             VEX_ASSERT(clearAspect & TextureAspect::Color,
                        "Clearing the color requires the TextureClear::ClearColor flag for texture: {}.",
                        texture.GetDesc().name);
-            self.commandList->ClearRenderTargetView(texture.Impl().GetOrCreateRTVDSVView(MakeClearView(mip)),
+            self.commandList->ClearRenderTargetView(mipViews[mip - startMip]->Impl().GetCPUDescriptor(),
                                                     clearValue.color.data(),
                                                     dxClearRects.size(),
                                                     !dxClearRects.empty() ? dxClearRects.data() : nullptr);
@@ -394,7 +385,7 @@ void RHICommandList::ClearTexture(RHITexture& texture,
                        "for texture: {}!",
                        texture.GetDesc().name);
 
-            self.commandList->ClearDepthStencilView(texture.Impl().GetOrCreateRTVDSVView(MakeClearView(mip)),
+            self.commandList->ClearDepthStencilView(mipViews[mip - startMip]->Impl().GetCPUDescriptor(),
                                                     clearFlags,
                                                     clearValue.depth,
                                                     clearValue.stencil,
@@ -569,14 +560,20 @@ void RHICommandList::BeginRendering(const RHIDrawResources& resources)
 
     std::optional<CD3DX12_CPU_DESCRIPTOR_HANDLE> dsvHandle;
 
-    for (const auto& [texture, view] : resources.renderTargets)
+    for (const NonNullPtr<RHITextureView> renderTarget : resources.renderTargets)
     {
-        rtvHandles.emplace_back(texture->Impl().GetOrCreateRTVDSVView(view));
+        VEX_ASSERT(renderTarget->GetDesc().usage == TextureUsage::RenderTarget,
+                   "The view of texture \"{}\" bound as a render target was not created with the RenderTarget usage.",
+                   renderTarget->GetTexture().GetDesc().name);
+        rtvHandles.emplace_back(renderTarget->Impl().GetCPUDescriptor());
     }
 
     if (resources.depthStencil)
     {
-        dsvHandle = resources.depthStencil->texture->Impl().GetOrCreateRTVDSVView(resources.depthStencil->view);
+        VEX_ASSERT(resources.depthStencil->GetDesc().usage == TextureUsage::DepthStencil,
+                   "The view of texture \"{}\" bound as a depth stencil was not created with the DepthStencil usage.",
+                   resources.depthStencil->GetTexture().GetDesc().name);
+        dsvHandle = resources.depthStencil->Impl().GetCPUDescriptor();
     }
 
     // Bind RTV and DSVs
@@ -623,7 +620,7 @@ void RHICommandList::DrawIndexed(
     self.commandList->DrawIndexedInstanced(indexCount, instanceCount, indexOffset, vertexOffset, instanceOffset);
 }
 
-void RHICommandList::SetVertexBuffers(u32 startSlot, Span<const RHIBufferView> vertexBuffers)
+void RHICommandList::SetVertexBuffers(u32 startSlot, Span<const RHIBufferRange> vertexBuffers)
 {
     auto& self = Impl();
     if (type != QueueType::Graphics)
@@ -633,14 +630,18 @@ void RHICommandList::SetVertexBuffers(u32 startSlot, Span<const RHIBufferView> v
 
     std::vector<D3D12_VERTEX_BUFFER_VIEW> views;
     views.reserve(vertexBuffers.size());
-    for (auto& [buffer, view] : vertexBuffers)
+    for (const RHIBufferRange& vertexBuffer : vertexBuffers)
     {
-        views.push_back(buffer->Impl().GetVertexBufferView(view));
+        views.push_back({
+            .BufferLocation = vertexBuffer.buffer->Impl().GetGPUVirtualAddress() + vertexBuffer.byteOffset,
+            .SizeInBytes = static_cast<u32>(vertexBuffer.byteSize),
+            .StrideInBytes = vertexBuffer.strideByteSize,
+        });
     }
     self.commandList->IASetVertexBuffers(startSlot, views.size(), views.data());
 }
 
-void RHICommandList::SetIndexBuffer(const RHIIndexBufferView& indexBuffer)
+void RHICommandList::SetIndexBuffer(const RHIBufferRange& indexBuffer, IndexFormat format)
 {
     auto& self = Impl();
     if (type != QueueType::Graphics)
@@ -648,7 +649,11 @@ void RHICommandList::SetIndexBuffer(const RHIIndexBufferView& indexBuffer)
         VEX_LOG(Fatal, "Cannot use draw calls with a non-graphics command queue.");
     }
 
-    D3D12_INDEX_BUFFER_VIEW indexBufferView = indexBuffer.buffer->Impl().GetIndexBufferView(indexBuffer.view);
+    const D3D12_INDEX_BUFFER_VIEW indexBufferView{
+        .BufferLocation = indexBuffer.buffer->Impl().GetGPUVirtualAddress() + indexBuffer.byteOffset,
+        .SizeInBytes = static_cast<u32>(indexBuffer.byteSize),
+        .Format = dx12::IndexFormatToDXGI(format),
+    };
     self.commandList->IASetIndexBuffer(&indexBufferView);
 }
 
@@ -803,34 +808,27 @@ void RHICommandList::Copy(RHITexture& src, RHIBuffer& dst, Span<const BufferText
     }
 }
 
-QueryHandle RHICommandList::BeginTimestampQuery()
+void RHICommandList::BeginTimestampQuery(RHITimestampQueryPool& queryPool, u32 queryIndex)
 {
     auto& self = Impl();
-    QueryHandle handle = queryPool->AllocateQuery(GetQueue());
-    self.commandList->EndQuery(queryPool->Impl().GetNativeQueryHeap(),
-                               D3D12_QUERY_TYPE_TIMESTAMP,
-                               handle.GetIndex() * 2);
-    queries.push_back(handle);
-    return handle;
+    self.commandList->EndQuery(queryPool.Impl().GetNativeQueryHeap(), D3D12_QUERY_TYPE_TIMESTAMP, queryIndex * 2);
 }
 
-void RHICommandList::EndTimestampQuery(QueryHandle handle)
+void RHICommandList::EndTimestampQuery(RHITimestampQueryPool& queryPool, u32 queryIndex)
 {
     auto& self = Impl();
-    self.commandList->EndQuery(queryPool->Impl().GetNativeQueryHeap(),
-                               D3D12_QUERY_TYPE_TIMESTAMP,
-                               handle.GetIndex() * 2 + 1);
+    self.commandList->EndQuery(queryPool.Impl().GetNativeQueryHeap(), D3D12_QUERY_TYPE_TIMESTAMP, queryIndex * 2 + 1);
 }
 
-void RHICommandList::ResolveTimestampQueries(u32 firstQuery, u32 queryCount)
+void RHICommandList::ResolveTimestampQueries(RHITimestampQueryPool& queryPool, u32 firstQuery, u32 queryCount)
 {
     auto& self = Impl();
-    self.commandList->ResolveQueryData(queryPool->Impl().GetNativeQueryHeap(),
+    self.commandList->ResolveQueryData(queryPool.Impl().GetNativeQueryHeap(),
                                        D3D12_QUERY_TYPE_TIMESTAMP,
-                                       firstQuery,
-                                       queryCount,
-                                       queryPool->GetTimestampBuffer().Impl().GetNativeBuffer(),
-                                       firstQuery * sizeof(u64));
+                                       firstQuery * 2,
+                                       queryCount * 2,
+                                       queryPool.GetTimestampBuffer().Impl().GetNativeBuffer(),
+                                       firstQuery * 2 * sizeof(u64));
 }
 
 void RHICommandList::BuildBLAS(RHIAccelerationStructure& as, RHIBuffer& scratchBuffer)

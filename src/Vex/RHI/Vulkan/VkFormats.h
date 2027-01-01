@@ -1,11 +1,17 @@
 #pragma once
 
 #include <Vex/Core/Formats.h>
+#include <Vex/Core/GraphicsPipeline.h>
 
 #include <Vex/RHI/Vulkan/VkHeaders.h>
 
 namespace vex::vk
 {
+
+constexpr ::vk::IndexType IndexFormatToVulkan(IndexFormat format)
+{
+    return format == IndexFormat::U16 ? ::vk::IndexType::eUint16 : ::vk::IndexType::eUint32;
+}
 
 // Certain formats require special care because they differ from DX12 to Vulkan in terms of component ordering.
 // This method returns true if the format has ordering different to what is found in vex::TextureFormat.

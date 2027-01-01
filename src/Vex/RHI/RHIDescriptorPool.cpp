@@ -44,4 +44,16 @@ bool RHIDescriptorPool::IsValid(DescriptorType descriptorType, BindlessHandle ha
            handle.GetGeneration() == (descriptorType == DescriptorType::Resource ? allocator : samplerAllocator)
                                          .generations[handle.GetIndex()];
 }
+
+RHIBindlessDescriptor::RHIBindlessDescriptor(RHIDescriptorPool& descriptorPool)
+    : descriptorPool(descriptorPool)
+    , handle(descriptorPool.AllocateStaticDescriptor(DescriptorType::Resource))
+{
+}
+
+RHIBindlessDescriptor::~RHIBindlessDescriptor()
+{
+    descriptorPool->FreeStaticDescriptor(DescriptorType::Resource, handle);
+}
+
 } // namespace vex

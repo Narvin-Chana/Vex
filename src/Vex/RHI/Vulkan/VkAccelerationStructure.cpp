@@ -2,6 +2,7 @@
 
 #include <Vex/RHI/Vulkan/VkBuffer.h>
 #include <Vex/RHI/Vulkan/VkErrorHandler.h>
+#include <Vex/RHI/Vulkan/VkFormats.h>
 #include <Vex/RHI/Vulkan/VkGPUContext.h>
 
 namespace vex::vk
@@ -71,8 +72,7 @@ VkAccelerationStructure::VkAccelerationStructure(NonNullPtr<VkGPUContext> ctx, c
            });
 }
 
-void VkAccelerationStructure::BuildAccelerationStructure(::vk::AccelerationStructureTypeKHR type,
-                                                         RHIAllocator& allocator)
+void VkAccelerationStructure::BuildAccelerationStructure(::vk::AccelerationStructureTypeKHR type)
 {
     ::vk::AccelerationStructureBuildGeometryInfoKHR asBuildInfo{
         .type = type,
@@ -99,7 +99,7 @@ void VkAccelerationStructure::BuildAccelerationStructure(::vk::AccelerationStruc
         .usage = BufferUsage::AccelerationStructure,
         .memoryLocality = ResourceMemoryLocality::GPUOnly,
     };
-    accelerationStructure = std::make_unique<VkBuffer>(ctx, allocator, asBufferDesc);
+    accelerationStructure = std::make_unique<VkBuffer>(ctx, *ctx->allocator, asBufferDesc);
 
     ::vk::AccelerationStructureCreateInfoKHR asCreateInfo{
         .buffer = accelerationStructure->Impl().GetNativeBuffer(),
@@ -114,10 +114,10 @@ void VkAccelerationStructure::BuildAccelerationStructure(::vk::AccelerationStruc
 namespace vex
 {
 
-const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupBLASBuild(RHIAllocator& allocator,
-                                                                                  const RHIBLASBuildDesc& desc)
+const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupBLASBuild(const RHIBLASBuildDesc& desc)
 {
     auto& self = Impl();
+    VEX_ASSERT(!accelerationStructure, "Cannot call setup when the acceleration structure is already setup!");
 
     self.geometries.clear();
     self.ranges.clear();
@@ -132,31 +132,16 @@ const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupBLASBuil
         ::vk::AccelerationStructureGeometryKHR geometry{};
         if (desc.type == ASGeometryType::Triangles)
         {
-            VEX_ASSERT(geom.vertexBufferView);
-            VEX_ASSERT(geom.vertexBufferView->view.strideByteSize);
+            VEX_ASSERT(geom.vertexBuffer && geom.vertexBuffer->strideByteSize);
 
-            const u32 vertexCount =
-                static_cast<u32>(geom.vertexBufferView->view.GetElementCount(geom.vertexBufferView->buffer->GetDesc()));
+            const u32 vertexCount = geom.vertexBuffer->GetElementCount();
 
             ::vk::IndexType indexType = ::vk::IndexType::eNoneKHR;
             u32 triangleCount = vertexCount / 3;
-            if (geom.indexBufferView)
+            if (geom.indexBuffer)
             {
-                switch (geom.indexBufferView->view.format)
-                {
-                case IndexFormat::U16:
-                    indexType = ::vk::IndexType::eUint16;
-                    break;
-                case IndexFormat::U32:
-                    indexType = ::vk::IndexType::eUint32;
-                    break;
-                default:
-                    VEX_ASSERT(false, "Unsupported index format");
-                }
-                const u32 indexCount =
-                    geom.indexBufferView->view.region.GetByteSize(geom.indexBufferView->buffer->GetDesc()) /
-                    (std::to_underlying(geom.indexBufferView->view.format) / 8);
-                triangleCount = indexCount / 3;
+                indexType = vk::IndexFormatToVulkan(geom.indexFormat);
+                triangleCount = geom.indexBuffer->GetElementCount() / 3;
             }
 
             self.geometryCount.push_back(triangleCount);
@@ -166,44 +151,42 @@ const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupBLASBuil
                 .geometry = {
                     .triangles = {
                         .vertexFormat = ::vk::Format::eR32G32B32Sfloat,
-                        .vertexData = { geom.vertexBufferView->buffer->Impl().GetDeviceAddress() + geom.vertexBufferView->view.region.byteOffset },
-                        .vertexStride = geom.vertexBufferView->view.strideByteSize,
+                        .vertexData = { geom.vertexBuffer->buffer->Impl().GetDeviceAddress() + geom.vertexBuffer->byteOffset },
+                        .vertexStride = geom.vertexBuffer->strideByteSize,
                         .maxVertex = vertexCount - 1,
                         .indexType = indexType,
-                        .indexData = { geom.indexBufferView ? geom.indexBufferView->buffer->Impl().GetDeviceAddress(): ::vk::DeviceAddress{} },
-                        .transformData = { geom.transformBufferView ? geom.transformBufferView->buffer->Impl().GetDeviceAddress() : ::vk::DeviceAddress{} },
+                        .indexData = { geom.indexBuffer ? geom.indexBuffer->buffer->Impl().GetDeviceAddress(): ::vk::DeviceAddress{} },
+                        .transformData = { geom.transformBuffer ? geom.transformBuffer->buffer->Impl().GetDeviceAddress() : ::vk::DeviceAddress{} },
                     },
                 },
             };
 
             self.ranges.push_back(::vk::AccelerationStructureBuildRangeInfoKHR{
                 .primitiveCount = triangleCount,
-                .primitiveOffset =
-                    static_cast<u32>(geom.indexBufferView ? geom.indexBufferView->view.region.byteOffset : 0),
+                .primitiveOffset = static_cast<u32>(geom.indexBuffer ? geom.indexBuffer->byteOffset : 0),
                 .firstVertex = 0,
-                .transformOffset =
-                    geom.transformBufferView ? static_cast<u32>(geom.transformBufferView->view.region.byteOffset) : 0,
+                .transformOffset = geom.transformBuffer ? static_cast<u32>(geom.transformBuffer->byteOffset) : 0,
             });
         }
         else if (desc.type == ASGeometryType::AABBs)
         {
-            VEX_ASSERT(geom.aabbBufferView);
+            VEX_ASSERT(geom.aabbBuffer);
 
             geometry = ::vk::AccelerationStructureGeometryKHR{
                 .geometryType = ::vk::GeometryTypeKHR::eAabbs,
                 .geometry = {
                     .aabbs = {
-                        .data = { geom.aabbBufferView->buffer->Impl().GetDeviceAddress() },
+                        .data = { geom.aabbBuffer->buffer->Impl().GetDeviceAddress() },
                         .stride = sizeof(VkAabbPositionsKHR),
                     },
                 },
             };
 
-            const u32 aabbCount = geom.aabbBufferView->view.GetElementCount(geom.aabbBufferView->buffer->GetDesc());
+            const u32 aabbCount = geom.aabbBuffer->GetElementCount();
             self.geometryCount.push_back(aabbCount);
             self.ranges.push_back(::vk::AccelerationStructureBuildRangeInfoKHR{
                 .primitiveCount = aabbCount,
-                .primitiveOffset = static_cast<u32>(geom.aabbBufferView->view.region.byteOffset),
+                .primitiveOffset = static_cast<u32>(geom.aabbBuffer->byteOffset),
             });
         }
 
@@ -212,27 +195,27 @@ const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupBLASBuil
         self.geometries.push_back(geometry);
     }
 
-    self.BuildAccelerationStructure(::vk::AccelerationStructureTypeKHR::eBottomLevel, allocator);
+    self.BuildAccelerationStructure(::vk::AccelerationStructureTypeKHR::eBottomLevel);
 
     return prebuildInfo;
 }
 
-const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupTLASBuild(RHIAllocator& allocator,
-                                                                                  const RHITLASBuildDesc& desc)
+const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupTLASBuild(const RHITLASBuildDesc& desc)
 {
     auto& self = Impl();
+    VEX_ASSERT(!accelerationStructure, "Cannot call setup when the acceleration structure is already setup!");
 
     self.geometries.clear();
     self.ranges.clear();
     self.geometryCount.clear();
 
-    VEX_ASSERT(desc.instancesView);
+    VEX_ASSERT(desc.instanceBuffer);
 
     self.geometries.push_back(::vk::AccelerationStructureGeometryKHR{
         .geometryType = ::vk::GeometryTypeKHR::eInstances,
         .geometry = {
             .instances = {
-                .data = { desc.instancesView->buffer->Impl().GetDeviceAddress() }
+                .data = { desc.instanceBuffer->Impl().GetDeviceAddress() }
             },
         },
     });
@@ -244,7 +227,7 @@ const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupTLASBuil
     });
     self.geometryCount.push_back(primitiveCount);
 
-    self.BuildAccelerationStructure(::vk::AccelerationStructureTypeKHR::eTopLevel, allocator);
+    self.BuildAccelerationStructure(::vk::AccelerationStructureTypeKHR::eTopLevel);
 
     return prebuildInfo;
 }
@@ -271,11 +254,6 @@ std::vector<std::byte> RHIAccelerationStructure::GetInstanceBufferData(const RHI
     std::span byteSpan{ reinterpret_cast<std::byte*>(instances.data()),
                         instances.size() * sizeof(::vk::AccelerationStructureInstanceKHR) };
     return { byteSpan.begin(), byteSpan.end() };
-}
-
-u32 RHIAccelerationStructure::GetInstanceBufferStride()
-{
-    return sizeof(::vk::AccelerationStructureInstanceKHR);
 }
 
 } // namespace vex

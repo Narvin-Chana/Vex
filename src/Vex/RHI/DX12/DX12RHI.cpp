@@ -8,8 +8,8 @@
 #include <Vex/RHI/DX12/DX12AccelerationStructure.h>
 #include <Vex/RHI/DX12/DX12Allocator.h>
 #include <Vex/RHI/DX12/DX12Buffer.h>
+#include <Vex/RHI/DX12/DX12BufferView.h>
 #include <Vex/RHI/DX12/DX12CommandList.h>
-#include <Vex/RHI/DX12/DX12CommandPool.h>
 #include <Vex/RHI/DX12/DX12Debug.h>
 #include <Vex/RHI/DX12/DX12DescriptorPool.h>
 #include <Vex/RHI/DX12/DX12Fence.h>
@@ -18,6 +18,7 @@
 #include <Vex/RHI/DX12/DX12ResourceLayout.h>
 #include <Vex/RHI/DX12/DX12SwapChain.h>
 #include <Vex/RHI/DX12/DX12Texture.h>
+#include <Vex/RHI/DX12/DX12TextureView.h>
 #include <Vex/RHI/DX12/DX12TimestampQueryPool.h>
 #include <Vex/RHI/DX12/DXGIFactory.h>
 
@@ -156,10 +157,7 @@ void RHI::InitDevice(std::unique_ptr<RHIPhysicalDevice> selectedDevice)
                                        .Flags = D3D12_COMMAND_QUEUE_FLAG_NONE,
                                        .NodeMask = 0 };
         chk << device->CreateCommandQueue(&desc, IID_PPV_ARGS(&self.GetNativeQueue(QueueType::Graphics)));
-        if (settings.creation.enableNamedGPUResources)
-        {
-            chk << self.GetNativeQueue(QueueType::Graphics)->SetName(L"CommandQueue: Graphics");
-        }
+        dx12::SetDebugName(*self.ctx, self.GetNativeQueue(QueueType::Graphics).Get(), "CommandQueue: Graphics");
     }
 
     {
@@ -168,10 +166,7 @@ void RHI::InitDevice(std::unique_ptr<RHIPhysicalDevice> selectedDevice)
                                        .Flags = D3D12_COMMAND_QUEUE_FLAG_NONE,
                                        .NodeMask = 0 };
         chk << device->CreateCommandQueue(&desc, IID_PPV_ARGS(&self.GetNativeQueue(QueueType::Compute)));
-        if (settings.creation.enableNamedGPUResources)
-        {
-            chk << self.GetNativeQueue(QueueType::Compute)->SetName(L"CommandQueue: Compute");
-        }
+        dx12::SetDebugName(*self.ctx, self.GetNativeQueue(QueueType::Compute).Get(), "CommandQueue: Compute");
     }
 
     {
@@ -180,10 +175,7 @@ void RHI::InitDevice(std::unique_ptr<RHIPhysicalDevice> selectedDevice)
                                        .Flags = D3D12_COMMAND_QUEUE_FLAG_NONE,
                                        .NodeMask = 0 };
         chk << device->CreateCommandQueue(&desc, IID_PPV_ARGS(&self.GetNativeQueue(QueueType::Copy)));
-        if (settings.creation.enableNamedGPUResources)
-        {
-            chk << self.GetNativeQueue(QueueType::Copy)->SetName(L"CommandQueue: Copy");
-        }
+        dx12::SetDebugName(*self.ctx, self.GetNativeQueue(QueueType::Copy).Get(), "CommandQueue: Copy");
     }
 
     for (std::unique_ptr<RHIFence>& fence : fences)
@@ -205,9 +197,12 @@ std::unique_ptr<RHISwapChain> RHI::CreateSwapChain(SwapChainDesc& desc, const Pl
                                                  platformWindow);
 }
 
-std::unique_ptr<RHICommandPool> RHI::CreateCommandPool()
+std::unique_ptr<RHICommandList> RHI::CreateCommandList(QueueType queueType, std::string_view name)
 {
-    return std::make_unique<dx12::DX12CommandPool>(*this, Impl().ctx);
+    auto& self = Impl();
+    auto commandList = std::make_unique<dx12::DX12CommandList>(self.ctx, queueType);
+    dx12::SetDebugName(*self.ctx, commandList->GetNativeCommandList().Get(), std::string(name));
+    return commandList;
 }
 
 std::unique_ptr<RHIGraphicsPipelineState> RHI::CreateGraphicsPipelineState(const RHIGraphicsPipelineDesc& desc)
@@ -252,9 +247,19 @@ std::unique_ptr<RHIBuffer> RHI::CreateBuffer(const BufferDesc& desc)
     return std::make_unique<dx12::DX12Buffer>(self.ctx, *self.ctx->allocator, desc);
 }
 
+std::unique_ptr<RHITextureView> RHI::CreateView(RHITexture& texture, const TextureViewDesc& desc)
+{
+    return std::make_unique<dx12::DX12TextureView>(Impl().ctx, texture.Impl(), desc);
+}
+
+std::unique_ptr<RHIBufferView> RHI::CreateView(RHIBuffer& buffer, const BufferViewDesc& desc)
+{
+    return std::make_unique<dx12::DX12BufferView>(Impl().ctx, buffer.Impl(), desc);
+}
+
 std::unique_ptr<RHITimestampQueryPool> RHI::CreateTimestampQueryPool()
 {
-    return std::make_unique<dx12::DX12TimestampQueryPool>(*this, *Impl().ctx->allocator);
+    return std::make_unique<dx12::DX12TimestampQueryPool>(*this);
 }
 
 std::unique_ptr<RHIAccelerationStructure> RHI::CreateAS(const AccelerationStructureDesc& desc)
@@ -262,83 +267,45 @@ std::unique_ptr<RHIAccelerationStructure> RHI::CreateAS(const AccelerationStruct
     return std::make_unique<dx12::DX12AccelerationStructure>(Impl().ctx, desc);
 }
 
-void RHI::WaitForTokenOnGPU(QueueType waitingQueue, const SyncToken& waitFor)
+SyncToken RHI::Submit(QueueType queue, Span<const NonNullPtr<RHICommandList>> commandLists, Span<const SyncToken> waits)
 {
-    auto& self = Impl();
-    const auto& signalingFence = *fences[waitFor.queueType];
-
-    // GPU-side wait: waitingQueue waits for waitFor.value on signalingQueue
-    chk << self.GetNativeQueue(waitingQueue)->Wait(signalingFence.Impl().fence.Get(), waitFor.value);
-}
-
-std::vector<SyncToken> RHI::Submit(Span<const NonNullPtr<RHICommandList>> commandLists,
-                                   Span<const SyncToken> dependencies)
-{
-    auto& self = Impl();
-
-    // Submit command lists
-    std::array<std::vector<ID3D12CommandList*>, QueueTypes::Count> rawCommandListsPerQueue;
-    for (NonNullPtr cmdList : commandLists)
-    {
-        rawCommandListsPerQueue[cmdList->GetQueue()].push_back(cmdList->Impl().GetNativeCommandList().Get());
-    }
+    ID3D12CommandQueue* nativeQueue = Impl().GetNativeQueue(queue).Get();
 
     // Only the highest value per queue matters.
-    std::array<u64, QueueTypes::Count> dependencyValues{};
-    for (const SyncToken& dep : dependencies)
+    std::array<u64, QueueTypes::Count> waitValues{};
+    for (const SyncToken& wait : waits)
     {
-        dependencyValues[dep.queueType] = std::max(dependencyValues[dep.queueType], dep.value);
+        // ExecuteCommandLists calls on the same queue are already ordered.
+        if (wait.queueType != queue)
+        {
+            waitValues[wait.queueType] = std::max(waitValues[wait.queueType], wait.value);
+        }
     }
-
-    std::vector<SyncToken> syncTokens;
-    syncTokens.reserve(QueueTypes::Count);
-
     for (u32 i = 0; i < QueueTypes::Count; ++i)
     {
-        const auto& rawCmdLists = rawCommandListsPerQueue[i];
-        if (rawCmdLists.empty())
+        if (waitValues[i] != 0)
         {
-            continue;
-        }
-
-        // Insert the gpu waits so that the dependencies are done before this command list starts.
-        for (u32 signalingQueue = 0; signalingQueue < QueueTypes::Count; ++signalingQueue)
-        {
-            if (signalingQueue != i && dependencyValues[signalingQueue] != 0)
-            {
-                WaitForTokenOnGPU(static_cast<QueueType>(i),
-                                  SyncToken{ .queueType = static_cast<QueueType>(signalingQueue),
-                                             .value = dependencyValues[signalingQueue] });
-            }
-        }
-        // Execute one by one, each context considers its textures unused when it starts, which DX12 only
-        // allows if they were not used earlier in the same ExecuteCommandLists.
-        // This means that multiple-submitted command lists on the same queue will not be able to overlap, which was
-        // already the case previously since we insert barriers to return to the Common state after submission.
-        for (ID3D12CommandList* rawCmdList : rawCmdLists)
-        {
-            self.queues[i]->ExecuteCommandLists(1, &rawCmdList);
-        }
-
-        // Signal N, and increment the queue fence.
-        QueueType queueType = static_cast<QueueType>(i);
-        auto& fence = *fences[queueType];
-        u64 signalValue = fence.nextSignalValue++;
-        chk << self.GetNativeQueue(queueType)->Signal(fence.Impl().fence.Get(), signalValue);
-
-        SyncToken submitToken{ queueType, signalValue };
-        syncTokens.push_back(submitToken);
-
-        for (auto& cmdList : commandLists)
-        {
-            if (cmdList->GetQueue() == i)
-            {
-                cmdList->UpdateTimestampQueryTokens(submitToken);
-            }
+            chk << nativeQueue->Wait(fences[i]->Impl().fence.Get(), waitValues[i]);
         }
     }
 
-    return syncTokens;
+    // Execute one by one, each context considers its textures unused when it starts, which DX12 only
+    // allows if they were not used earlier in the same ExecuteCommandLists.
+    // This means that multiple-submitted command lists on the same queue will not be able to overlap, which was
+    // already the case previously since we insert barriers to return to the Common state after submission.
+    for (const NonNullPtr<RHICommandList> commandList : commandLists)
+    {
+        VEX_ASSERT(commandList->GetQueue() == queue,
+                   "The command list was not created for the queue it is submitted to.");
+        ID3D12CommandList* nativeCommandList = commandList->Impl().GetNativeCommandList().Get();
+        nativeQueue->ExecuteCommandLists(1, &nativeCommandList);
+    }
+
+    RHIFence& fence = *fences[queue];
+    const u64 signalValue = fence.nextSignalValue++;
+    chk << nativeQueue->Signal(fence.Impl().fence.Get(), signalValue);
+
+    return { queue, signalValue };
 }
 
 void RHI::FlushGPU()

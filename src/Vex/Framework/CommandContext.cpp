@@ -16,6 +16,7 @@
 #include <Vex/Framework/Graphics.h>
 #include <Vex/Framework/PipelineStateCache.h>
 #include <Vex/Framework/ResourceBindingUtils.h>
+#include <Vex/Framework/TimestampQueryPool.h>
 #include <Vex/Framework/Validation.h>
 #include <VexMacros.h>
 
@@ -30,7 +31,7 @@
 #include <Vex/RHI/RHIPipelineState.h>
 #include <Vex/RHI/RHIResourceLayout.h>
 #include <Vex/RHI/RHITexture.h>
-#include <Vex/RHI/RHITimestampQueryPool.h>
+#include <Vex/RHI/RHITextureView.h>
 
 namespace vex
 {
@@ -112,14 +113,14 @@ static RenderTargetState CreateRenderTargetState(const RHIDrawResources& rhiDraw
 {
     RenderTargetState rtState;
 
-    for (const auto& [rhiTexture, view] : rhiDrawRes.renderTargets)
+    for (const NonNullPtr<RHITextureView> renderTarget : rhiDrawRes.renderTargets)
     {
-        rtState.colorFormats.emplace_back(rhiTexture->GetDesc().format, view.isSRGB);
+        rtState.colorFormats.emplace_back(renderTarget->GetDesc().format, renderTarget->GetDesc().isSRGB);
     }
 
     if (rhiDrawRes.depthStencil)
     {
-        rtState.depthStencilFormat = rhiDrawRes.depthStencil->texture->GetDesc().format;
+        rtState.depthStencilFormat = rhiDrawRes.depthStencil->GetDesc().format;
     }
 
     return rtState;
@@ -127,14 +128,11 @@ static RenderTargetState CreateRenderTargetState(const RHIDrawResources& rhiDraw
 
 } // namespace CommandContext_Internal
 
-CommandContext::CommandContext(NonNullPtr<Graphics> graphics,
-                               NonNullPtr<RHICommandList> cmdList,
-                               NonNullPtr<RHITimestampQueryPool> queryPool)
+CommandContext::CommandContext(NonNullPtr<Graphics> graphics, NonNullPtr<RHICommandList> cmdList)
     : graphics(graphics)
     , cmdList(cmdList)
 {
     cmdList->Open();
-    cmdList->SetTimestampQueryPool(queryPool);
     SetDescriptorPool();
 }
 
@@ -178,14 +176,30 @@ void CommandContext::ClearTexture(const Texture& texture,
     EnqueueTextureBarrier(texture, subresource, dstSync, dstAccess, dstLayout);
     FlushBarriers();
 
+    // This is a safe cast, textures can only contain one of the two usages (RT/DS).
+    const TextureUsage usage = static_cast<TextureUsage>(
+        (texture.desc.usage & (TextureUsage::RenderTarget | TextureUsage::DepthStencil)).data);
+
+    std::vector<NonNullPtr<RHITextureView>> mipViews;
+    if (usage != TextureUsage::None)
+    {
+        const bool is3D = texture.desc.type == TextureType::Texture3D;
+        const u16 endMip = subresource.startMip + subresource.GetMipCount(texture.desc);
+        for (u16 mip = subresource.startMip; mip < endMip; ++mip)
+        {
+            const TextureSubresource mipSubresource{
+                .startMip = mip,
+                .mipCount = 1,
+                .startSlice = is3D ? 0u : subresource.startSlice,
+                .sliceCount = is3D ? GTextureAllSlices : subresource.GetSliceCount(texture.desc),
+            };
+            mipViews.push_back(
+                graphics->GetRHIView(texture.handle, TextureViewDesc::Create(texture.desc, mipSubresource, usage)));
+        }
+    }
+
     TextureClearValue clearValue = textureClearValue.value_or(texture.desc.clearValue);
-    cmdList->ClearTexture(rhiTexture,
-                          subresource,
-                          // This is a safe cast, textures can only contain one of the two usages (RT/DS).
-                          static_cast<TextureUsage>(
-                              (texture.desc.usage & (TextureUsage::RenderTarget | TextureUsage::DepthStencil)).data),
-                          std::move(clearValue),
-                          clearRects);
+    cmdList->ClearTexture(rhiTexture, subresource, usage, mipViews, std::move(clearValue), clearRects);
 }
 
 void CommandContext::Draw(const DrawDesc& drawDesc,
@@ -832,6 +846,9 @@ void CommandContext::BuildBLAS(const AccelerationStructure& accelerationStructur
     VEX_CHECK(accelerationStructure.handle.IsValid(), "Provided acceleration structure must be valid!");
     VEX_CHECK(accelerationStructure.desc.type == ASType::BottomLevel,
               "BuildBLAS only accepts bottom level acceleration structures...");
+    VEX_CHECK(!graphics->GetRHIAccelerationStructure(accelerationStructure.handle).IsSetup(),
+              "Acceleration structure \"{}\" was already built, rebuilding a BLAS is not supported yet.",
+              accelerationStructure.desc.name);
     VEX_CHECK(!desc.geometry.empty(), "Cannot build an empty BLAS...");
 
     std::vector<RHIBLASGeometryDesc> rhiBLASGeometryDescs;
@@ -902,7 +919,7 @@ void CommandContext::BuildBLAS(const AccelerationStructure& accelerationStructur
                        "smaller than 12 bytes.");
 
             RHIBLASGeometryDesc rhiBLASGeometry{
-                .vertexBufferView = ResourceBindingUtils::GetRHIBufferView(*graphics, blasGeometry.vertexBufferBinding),
+                .vertexBuffer = ResourceBindingUtils::GetBufferRange(*graphics, blasGeometry.vertexBufferBinding),
                 .flags = blasGeometry.flags,
             };
 
@@ -910,13 +927,14 @@ void CommandContext::BuildBLAS(const AccelerationStructure& accelerationStructur
             {
                 VEX_CHECK(blasGeometry.indexBufferBinding->format == IndexFormat::U32,
                           "Vex only supports 32bit index types (for now)...");
-                rhiBLASGeometry.indexBufferView =
-                    ResourceBindingUtils::GetRHIIndexBufferView(*graphics, *blasGeometry.indexBufferBinding);
+                rhiBLASGeometry.indexBuffer =
+                    ResourceBindingUtils::GetBufferRange(*graphics, *blasGeometry.indexBufferBinding);
+                rhiBLASGeometry.indexFormat = blasGeometry.indexBufferBinding->format;
             }
 
             if (blasGeometry.transform.has_value())
             {
-                rhiBLASGeometry.transformBufferView = ResourceBindingUtils::GetRHIBufferView(
+                rhiBLASGeometry.transformBuffer = ResourceBindingUtils::GetBufferRange(
                     *graphics,
                     BufferBinding::CreateStructured(transformBuffer, TransformMatrixSize, transformIndex, 1u));
                 ++transformIndex;
@@ -956,7 +974,7 @@ void CommandContext::BuildBLAS(const AccelerationStructure& accelerationStructur
         for (const BLASGeometryDesc& blasGeometry : desc.geometry)
         {
             RHIBLASGeometryDesc rhiBLASGeometry{
-                .aabbBufferView = ResourceBindingUtils::GetRHIBufferView(
+                .aabbBuffer = ResourceBindingUtils::GetBufferRange(
                     *graphics,
                     BufferBinding::CreateStructured<AABB>(aabbBuffer, aabbIndex, blasGeometry.aabbs.size())),
                 .flags = blasGeometry.flags,
@@ -972,8 +990,7 @@ void CommandContext::BuildBLAS(const AccelerationStructure& accelerationStructur
 
     const RHIAccelerationStructureBuildInfo& buildInfo =
         graphics->GetRHIAccelerationStructure(accelerationStructure.handle)
-            .SetupBLASBuild(graphics->rhi->GetAllocator(),
-                            RHIBLASBuildDesc{ .type = desc.type, .geometries = rhiBLASGeometryDescs });
+            .SetupBLASBuild(RHIBLASBuildDesc{ .type = desc.type, .geometries = rhiBLASGeometryDescs });
 
     BufferDesc scratchBufferDesc{
         .name =
@@ -996,6 +1013,9 @@ void CommandContext::BuildTLAS(const AccelerationStructure& accelerationStructur
     VEX_CHECK(accelerationStructure.handle.IsValid(), "Provided acceleration structure must be valid!");
     VEX_CHECK(accelerationStructure.desc.type == ASType::TopLevel,
               "BuildTLAS only accepts top level acceleration structures...");
+    VEX_CHECK(!graphics->GetRHIAccelerationStructure(accelerationStructure.handle).IsSetup(),
+              "Acceleration structure \"{}\" was already built, rebuilding a TLAS is not supported yet.",
+              accelerationStructure.desc.name);
     VEX_CHECK(!desc.instances.empty(), "Cannot build an empty TLAS...");
 
     std::vector<RHITLASInstanceDesc> rhiInstances;
@@ -1020,11 +1040,9 @@ void CommandContext::BuildTLAS(const AccelerationStructure& accelerationStructur
     });
     EnqueueDataUpload(instanceBuffer, instanceData);
 
-    BufferBinding binding = BufferBinding::CreateStructured(instanceBuffer, accelStruct.GetInstanceBufferStride());
-    rhiTLASDesc.instancesView = ResourceBindingUtils::GetRHIBufferView(*graphics, binding);
+    rhiTLASDesc.instanceBuffer = &graphics->GetRHIBuffer(instanceBuffer.handle);
 
-    const RHIAccelerationStructureBuildInfo& buildInfo =
-        accelStruct.SetupTLASBuild(graphics->rhi->GetAllocator(), rhiTLASDesc);
+    const RHIAccelerationStructureBuildInfo& buildInfo = accelStruct.SetupTLASBuild(rhiTLASDesc);
     Buffer scratchBuffer = CreateTemporaryBuffer({
         .name = accelStruct.GetDesc().name + "_build_tlas_scratch",
         .byteSize = buildInfo.scratchByteSize,
@@ -1063,12 +1081,14 @@ void CommandContext::ExecuteInDrawContext(const DrawResourceBinding& drawBinding
 
 QueryHandle CommandContext::BeginTimestampQuery()
 {
-    return cmdList->BeginTimestampQuery();
+    const QueryHandle handle = graphics->queryPool->BeginQuery(*cmdList);
+    timestampQueries.push_back(handle);
+    return handle;
 }
 
 void CommandContext::EndTimestampQuery(QueryHandle handle)
 {
-    cmdList->EndTimestampQuery(handle);
+    graphics->queryPool->EndQuery(*cmdList, handle);
 }
 
 ScopedGPUEvent CommandContext::CreateScopedGPUEvent(const char* markerLabel, std::array<float, 3> color)
@@ -1458,8 +1478,7 @@ void CommandContext::CheckViewportAndScissor() const
 
 void CommandContext::SetIndexBuffer(const IndexBufferBinding& indexBuffer) const
 {
-    RHIIndexBufferView view = ResourceBindingUtils::GetRHIIndexBufferView(*graphics, indexBuffer);
-    cmdList->SetIndexBuffer(view);
+    cmdList->SetIndexBuffer(ResourceBindingUtils::GetBufferRange(*graphics, indexBuffer), indexBuffer.format);
 }
 
 void CommandContext::SetDescriptorPool() const

@@ -3,6 +3,7 @@
 #include <Vex/Core/Utility/ByteUtils.h>
 
 #include <Vex/RHI/DX12/DX12Buffer.h>
+#include <Vex/RHI/DX12/DX12Formats.h>
 #include <Vex/RHI/DX12/DX12GPUContext.h>
 
 namespace vex::dx12
@@ -28,48 +29,43 @@ void DX12AccelerationStructure::InitRayTracingGeometryDesc(const RHIBLASBuildDes
         {
             geometryDesc.Type = D3D12_RAYTRACING_GEOMETRY_TYPE_TRIANGLES;
 
-            const D3D12_VERTEX_BUFFER_VIEW vbView =
-                rhiGeometryDesc.vertexBufferView->buffer->Impl().GetVertexBufferView(
-                    rhiGeometryDesc.vertexBufferView->view);
+            const RHIBufferRange& vertexBuffer = *rhiGeometryDesc.vertexBuffer;
             geometryDesc.Triangles.VertexBuffer = {
-                .StartAddress = vbView.BufferLocation,
-                .StrideInBytes = vbView.StrideInBytes,
+                .StartAddress = vertexBuffer.buffer->Impl().GetGPUVirtualAddress() + vertexBuffer.byteOffset,
+                .StrideInBytes = vertexBuffer.strideByteSize,
             };
-            geometryDesc.Triangles.VertexCount = vbView.SizeInBytes / vbView.StrideInBytes;
+            geometryDesc.Triangles.VertexCount = vertexBuffer.GetElementCount();
             geometryDesc.Triangles.VertexFormat = DXGI_FORMAT_R32G32B32_FLOAT;
 
-            if (rhiGeometryDesc.indexBufferView.has_value())
+            if (rhiGeometryDesc.indexBuffer)
             {
-                const D3D12_INDEX_BUFFER_VIEW ibView =
-                    rhiGeometryDesc.indexBufferView->buffer->Impl().GetIndexBufferView(
-                        rhiGeometryDesc.indexBufferView->view);
-                geometryDesc.Triangles.IndexBuffer = ibView.BufferLocation;
-                geometryDesc.Triangles.IndexCount =
-                    ibView.SizeInBytes / (std::to_underlying(rhiGeometryDesc.indexBufferView->view.format) / 8);
-                geometryDesc.Triangles.IndexFormat = ibView.Format;
+                const RHIBufferRange& indexBuffer = *rhiGeometryDesc.indexBuffer;
+                geometryDesc.Triangles.IndexBuffer =
+                    indexBuffer.buffer->Impl().GetGPUVirtualAddress() + indexBuffer.byteOffset;
+                geometryDesc.Triangles.IndexCount = indexBuffer.GetElementCount();
+                geometryDesc.Triangles.IndexFormat = IndexFormatToDXGI(rhiGeometryDesc.indexFormat);
             }
             else
             {
                 geometryDesc.Triangles.IndexFormat = DXGI_FORMAT_UNKNOWN;
             }
 
-            if (rhiGeometryDesc.transformBufferView.has_value())
+            if (rhiGeometryDesc.transformBuffer)
             {
                 geometryDesc.Triangles.Transform3x4 =
-                    rhiGeometryDesc.transformBufferView->buffer->Impl().GetGPUVirtualAddress() +
-                    rhiGeometryDesc.transformBufferView->view.region.byteOffset;
+                    rhiGeometryDesc.transformBuffer->buffer->Impl().GetGPUVirtualAddress() +
+                    rhiGeometryDesc.transformBuffer->byteOffset;
             }
         }
         else if (desc.type == ASGeometryType::AABBs)
         {
-            const RHIBufferView& aabbView = *rhiGeometryDesc.aabbBufferView;
-            const BufferDesc& aabbDesc = aabbView.buffer->GetDesc();
-            const u32 aabbCount = aabbView.view.GetElementCount(aabbDesc);
+            const RHIBufferRange& aabbBuffer = *rhiGeometryDesc.aabbBuffer;
+            const u32 aabbCount = aabbBuffer.GetElementCount();
             VEX_ASSERT(aabbCount > 0, "AABB geometry must have atleast one AABB.");
-            VEX_ASSERT(aabbView.view.strideByteSize == sizeof(D3D12_RAYTRACING_AABB),
+            VEX_ASSERT(aabbBuffer.strideByteSize == sizeof(D3D12_RAYTRACING_AABB),
                        "AABB stride must be 24 bytes (6 floats: MinX, MinY, MinZ, MaxX, MaxY, MaxZ)");
             D3D12_GPU_VIRTUAL_ADDRESS virtualAddress =
-                aabbView.buffer->Impl().GetGPUVirtualAddress() + aabbView.view.region.byteOffset;
+                aabbBuffer.buffer->Impl().GetGPUVirtualAddress() + aabbBuffer.byteOffset;
             VEX_ASSERT(ByteUtil::IsAligned<u64>(virtualAddress, D3D12_RAYTRACING_AABB_BYTE_ALIGNMENT),
                        "Virtual address for aabb buffer must be aligned to D3D12_RAYTRACING_AABB_BYTE_ALIGNMENT.");
             geometryDesc.Type = D3D12_RAYTRACING_GEOMETRY_TYPE_PROCEDURAL_PRIMITIVE_AABBS;
@@ -127,8 +123,7 @@ u32 ASInstanceFlagsToDX12InstanceFlags(Flags<ASInstance> flags)
 namespace vex
 {
 
-const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupBLASBuild(RHIAllocator& allocator,
-                                                                                  const RHIBLASBuildDesc& blasBuildDesc)
+const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupBLASBuild(const RHIBLASBuildDesc& blasBuildDesc)
 {
     auto& self = Impl();
     VEX_ASSERT(!accelerationStructure, "Cannot call setup when the acceleration structure is already setup!");
@@ -158,13 +153,12 @@ const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupBLASBuil
         .usage = BufferUsage::AccelerationStructure,
         .memoryLocality = ResourceMemoryLocality::GPUOnly,
     };
-    accelerationStructure = std::make_unique<dx12::DX12Buffer>(self.ctx, allocator, asDesc);
+    accelerationStructure = std::make_unique<dx12::DX12Buffer>(self.ctx, *self.ctx->allocator, asDesc);
 
     return prebuildInfo;
 }
 
-const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupTLASBuild(RHIAllocator& allocator,
-                                                                                  const RHITLASBuildDesc& tlasBuildDesc)
+const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupTLASBuild(const RHITLASBuildDesc& tlasBuildDesc)
 {
     auto& self = Impl();
     VEX_ASSERT(!accelerationStructure, "Cannot call setup when the acceleration structure is already setup!");
@@ -191,7 +185,7 @@ const RHIAccelerationStructureBuildInfo& RHIAccelerationStructure::SetupTLASBuil
         .usage = BufferUsage::AccelerationStructure,
         .memoryLocality = ResourceMemoryLocality::GPUOnly,
     };
-    accelerationStructure = std::make_unique<dx12::DX12Buffer>(self.ctx, allocator, asDesc);
+    accelerationStructure = std::make_unique<dx12::DX12Buffer>(self.ctx, *self.ctx->allocator, asDesc);
 
     return prebuildInfo;
 }
@@ -217,11 +211,6 @@ std::vector<std::byte> RHIAccelerationStructure::GetInstanceBufferData(const RHI
     std::span byteSpan{ reinterpret_cast<std::byte*>(instanceDescs.data()),
                         instanceDescs.size() * sizeof(D3D12_RAYTRACING_INSTANCE_DESC) };
     return { byteSpan.begin(), byteSpan.end() };
-}
-
-u32 RHIAccelerationStructure::GetInstanceBufferStride()
-{
-    return sizeof(D3D12_RAYTRACING_INSTANCE_DESC);
 }
 
 } // namespace vex

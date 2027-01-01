@@ -1,10 +1,7 @@
 #include "VkTexture.h"
 
-#include <ranges>
-
 #include <Vex/RHI/Vulkan/VkAllocator.h>
 #include <Vex/RHI/Vulkan/VkDebug.h>
-#include <Vex/RHI/Vulkan/VkDescriptorPool.h>
 #include <Vex/RHI/Vulkan/VkErrorHandler.h>
 #include <Vex/RHI/Vulkan/VkFormats.h>
 #include <Vex/RHI/Vulkan/VkGPUContext.h>
@@ -12,31 +9,6 @@
 
 namespace vex::vk
 {
-
-static ::vk::ImageViewType TextureTypeToVulkan(TextureViewType type)
-{
-    switch (type)
-    {
-    case TextureViewType::Texture2D:
-        return ::vk::ImageViewType::e2D;
-        break;
-    case TextureViewType::Texture2DArray:
-        return ::vk::ImageViewType::e2DArray;
-        break;
-    case TextureViewType::TextureCube:
-        return ::vk::ImageViewType::eCube;
-        break;
-    case TextureViewType::TextureCubeArray:
-        return ::vk::ImageViewType::eCubeArray;
-        break;
-    case TextureViewType::Texture3D:
-        return ::vk::ImageViewType::e3D;
-        break;
-    default:
-        VEX_ASSERT(false);
-    }
-    std::unreachable();
-}
 
 static ::vk::ImageUsageFlags GetImageUsageFromDesc(const TextureDesc& desc)
 {
@@ -60,32 +32,6 @@ static ::vk::ImageUsageFlags GetImageUsageFromDesc(const TextureDesc& desc)
     usageFlags |= ::vk::ImageUsageFlagBits::eTransferDst;
     usageFlags |= ::vk::ImageUsageFlagBits::eTransferSrc;
     return usageFlags;
-}
-
-static ::vk::ImageUsageFlags GetImageUsageFromView(const TextureViewDesc& view)
-{
-    switch (view.usage)
-    {
-    case TextureUsage::ShaderRead:
-        return ::vk::ImageUsageFlagBits::eSampled;
-    case TextureUsage::ShaderReadWrite:
-        return ::vk::ImageUsageFlagBits::eStorage;
-    case TextureUsage::RenderTarget:
-        return ::vk::ImageUsageFlagBits::eColorAttachment;
-    case TextureUsage::DepthStencil:
-        return ::vk::ImageUsageFlagBits::eDepthStencilAttachment;
-    default:
-        VEX_ASSERT(false, "Invalid view usage: {}", view.usage);
-        std::unreachable();
-    }
-}
-
-static ::vk::ImageViewType GetVkImageViewType(const TextureViewDesc& view)
-{
-    // 3D render targets are bound as a 2D array over the depth slices (D3D12: TEXTURE3D RTV with a W range).
-    if (view.viewType == TextureViewType::Texture3D && view.usage == TextureUsage::RenderTarget)
-        return ::vk::ImageViewType::e2DArray;
-    return TextureTypeToVulkan(view.viewType);
 }
 
 namespace VkTextureUtil
@@ -194,17 +140,6 @@ VkTexture::VkTexture(NonNullPtr<VkGPUContext> ctx, RHIAllocator& allocator, Text
     CreateImage(allocator);
 }
 
-VkTexture::~VkTexture()
-{
-    for (const CacheEntry& entry : bindlessCache | std::views::values)
-    {
-        if (entry.handle != GInvalidBindlessHandle)
-        {
-            bindlessPool->FreeStaticDescriptor(DescriptorType::Resource, entry.handle);
-        }
-    }
-}
-
 ::vk::Image VkTexture::GetNativeTexture() const
 {
     ::vk::Image returnVal;
@@ -227,46 +162,6 @@ VkTexture::~VkTexture()
         },
         image);
     return returnVal;
-}
-
-::vk::ImageView VkTexture::GetOrCreateImageView(const TextureViewDesc& view)
-{
-    const auto& subresource = view.subresource;
-    if (auto it = viewCache.find(view); it != viewCache.end())
-    {
-        return *it->second;
-    }
-
-    ::vk::ImageViewUsageCreateInfo viewUsageInfo{ .usage = GetImageUsageFromView(view) };
-
-    ::vk::ImageAspectFlags aspectFlags;
-    Flags subresourceAspects = subresource.GetAspect(desc);
-    if (subresourceAspects & TextureAspect::Color)
-        aspectFlags |= ::vk::ImageAspectFlagBits::eColor;
-    if (subresourceAspects & TextureAspect::Depth)
-        aspectFlags |= ::vk::ImageAspectFlagBits::eDepth;
-    if (subresourceAspects & TextureAspect::Stencil)
-        aspectFlags |= ::vk::ImageAspectFlagBits::eStencil;
-
-    const ::vk::ImageViewCreateInfo viewCreate{ 
-        .pNext = &viewUsageInfo, 
-        .image = GetNativeTexture(),
-        .viewType = GetVkImageViewType(view),
-        .format = TextureFormatToVulkan(view.format, view.isSRGB),
-        .subresourceRange = {
-            .aspectMask = aspectFlags,
-            .baseMipLevel = subresource.startMip,
-            .levelCount = subresource.GetMipCount(desc),
-            .baseArrayLayer = subresource.startSlice,
-            .layerCount = subresource.GetSliceCount(desc),
-        }, 
-    };
-
-    ::vk::UniqueImageView imageView = VEX_VK_CHECK <<= ctx->device->createImageViewUnique(viewCreate);
-
-    const ::vk::ImageView ret = *imageView;
-    viewCache[view] = std::move(imageView);
-    return ret;
 }
 
 void VkTexture::CreateImage(RHIAllocator& allocator)
@@ -368,50 +263,3 @@ void VkTexture::CreateImage(RHIAllocator& allocator)
 }
 
 } // namespace vex::vk
-
-namespace vex
-{
-
-BindlessHandle RHITexture::GetOrCreateBindlessView(const TextureViewDesc& view, RHIDescriptorPool& descriptorPool)
-{
-    bindlessPool = &descriptorPool;
-    auto& self = Impl();
-
-    if (auto it = self.bindlessCache.find(view);
-        it != self.bindlessCache.end() && descriptorPool.IsValid(DescriptorType::Resource, it->second.handle))
-    {
-        return it->second.handle;
-    }
-
-    ::vk::ImageViewUsageCreateInfo viewUsageInfo{ .usage = vk::GetImageUsageFromView(view) };
-
-    const ::vk::ImageViewCreateInfo viewCreate{
-        .pNext = &viewUsageInfo, 
-        .image = self.GetNativeTexture(),
-        .viewType = vk::GetVkImageViewType(view),
-        .format = vk::TextureFormatToVulkan(view.format, view.isSRGB),
-        .subresourceRange = {
-            .aspectMask = vk::VkTextureUtil::BindingAspectToVkAspectFlags(view.subresource.GetSingleAspect(desc)),
-            .baseMipLevel = view.subresource.startMip,
-            .levelCount = view.subresource.GetMipCount(desc),
-            .baseArrayLayer = view.subresource.startSlice,
-            .layerCount = view.subresource.GetSliceCount(desc),
-        },
-    };
-
-    ::vk::UniqueImageView imageView = VEX_VK_CHECK <<= self.ctx->device->createImageViewUnique(viewCreate);
-    const BindlessHandle handle = descriptorPool.AllocateStaticDescriptor(DescriptorType::Resource);
-
-    ::vk::ImageLayout viewLayout = ::vk::ImageLayout::eGeneral;
-
-    descriptorPool.Impl().GetBindlessSet().UpdateDescriptor(
-        handle,
-        ::vk::DescriptorImageInfo{ .sampler = nullptr, .imageView = *imageView, .imageLayout = viewLayout },
-        view.usage & TextureUsage::ShaderReadWrite);
-
-    self.bindlessCache[view] = { .handle = handle, .view = std::move(imageView) };
-
-    return handle;
-}
-
-} // namespace vex

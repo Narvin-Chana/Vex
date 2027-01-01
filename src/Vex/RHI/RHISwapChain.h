@@ -26,22 +26,6 @@ public:
     RHISwapChain(RHISwapChain&&) = delete;
     RHISwapChain& operator=(RHISwapChain&&) = delete;
 
-    // Recreates the swapchain.
-    void RecreateSwapChain(u32 width, u32 height);
-    // Determines if the swapchain is valid or if it needs to be recreated.
-    bool NeedsRecreation() const;
-    bool CanRecreate();
-
-    TextureDesc GetBackBufferTextureDescription() const;
-
-    ColorSpace GetValidColorSpace(ColorSpace preferredColorSpace) const;
-
-    std::unique_ptr<RHITexture> AcquireBackBuffer(u8 frameIndex);
-    SyncToken Present(u8 frameIndex,
-                      RHI& rhi,
-                      NonNullPtr<RHICommandList> commandList,
-                      Span<const SyncToken> dependencies);
-
     bool IsHDREnabled() const
     {
         return currentColorSpace != ColorSpace::sRGB;
@@ -60,6 +44,21 @@ public:
     {
         return currentColorSpace;
     }
+
+#pragma region API-Specific
+    // Recreates the swapchain.
+    void RecreateSwapChain(u32 width, u32 height);
+    // Determines if the swapchain is valid or if it needs to be recreated.
+    bool NeedsRecreation() const;
+    bool CanRecreate();
+
+    TextureDesc GetBackBufferTextureDescription() const;
+
+    ColorSpace GetValidColorSpace(ColorSpace preferredColorSpace) const;
+
+    std::unique_ptr<RHITexture> AcquireBackBuffer(u8 frameIndex);
+    SyncToken Present(u8 frameIndex, RHI& rhi, NonNullPtr<RHICommandList> commandList, Span<const SyncToken> waits);
+#pragma endregion
 
 protected:
     RHISwapChain() = default;

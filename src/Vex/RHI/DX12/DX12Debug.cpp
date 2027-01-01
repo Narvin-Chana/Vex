@@ -4,7 +4,9 @@
 
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Platform/Windows/HRChecker.h>
+#include <Vex/Core/Utility/WString.h>
 
+#include <Vex/RHI/DX12/DX12GPUContext.h>
 #include <Vex/RHI/DX12/DX12Headers.h>
 
 namespace vex::dx12
@@ -144,6 +146,14 @@ void InitializeDebugLayer(bool enableGPUDebugLayer, bool enableGPUBasedValidatio
     debugInterface->SetEnableAutoName(true);
     debugInterface->SetEnableGPUBasedValidation(enableGPUBasedValidation);
     debugInterface->SetEnableSynchronizedCommandQueueValidation(enableGPUBasedValidation);
+}
+
+void SetDebugName(const DX12GPUContext& ctx, ID3D12Object* object, const std::string& name)
+{
+    if (ctx.settings->creation.enableNamedGPUResources)
+    {
+        chk << object->SetName(PlatformUtil::StringToWString(name).c_str());
+    }
 }
 
 } // namespace vex::dx12

@@ -22,6 +22,7 @@
 #include <Vex/Core/TextureSampler.h>
 #include <Vex/Core/Utility/MoveOnlyFunction.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
+#include <Vex/Core/ViewDesc.h>
 #include <Vex/Framework/ResourceHandles.h>
 #include <Vex/Framework/TextureStateMap.h>
 
@@ -31,7 +32,9 @@ namespace vex
 {
 class TextureReadbackContext;
 class CommandContext;
+class CommandListPool;
 class PipelineStateCache;
+class TimestampQueryPool;
 struct Texture;
 struct TextureBinding;
 struct BufferBinding;
@@ -203,6 +206,10 @@ private:
     RHIBuffer& GetRHIBuffer(BufferHandle bufferHandle);
     RHIAccelerationStructure& GetRHIAccelerationStructure(AccelerationStructureHandle asHandle);
 
+    RHITextureView& GetRHIView(TextureHandle textureHandle, const TextureViewDesc& viewDesc);
+    RHIBufferView& GetRHIView(BufferHandle bufferHandle, const BufferViewDesc& viewDesc);
+    RHIBufferView& GetRHIView(AccelerationStructureHandle asHandle, const BufferViewDesc& viewDesc);
+
     void RecreatePresentTextures();
 
 #define VEX_TRACK_COMMAND_CONTEXT_COUNTS !VEX_SHIPPING
@@ -224,18 +231,27 @@ private:
     //  RHI RESOURCES (should be destroyed before rhi and their order matters)
     // =========================================================================
 
-    std::unique_ptr<RHICommandPool> commandPool;
+    std::unique_ptr<CommandListPool> commandPool;
 
     std::unique_ptr<PipelineStateCache> psCache;
 
     std::unique_ptr<RHISwapChain> swapChain;
 
-    std::unique_ptr<RHITimestampQueryPool> queryPool;
+    std::unique_ptr<TimestampQueryPool> queryPool;
 
     // Converts from the Handle to the actual underlying RHI resource.
-    FreeList<std::unique_ptr<RHITexture>, TextureHandle> textureRegistry;
-    FreeList<std::unique_ptr<RHIBuffer>, BufferHandle> bufferRegistry;
-    FreeList<std::unique_ptr<RHIAccelerationStructure>, AccelerationStructureHandle> accelerationStructureRegistry;
+    // Views are declared after their resource so they are destroyed first.
+    template <class Resource, class ViewDesc, class View>
+    struct ResourceEntry
+    {
+        std::unique_ptr<Resource> resource;
+        std::unordered_map<ViewDesc, std::unique_ptr<View>> views;
+    };
+
+    FreeList<ResourceEntry<RHITexture, TextureViewDesc, RHITextureView>, TextureHandle> textureRegistry;
+    FreeList<ResourceEntry<RHIBuffer, BufferViewDesc, RHIBufferView>, BufferHandle> bufferRegistry;
+    FreeList<ResourceEntry<RHIAccelerationStructure, BufferViewDesc, RHIBufferView>, AccelerationStructureHandle>
+        accelerationStructureRegistry;
 
     std::vector<Texture> pendingInitializations;
 
