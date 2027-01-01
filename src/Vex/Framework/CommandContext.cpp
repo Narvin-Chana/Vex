@@ -37,10 +37,11 @@ namespace vex
 namespace CommandContext_Internal
 {
 
+static constexpr TextureRegion FullTexture = TextureRegion::AllMips();
+
 static std::vector<BufferTextureCopyDesc> GetBufferTextureCopyDescFromTextureRegions(
     const TextureDesc& desc, const Span<const TextureRegion> regions)
 {
-    // Otherwise we have to translate the TextureRegions to their equivalent BufferTextureCopyDescs.
     std::vector<BufferTextureCopyDesc> copyDescs;
     copyDescs.reserve(regions.size());
 
@@ -640,6 +641,11 @@ void CommandContext::EnqueueDataUpload(const Texture& texture,
                                        Span<const byte> packedData,
                                        Span<const TextureRegion> textureRegions)
 {
+    if (textureRegions.empty())
+    {
+        textureRegions = { &CommandContext_Internal::FullTexture, 1 };
+    }
+
     const auto& desc = texture.GetDesc();
     for (const auto& region : textureRegions)
     {
@@ -666,16 +672,9 @@ void CommandContext::EnqueueDataUpload(const Texture& texture,
     Span<byte> stagingBufferData = rhiStagingBuffer.GetMappedData();
     TextureCopyUtil::WriteTextureDataAligned(desc, textureRegions, packedData, stagingBufferData);
 
-    if (textureRegions.empty())
-    {
-        Copy(stagingBuffer, texture);
-    }
-    else
-    {
-        std::vector<BufferTextureCopyDesc> bufferToTexDescs =
-            CommandContext_Internal::GetBufferTextureCopyDescFromTextureRegions(desc, textureRegions);
-        Copy(stagingBuffer, texture, bufferToTexDescs);
-    }
+    std::vector<BufferTextureCopyDesc> bufferToTexDescs =
+        CommandContext_Internal::GetBufferTextureCopyDescFromTextureRegions(desc, textureRegions);
+    Copy(stagingBuffer, texture, bufferToTexDescs);
 }
 
 void CommandContext::EnqueueDataUpload(const Texture& texture,
@@ -688,6 +687,11 @@ void CommandContext::EnqueueDataUpload(const Texture& texture,
 TextureReadbackContext CommandContext::EnqueueDataReadback(const Texture& srcTexture,
                                                            Span<const TextureRegion> textureRegions)
 {
+    if (textureRegions.empty())
+    {
+        textureRegions = { &CommandContext_Internal::FullTexture, 1 };
+    }
+
     const auto& desc = srcTexture.GetDesc();
     for (const auto& region : textureRegions)
     {
@@ -700,16 +704,9 @@ TextureReadbackContext CommandContext::EnqueueDataReadback(const Texture& srcTex
         BufferDesc::CreateReadbackBufferDesc(desc.name + "_readback", stagingBufferByteSize);
     Buffer stagingBuffer = graphics->CreateBuffer(readbackBufferDesc);
 
-    if (textureRegions.empty())
-    {
-        Copy(srcTexture, stagingBuffer);
-    }
-    else
-    {
-        Copy(srcTexture,
-             stagingBuffer,
-             CommandContext_Internal::GetBufferTextureCopyDescFromTextureRegions(desc, textureRegions));
-    }
+    Copy(srcTexture,
+         stagingBuffer,
+         CommandContext_Internal::GetBufferTextureCopyDescFromTextureRegions(desc, textureRegions));
 
     return { stagingBuffer,
              textureRegions,

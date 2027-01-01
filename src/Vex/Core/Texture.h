@@ -4,12 +4,11 @@
 #include <optional>
 #include <string>
 
+#include <Vex/Core/Formats.h>
+#include <Vex/Core/Resource.h>
 #include <Vex/Core/Types.h>
 #include <Vex/Core/Utility/EnumFlags.h>
 #include <Vex/Core/Utility/Hash.h>
-
-#include <Vex/Core/Formats.h>
-#include <Vex/Core/Resource.h>
 
 namespace vex
 {
@@ -212,14 +211,24 @@ struct TextureRegion
     TextureOffset3D offset;
     TextureExtent3D extent;
 
-    [[nodiscard]] std::tuple<u32, u32, u32> GetExtents(const TextureDesc& desc, u16 mip) const;
-
-    constexpr bool operator==(const TextureRegion&) const = default;
+    [[nodiscard]] constexpr std::tuple<u32, u32, u32> GetExtents(const TextureDesc& desc, u16 mip) const
+    {
+        return { extent.GetWidth(desc, mip), extent.GetHeight(desc, mip), extent.GetDepth(desc, mip) };
+    }
 
     // The entirety of the texture (all mips and all slices).
-    static TextureRegion AllMips(Flags<TextureAspect> aspect = TextureAspect::All);
+    static constexpr TextureRegion AllMips(Flags<TextureAspect> aspect = TextureAspect::All)
+    {
+        // Defaults will specify all mips and all slices.
+        return TextureRegion{ .subresource{ .aspect = aspect } };
+    }
     // The entirety of a single mip (one mip and all slices).
-    static TextureRegion SingleMip(u16 mipIndex, Flags<TextureAspect> aspect = TextureAspect::All);
+    static constexpr TextureRegion SingleMip(u16 mipIndex, Flags<TextureAspect> aspect = TextureAspect::All)
+    {
+        return TextureRegion{ .subresource = { .startMip = mipIndex, .mipCount = 1, .aspect = aspect } };
+    }
+
+    constexpr bool operator==(const TextureRegion&) const = default;
 };
 
 struct TextureCopyDesc
