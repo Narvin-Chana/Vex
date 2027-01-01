@@ -31,7 +31,6 @@ struct ValidationUtil
                                          const RHIPhysicalDevice& physicalDevice);
     static void ValidateSimpleBufferCopy(const BufferDesc& srcDesc, const BufferDesc& dstDesc);
 
-    static bool IsBindingUsageCompatibleWithTextureUsage(Flags<TextureUsage> usages, TextureBindingUsage bindingUsage);
     static void ValidateTextureDesc(const TextureDesc& desc);
     static void ValidateTextureSubresource(const TextureDesc& desc, const TextureSubresource& subresource);
     static void ValidateTextureRegion(const TextureDesc& desc, const TextureRegion& region);

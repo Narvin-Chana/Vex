@@ -21,7 +21,9 @@ TEST_F(ClearTest, ClearRenderTargetDefaultAspect)
 
     CommandContext ctx = graphics.CreateCommandContext(QueueType::Graphics);
 
+    ctx.Barrier(texture, Access::Undefined, Access::CopyWrite);
     ctx.ClearTexture(texture);
+    ctx.Barrier(texture, Access::CopyWrite, Access::CopyRead);
 
     TextureReadbackContext readbackColorCtx =
         ctx.EnqueueDataReadback(texture, TextureRegion::SingleMip(0, TextureAspect::Color));
@@ -43,7 +45,9 @@ TEST_F(ClearTest, ClearRenderTargetImplicit)
 
     CommandContext ctx = graphics.CreateCommandContext(QueueType::Graphics);
 
+    ctx.Barrier(texture, Access::Undefined, Access::CopyWrite);
     ctx.ClearTexture(texture, std::nullopt, TextureSubresource{ .aspect = TextureAspect::Color });
+    ctx.Barrier(texture, Access::CopyWrite, Access::CopyRead);
 
     TextureReadbackContext readbackColorCtx =
         ctx.EnqueueDataReadback(texture, TextureRegion::SingleMip(0, TextureAspect::Color));
@@ -63,11 +67,13 @@ TEST_F(ClearTest, ClearRenderTargetExplicit)
 
     CommandContext ctx = graphics.CreateCommandContext(QueueType::Graphics);
 
+    ctx.Barrier(texture, Access::Undefined, Access::CopyWrite);
     ctx.ClearTexture(texture,
                      TextureClearValue{ .color = { 1, 1, 1, 1 } },
                      TextureSubresource{
                          .aspect = TextureAspect::Color,
                      });
+    ctx.Barrier(texture, Access::CopyWrite, Access::CopyRead);
 
     TextureReadbackContext readbackColorCtx =
         ctx.EnqueueDataReadback(texture, TextureRegion::SingleMip(0, TextureAspect::Color));
@@ -88,7 +94,9 @@ TEST_F(ClearTest, ClearDepthOnlyDefaultAspect)
 
     CommandContext ctx = graphics.CreateCommandContext(QueueType::Graphics);
 
+    ctx.Barrier(texture, Access::Undefined, Access::CopyWrite);
     ctx.ClearTexture(texture);
+    ctx.Barrier(texture, Access::CopyWrite, Access::CopyRead);
 
     TextureReadbackContext readbackDepthCtx =
         ctx.EnqueueDataReadback(texture, TextureRegion::SingleMip(0, TextureAspect::Depth));
@@ -109,7 +117,9 @@ TEST_F(ClearTest, ClearDepthOnlyImplicit)
 
     CommandContext ctx = graphics.CreateCommandContext(QueueType::Graphics);
 
+    ctx.Barrier(texture, Access::Undefined, Access::CopyWrite);
     ctx.ClearTexture(texture, std::nullopt, TextureSubresource{ .aspect = TextureAspect::Depth });
+    ctx.Barrier(texture, Access::CopyWrite, Access::CopyRead);
 
     TextureReadbackContext readbackDepthCtx =
         ctx.EnqueueDataReadback(texture, TextureRegion::SingleMip(0, TextureAspect::Depth));
@@ -129,9 +139,11 @@ TEST_F(ClearTest, ClearDepthOnlyExpicit)
 
     CommandContext ctx = graphics.CreateCommandContext(QueueType::Graphics);
 
+    ctx.Barrier(texture, Access::Undefined, Access::CopyWrite);
     ctx.ClearTexture(texture,
                      TextureClearValue{ .depth = 0.54f },
                      TextureSubresource{ .aspect = TextureAspect::Depth });
+    ctx.Barrier(texture, Access::CopyWrite, Access::CopyRead);
 
     TextureReadbackContext readbackDepthCtx =
         ctx.EnqueueDataReadback(texture, TextureRegion::SingleMip(0, TextureAspect::Depth));
@@ -153,7 +165,9 @@ TEST_F(ClearTest, ClearDepthStencilDefaultAspect)
 
     CommandContext ctx = graphics.CreateCommandContext(QueueType::Graphics);
 
+    ctx.Barrier(texture, Access::Undefined, Access::CopyWrite);
     ctx.ClearTexture(texture);
+    ctx.Barrier(texture, Access::CopyWrite, Access::CopyRead);
 
     TextureReadbackContext readbackDepthCtx =
         ctx.EnqueueDataReadback(texture, TextureRegion::SingleMip(0, TextureAspect::Depth));
@@ -178,9 +192,11 @@ TEST_F(ClearTest, ClearDepthStencilImplicit)
 
     CommandContext ctx = graphics.CreateCommandContext(QueueType::Graphics);
 
+    ctx.Barrier(texture, Access::Undefined, Access::CopyWrite);
     ctx.ClearTexture(texture,
                      std::nullopt,
                      TextureSubresource{ .aspect = TextureAspect::Stencil | TextureAspect::Depth });
+    ctx.Barrier(texture, Access::CopyWrite, Access::CopyRead);
 
     TextureReadbackContext readbackDepthCtx =
         ctx.EnqueueDataReadback(texture, TextureRegion::SingleMip(0, TextureAspect::Depth));
@@ -204,9 +220,11 @@ TEST_F(ClearTest, ClearDepthStencilExplicit)
 
     CommandContext ctx = graphics.CreateCommandContext(QueueType::Graphics);
 
+    ctx.Barrier(texture, Access::Undefined, Access::CopyWrite);
     ctx.ClearTexture(texture,
                      TextureClearValue{ .depth = 1.0f, .stencil = 0xEE },
                      TextureSubresource{ .aspect = TextureAspect::Stencil | TextureAspect::Depth });
+    ctx.Barrier(texture, Access::CopyWrite, Access::CopyRead);
 
     TextureReadbackContext readbackDepthCtx =
         ctx.EnqueueDataReadback(texture, TextureRegion::SingleMip(0, TextureAspect::Depth));
@@ -233,7 +251,9 @@ TEST_F(ClearTest, ClearStencilImplicit)
 
     CommandContext ctx = graphics.CreateCommandContext(QueueType::Graphics);
 
+    ctx.Barrier(texture, Access::Undefined, Access::CopyWrite);
     ctx.ClearTexture(texture, std::nullopt, TextureSubresource{ .aspect = TextureAspect::Stencil });
+    ctx.Barrier(texture, Access::CopyWrite, Access::CopyRead);
 
     TextureReadbackContext readbackStencilCtx =
         ctx.EnqueueDataReadback(texture, TextureRegion::SingleMip(0, TextureAspect::Stencil));
@@ -254,9 +274,11 @@ TEST_F(ClearTest, ClearStencilExplicit)
 
     CommandContext ctx = graphics.CreateCommandContext(QueueType::Graphics);
 
+    ctx.Barrier(texture, Access::Undefined, Access::CopyWrite);
     ctx.ClearTexture(texture,
                      TextureClearValue{ .stencil = 0xEE },
                      TextureSubresource{ .aspect = TextureAspect::Stencil });
+    ctx.Barrier(texture, Access::CopyWrite, Access::CopyRead);
 
     TextureReadbackContext readbackStencilCtx =
         ctx.EnqueueDataReadback(texture, TextureRegion::SingleMip(0, TextureAspect::Stencil));
@@ -272,6 +294,7 @@ TEST_F(ClearTest, ClearBuffer)
     CommandContext ctx = graphics.CreateCommandContext(QueueType::Graphics);
 
     ctx.ClearBuffer(buffer, 42u);
+    ctx.Barrier(buffer, Access::CopyWrite, Access::CopyRead);
 
     BufferReadbackContext readbackCtx = ctx.EnqueueDataReadback(buffer);
     graphics.WaitForTokenOnCPU(graphics.Submit(ctx));
@@ -287,7 +310,9 @@ TEST_F(ClearTest, ClearBufferZero)
 
     // New buffers can already contain zeros.
     ctx.ClearBuffer(buffer, 42u);
+    ctx.Barrier(buffer, Access::CopyWrite, Access::CopyWrite);
     ctx.ClearBuffer(buffer);
+    ctx.Barrier(buffer, Access::CopyWrite, Access::CopyRead);
 
     BufferReadbackContext readbackCtx = ctx.EnqueueDataReadback(buffer);
     graphics.WaitForTokenOnCPU(graphics.Submit(ctx));
@@ -302,6 +327,7 @@ TEST_F(ClearTest, ClearBufferWeirdByteSize)
     CommandContext ctx = graphics.CreateCommandContext(QueueType::Graphics);
 
     ctx.ClearBuffer(buffer, 1u, BufferRegion{ .byteOffset = 0, .byteSize = 20 });
+    ctx.Barrier(buffer, Access::CopyWrite, Access::CopyRead);
 
     BufferReadbackContext readbackCtx = ctx.EnqueueDataReadback(buffer);
     graphics.WaitForTokenOnCPU(graphics.Submit(ctx));
@@ -316,7 +342,9 @@ TEST_F(ClearTest, ClearBufferOffset)
     CommandContext ctx = graphics.CreateCommandContext(QueueType::Graphics);
 
     ctx.ClearBuffer(buffer, 42u);
+    ctx.Barrier(buffer, Access::CopyWrite, Access::CopyWrite);
     ctx.ClearBuffer(buffer, 1u, BufferRegion{ .byteOffset = 16, .byteSize = 16 });
+    ctx.Barrier(buffer, Access::CopyWrite, Access::CopyRead);
 
     BufferReadbackContext readbackCtx = ctx.EnqueueDataReadback(buffer);
     graphics.WaitForTokenOnCPU(graphics.Submit(ctx));

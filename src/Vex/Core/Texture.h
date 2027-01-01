@@ -43,18 +43,6 @@ enum class TextureUsage : u8
 };
 VEX_ENUM_FLAG_BITS(TextureUsage);
 
-// clang-format on
-
-enum class TextureBindingUsage : u8
-{
-    // Equivalent to SRV in DX12, used as Texture<type> in shaders.
-    ShaderRead = std::to_underlying(TextureUsage::ShaderRead),
-    // Equivalent to UAV in DX12, used as RWTexture<type> in shaders.
-    ShaderReadWrite = std::to_underlying(TextureUsage::ShaderReadWrite),
-};
-
-// clang-format off
-
 enum class TextureAspect : u8
 {
     None = 0, // Invalid in most cases

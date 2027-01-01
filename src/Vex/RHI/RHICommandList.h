@@ -97,16 +97,12 @@ public:
     void DrawIndexed(
         u32 indexCount, u32 instanceCount = 1, u32 indexOffset = 0, i32 vertexOffset = 0, u32 instanceOffset = 0);
 
-    void SetVertexBuffers(u32 startSlot, Span<const RHIBufferRange> vertexBuffers);
     void SetIndexBuffer(const RHIBufferRange& indexBuffer, IndexFormat format);
 
     void Dispatch(const std::array<u32, 3>& groupCount);
     void DispatchMesh(const std::array<u32, 3>& groupCount);
 
     void TraceRays(const TraceRaysDesc& rayTracingArgs, const RHIRayTracingPipelineState& rayTracingPipelineState);
-
-    // TODO: remove from the RHI, Vex will use its compute mip generation on both backends.
-    void GenerateMips(RHITexture& texture, const TextureSubresource& subresource);
 
     void BeginTimestampQuery(RHITimestampQueryPool& queryPool, u32 queryIndex);
     void EndTimestampQuery(RHITimestampQueryPool& queryPool, u32 queryIndex);

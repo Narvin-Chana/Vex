@@ -104,6 +104,9 @@ HelloCubeApplication::HelloCubeApplication()
 
         ctx.EnqueueDataUpload(vertexBuffer, std::as_bytes(std::span(cubeVertices)));
         ctx.EnqueueDataUpload(indexBuffer, std::as_bytes(std::span(cubeIndices)));
+        // Vertices are read by the vertex shader, while indices are read by the input assembler.
+        ctx.Barrier(vertexBuffer, vex::Access::CopyWrite, vex::Access::VertexRead);
+        ctx.Barrier(indexBuffer, vex::Access::CopyWrite, vex::Access::IndexRead);
 
         // Use the loaded image for mip index 0.
         const std::filesystem::path uvImagePath = ExamplesDir / "uv-guide.png";
@@ -131,11 +134,14 @@ HelloCubeApplication::HelloCubeApplication()
                                       .mips = 0, // 0 means max mips (down to 1x1)
                                       .usage = vex::TextureUsage::ShaderRead | vex::TextureUsage::ShaderReadWrite });
 
+        // Transition all mips, even though only the first one is uploaded to, in order to keep them in the same access.
+        ctx.Barrier(uvGuideTexture, vex::Access::Undefined, vex::Access::CopyWrite);
         // Upload only to the first mip
         ctx.EnqueueDataUpload(
             uvGuideTexture,
             std::as_bytes(std::span(fullImageData.begin(), fullImageData.begin() + width * height * channels)),
             vex::TextureRegion::SingleMip(0));
+        ctx.Barrier(uvGuideTexture, vex::Access::CopyWrite, vex::Access::PixelRead);
 
         graphics->Submit(ctx);
 
@@ -156,7 +162,10 @@ void HelloCubeApplication::Run()
 
             // Fill in all mips using the first one, the underlying texture is encoded in SRGB so be sure to do an
             // SRGB-aware downscale!
-            ctx.GenerateMips({ .texture = uvGuideTexture, .isSRGB = true });
+            // GenerateMips expects all mips in ComputeRead, and leaves them in it.
+            ctx.Barrier(uvGuideTexture, vex::Access::PixelRead, vex::Access::ComputeRead);
+            ctx.GenerateMips(uvGuideTexture, true);
+            ctx.Barrier(uvGuideTexture, vex::Access::ComputeRead, vex::Access::PixelRead);
 
             ctx.SetScissor(0, 0, width, height);
             ctx.SetViewport(0, 0, static_cast<float>(width), static_cast<float>(height));
@@ -186,8 +195,9 @@ void HelloCubeApplication::Run()
                 .format = vex::IndexFormat::U32,
             };
             // Setup our rendering pass, which clears the present and depth textures.
+            const vex::Texture presentTexture = graphics->GetCurrentPresentTexture();
             std::array renderTargets = { vex::RenderTargetBinding{
-                .texture = graphics->GetCurrentPresentTexture(),
+                .texture = presentTexture,
                 .loadOp = vex::LoadOp::Clear,
                 .clearValue = vex::TextureClearValue{ .color = { 0.2f, 0.2f, 0.2f, 1 } },
             } };
@@ -210,6 +220,9 @@ void HelloCubeApplication::Run()
                 .currentTime = static_cast<float>(currentTime),
                 .uvGuideHandle = uvGuideHandle,
             };
+            // Both targets are cleared, so their previous content can be discarded.
+            ctx.Barrier(presentTexture, vex::Access::Undefined, vex::Access::ColorTarget);
+            ctx.Barrier(depthTexture, vex::Access::Undefined, vex::Access::DepthWrite);
             ctx.BeginRendering({ .renderTargets = renderTargets, .depthStencil = &depthStencilBinding });
             {
                 VEX_GPU_SCOPED_EVENT(ctx, "HLSL Cube");
@@ -220,6 +233,7 @@ void HelloCubeApplication::Run()
                 ctx.DrawIndexed(slangDrawDesc, indexBufferBinding, vex::ConstantBinding(data), IndexCount);
             }
             ctx.EndRendering();
+            ctx.Barrier(presentTexture, vex::Access::ColorTarget, vex::Access::Present);
             graphics->Submit(ctx);
         }
         graphics->Present();

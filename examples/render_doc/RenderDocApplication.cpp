@@ -37,6 +37,14 @@ void RenderDocApplication::Run()
             hasCaptured = true;
         }
 
+        // Present expects the texture to be in the Present access, even when there is nothing to draw.
+        const vex::Texture presentTexture = graphics->GetCurrentPresentTexture();
+        vex::CommandContext ctx = graphics->CreateCommandContext(vex::QueueType::Graphics);
+        ctx.Barrier(presentTexture, vex::Access::Undefined, vex::Access::CopyWrite);
+        ctx.ClearTexture(presentTexture);
+        ctx.Barrier(presentTexture, vex::Access::CopyWrite, vex::Access::Present);
+        graphics->Submit(ctx);
+
         graphics->Present();
     }
 }

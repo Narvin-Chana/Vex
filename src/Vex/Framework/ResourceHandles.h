@@ -92,14 +92,6 @@ struct Texture final
     }
 };
 
-struct TextureHandleHash
-{
-    size_t operator()(const Texture& texture) const noexcept
-    {
-        return std::hash<TextureHandle>{}(texture.handle);
-    }
-};
-
 struct AccelerationStructureHandle : Handle64<AccelerationStructureHandle>
 {
 };

@@ -25,12 +25,7 @@ int main()
     vex::QueryHandle globalQueryHandle = ctx.BeginTimestampQuery();
     vex::QueryHandle dispatchQueries[N]{};
 
-    // Create the binding for our output resource and obtain the bindless handle we need for our compute passes.
-    vex::BufferBinding resultBufferBinding{
-        .buffer = resultBuffer,
-        .usage = vex::BufferBindingUsage::RWStructuredBuffer,
-        .strideByteSize = static_cast<vex::u32>(sizeof(float)),
-    };
+    // Obtain the bindless handle of our output resource, which we need for our compute passes.
     vex::BindlessHandle passHandle = resultBuffer.GetBindlessRWStructured<float>();
 
     for (auto i = 0; i < N; ++i)
@@ -44,10 +39,12 @@ int main()
         };
         ctx.Dispatch(shaderCompiler.GetShaderView(ComputeShader),
                      vex::ConstantBinding{ passHandle },
-                     { resultBufferBinding },
                      std::array{ M / 8, 1u, 1u });
 
         ctx.EndTimestampQuery(dispatchQueries[i]);
+
+        // The next dispatch depends on the values written by this one (ComputeWrite also includes reading).
+        ctx.Barrier(resultBuffer, vex::Access::ComputeWrite, vex::Access::ComputeWrite);
     }
     ctx.EndTimestampQuery(globalQueryHandle);
 

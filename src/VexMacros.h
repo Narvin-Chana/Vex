@@ -9,7 +9,7 @@
 
 #define VEX_GPU_SCOPED_EVENT(ctx, name)                                                                                \
     auto VEX_COMBINE(zzz_vex_debug_marker_, __COUNTER__) = ctx.CreateScopedGPUEvent(name);
-#define VEX_GPU_SCOPED_EVENT_COL(ctx, name, r, b, g)                                                                   \
+#define VEX_GPU_SCOPED_EVENT_COL(ctx, name, r, g, b)                                                                   \
     auto VEX_COMBINE(zzz_vex_debug_marker_, __COUNTER__) = ctx.CreateScopedGPUEvent(name, { r, g, b });
 
 #else

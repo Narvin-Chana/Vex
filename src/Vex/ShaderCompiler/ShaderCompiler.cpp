@@ -332,9 +332,6 @@ std::optional<std::string> ShaderCompiler::HandleCompiledShader(
         return compilationResult.error();
     }
 
-    // Store shader compilation result inside the Shader.
-    shader.res = std::move(compilationResult.value());
-
     // Outputs raw bytecode if we ever need to figure out a difficult shader issue (for spirv can use
     // spirv-dis to read raw .spv file, similar tools like RenderDoc work for dxil).
     if (impl->compilerSettings.dumpShaderOutputBytecode)
@@ -400,6 +397,9 @@ std::optional<std::string> ShaderCompiler::HandleCompiledShader(
             VEX_LOG(Info, "Shader bytecode written to: {}", bytecodePath.string());
         }
     }
+
+    // Store shader compilation result inside the Shader.
+    shader.res = std::move(compilationResult.value());
 
     return std::nullopt;
 }

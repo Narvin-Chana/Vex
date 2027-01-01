@@ -1,9 +1,6 @@
 #pragma once
 
-#include <bitset>
 #include <optional>
-#include <unordered_map>
-#include <unordered_set>
 #include <vector>
 
 #include <Vex/Core/Barrier.h>
@@ -18,10 +15,11 @@
 #include <Vex/Core/Utility/MagicEnum.h>
 #include <Vex/Core/Utility/MovablePtr.h>
 #include <Vex/Core/Utility/NonNullPtr.h>
+#include <Vex/Framework/Access.h>
 #include <Vex/Framework/BuildAccelerationStructure.h>
+#include <Vex/Framework/RenderingDesc.h>
 #include <Vex/Framework/ResourceReadbackContext.h>
 #include <Vex/Framework/ScopedGPUEvent.h>
-#include <Vex/Framework/TextureStateMap.h>
 
 #include <Vex/RHI/RHIFwd.h>
 
@@ -31,14 +29,13 @@ struct TraceRaysDesc;
 struct RayTracingShaderCollection;
 
 class Graphics;
-struct RHIBufferBarrier;
 struct RHIDrawResources;
 struct RHITextureBarrier;
 struct ConstantBinding;
-struct ResourceBinding;
 struct Texture;
 struct Buffer;
 struct TextureClearValue;
+struct AccessScope;
 
 class CommandContext
 {
@@ -69,7 +66,7 @@ public:
     void ClearBuffer(const Buffer& buffer, u32 clearValue = 0, const BufferRegion& region = {});
 
     // Starts a rendering scope, must be eventually followed up by calling EndRendering.
-    void BeginRendering(const RenderingDesc& renderingDesc, Span<const ResourceBinding> trackedResources = {});
+    void BeginRendering(const RenderingDesc& renderingDesc);
 
     // Ends a rendering scope.
     void EndRendering();
@@ -99,10 +96,7 @@ public:
     void DrawIndexedIndirect();
 
     // Dispatches a compute shader.
-    void Dispatch(const ShaderView& computeShader,
-                  ConstantBinding constants,
-                  Span<const ResourceBinding> trackedResources,
-                  std::array<u32, 3> groupCount);
+    void Dispatch(const ShaderView& computeShader, ConstantBinding constants, std::array<u32, 3> groupCount);
 
     // Not yet implemented
     void DispatchIndirect();
@@ -115,14 +109,14 @@ public:
     // Dispatches a ray tracing pass.
     void TraceRays(const RayTracingShaderCollection& rayTracingShaderCollection,
                    ConstantBinding constants,
-                   Span<const ResourceBinding> trackedResources,
                    const TraceRaysDesc& rayTracingArgs);
 
     // Fills in mipCount lower resolution mips with downsampled version of the start mip.
-    void GenerateMips(const TextureBinding& textureBinding);
+    // This uses a compute shader to both read mip N-1 and write to mip N for all neighboring mip pairs.
+    void GenerateMips(const Texture& texture, bool isSRGB = false, const TextureSubresource& subresource = {});
 
     // ---------------------------------------------------------------------------------------------------------------
-    // Resource Copy - Will automatically transition the resources into the correct states.
+    // Resource Copy - Expects sources to be in the CopyRead access and destinations in the CopyWrite access.
     // ---------------------------------------------------------------------------------------------------------------
 
     // Copies the entirety of the source texture (all mips and array levels) to the destination texture.
@@ -226,38 +220,20 @@ public:
     void DestroyResourceAfterExecution(const AccelerationStructure& as);
 
     // ---------------------------------------------------------------------------------------------------------------
-    // Advanced Operations, should be used with care!
-    // ---------------------------------------------------------------------------------------------------------------
 
-    // ---------------------------------------------------------------------------------------------------------------
-    // Manual synchronization is typically unnecessary as long as you use the "tracked resources" provided by
-    // Draw/Dispatch/TraceRays. In the cases it is necessary we still expose it here.
-
-    void Barrier(const Buffer& buffer, BarrierAccess access);
-    void Barrier(const Texture& texture, BarrierAccess access, const TextureSubresource& subresource = {});
-    void Barrier(const AccelerationStructure& as, BarrierAccess access);
-
-    // ---------------------------------------------------------------------------------------------------------------
+    // Waits for the previous accesses of a resource and prepares it for the next ones.
+    // DX12 copy queues do not support texture barriers, initialize textures on a graphics or compute queue instead.
+    void Barrier(Texture texture,
+                 Flags<Access> before,
+                 Flags<Access> after,
+                 const TextureSubresource& subresource = {});
+    void Barrier(Buffer buffer, Flags<Access> before, Flags<Access> after);
+    void Barrier(AccelerationStructure accelerationStructure, Flags<Access> before, Flags<Access> after);
 
 private:
-    static constexpr u64 BarrierSyncCount = std::to_underlying(BarrierSync::Blit) + 1;
-    using BarrierSyncMask = std::bitset<BarrierSyncCount>;
-
-    TextureStateMap& GetOrFetchTextureState(TextureHandle handle);
-
     void FlushBarriers();
-    void EnqueueTextureBarrier(const Texture& texture,
-                               const TextureSubresource& subresource,
-                               BarrierSync dstSync,
-                               BarrierAccess dstAccess,
-                               TextureLayout dstLayout);
     void EnqueueGlobalBarrier(const GlobalBarrier& globalBarrier);
-
-    void SynchronizeBufferAccesses(BarrierSync syncStage,
-                                   BarrierAccess writeAccess = BarrierAccess::NoAccess,
-                                   bool readsAccelerationStructure = false);
-
-    void InferResourceBarriers(BarrierSync syncStage, Span<const ResourceBinding> resources);
+    void EnqueueBufferBarrier(const AccessScope& src, const AccessScope& dst);
 
     // Creates a temporary staging buffer that will be destroyed once the command context is done executing.
     Buffer CreateTemporaryStagingBuffer(const std::string& name,
@@ -267,8 +243,8 @@ private:
     // Creates a temporary buffer that will be destroyed once the command context is done executing.
     Buffer CreateTemporaryBuffer(const BufferDesc& desc);
 
-    // Validates the targets, enqueues their barriers and obtains their views.
-    RHIDrawResources PrepareDrawResources(const RenderingDesc& renderingDesc);
+    // Validates the targets and obtains their views.
+    RHIDrawResources PrepareDrawResources(const RenderingDesc& renderingDesc) const;
 
     // Bind the pipeline and state of a draw, return false if the draw should be skipped (eg: errored shader).
     bool PrepareDrawCall(DrawDesc desc,
@@ -289,8 +265,6 @@ private:
 
     NonNullPtr<Graphics> graphics;
     MovablePtr<RHICommandList> cmdList;
-    std::unordered_map<TextureHandle, TextureStateMap> textureStates;
-    std::unordered_set<Texture, TextureHandleHash> touchedTextures;
 
     // Temporary resources (eg: staging resources) that will be marked for destruction once this command list is
     // submitted.
@@ -313,12 +287,8 @@ private:
 
     // Pending barriers, which are emitted only when the user performs a GPU operation (ie. draw call, dispatch, ...) or
     // submits the command context.
-    std::vector<RHIBufferBarrier> pendingBufferBarriers;
     std::vector<RHITextureBarrier> pendingTextureBarriers;
     std::vector<GlobalBarrier> pendingGlobalBarriers;
-
-    BarrierSyncMask bufferWriteSyncedStages = BarrierSyncMask{}.set();
-    BarrierSyncMask accelerationStructureSyncedStages = BarrierSyncMask{}.set();
 
     struct Viewport
     {
@@ -332,7 +302,7 @@ private:
     std::optional<Viewport> currentViewport;
     std::optional<Scissor> currentScissor;
 
-    // Formats of the bound targets, only set inside of a rendering scope.
+    // Formats of the bound targets, only set inside a rendering scope.
     std::optional<RenderTargetState> currentRenderTargetState;
     bool isDepthReadOnly = false;
     bool isStencilReadOnly = false;

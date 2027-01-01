@@ -25,10 +25,6 @@ static ::vk::BufferUsageFlags GetVkBufferUsageFromDesc(const BufferDesc& desc)
     {
         flags |= eStorageBuffer;
     }
-    if (desc.usage & BufferUsage::VertexBuffer)
-    {
-        flags |= eVertexBuffer;
-    }
     if (desc.usage & BufferUsage::IndexBuffer)
     {
         flags |= eIndexBuffer;

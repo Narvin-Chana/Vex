@@ -528,25 +528,22 @@ TextureRegion TextureRegion::SingleMip(u16 mipIndex, Flags<TextureAspect> aspect
     return TextureRegion{ .subresource = { .startMip = mipIndex, .mipCount = 1, .aspect = aspect } };
 }
 
-// TODO(https://trello.com/c/cxSMToId): an explicit extent is already in the mip's space (see
-// ValidationUtil::ValidateTextureRegion), only GTextureExtentMax should be shifted by the mip. Copies with an explicit
-// extent are too small for mips above 0.
 u32 TextureExtent3D::GetWidth(const TextureDesc& desc, u16 mipIndex) const
 {
     VEX_CHECK(mipIndex < desc.mips, "Cannot obtain the size of a mip that this texture does not possess.");
-    return std::max(1u, (width == GTextureExtentMax ? desc.width : width) >> mipIndex);
+    return width == GTextureExtentMax ? std::max(1u, desc.width >> mipIndex) : width;
 }
 
 u32 TextureExtent3D::GetHeight(const TextureDesc& desc, u16 mipIndex) const
 {
     VEX_CHECK(mipIndex < desc.mips, "Cannot obtain the size of a mip that this texture does not possess.");
-    return std::max(1u, (height == GTextureExtentMax ? desc.height : height) >> mipIndex);
+    return height == GTextureExtentMax ? std::max(1u, desc.height >> mipIndex) : height;
 }
 
 u32 TextureExtent3D::GetDepth(const TextureDesc& desc, u16 mipIndex) const
 {
     VEX_CHECK(mipIndex < desc.mips, "Cannot obtain the size of a mip that this texture does not possess.");
-    return std::max(1u, (depth == GTextureExtentMax ? desc.GetDepth() : depth) >> mipIndex);
+    return depth == GTextureExtentMax ? std::max(1u, desc.GetDepth() >> mipIndex) : depth;
 }
 
 } // namespace vex

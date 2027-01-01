@@ -18,10 +18,7 @@ ImGuiApplication::ImGuiApplication()
         .enableGPUDebugLayer = !VEX_SHIPPING,
         .enableGPUBasedValidation = !VEX_SHIPPING });
 
-    lastFrameTexture = graphics->CreateTexture(vex::TextureDesc::CreateTexture2DDesc("PrevFrame",
-                                                                                     vex::TextureFormat::BGRA8_UNORM,
-                                                                                     DefaultWidth,
-                                                                                     DefaultHeight));
+    CreateLastFrameTexture();
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
@@ -84,7 +81,6 @@ void ImGuiApplication::RenderImGui()
     vex::CommandContext ctx = graphics->CreateCommandContext(vex::QueueType::Graphics);
 
     vex::Texture presentTexture = graphics->GetCurrentPresentTexture();
-    ctx.Copy(presentTexture, lastFrameTexture);
 
     // ImGui renders to the texture that is currently set as render target. In this case we want to render
     // directly to the present texture.
@@ -93,10 +89,17 @@ void ImGuiApplication::RenderImGui()
         .loadOp = vex::LoadOp::Clear,
         .clearValue = vex::TextureClearValue{ .color = { 0, 0, 0, 0 } },
     } };
-    ctx.BeginRendering({ .renderTargets = renderTargets },
-                       { vex::TextureBinding{ lastFrameTexture, vex::TextureBindingUsage::ShaderRead } });
+    ctx.Barrier(presentTexture, vex::Access::Undefined, vex::Access::ColorTarget);
+    ctx.BeginRendering({ .renderTargets = renderTargets });
     ImGui_ImplVex_RenderDrawData(ImGui::GetDrawData(), ctx);
     ctx.EndRendering();
+
+    // Keep a copy of this frame, which is displayed by the next one.
+    ctx.Barrier(presentTexture, vex::Access::ColorTarget, vex::Access::CopyRead);
+    ctx.Barrier(lastFrameTexture, vex::Access::PixelRead, vex::Access::CopyWrite);
+    ctx.Copy(presentTexture, lastFrameTexture);
+    ctx.Barrier(lastFrameTexture, vex::Access::CopyWrite, vex::Access::PixelRead);
+    ctx.Barrier(presentTexture, vex::Access::CopyRead, vex::Access::Present);
 
     // Submit our command context.
     graphics->Submit(ctx);
@@ -113,8 +116,20 @@ void ImGuiApplication::OnResize(int width, int height)
 
     ExampleApplication::OnResize(width, height);
 
+    CreateLastFrameTexture();
+}
+
+void ImGuiApplication::CreateLastFrameTexture()
+{
     lastFrameTexture = graphics->CreateTexture(
         vex::TextureDesc::CreateTexture2DDesc("PrevFrame", vex::TextureFormat::BGRA8_UNORM, width, height));
+
+    // The first frame reads the texture before anything is copied to it.
+    vex::CommandContext ctx = graphics->CreateCommandContext(vex::QueueType::Graphics);
+    ctx.Barrier(lastFrameTexture, vex::Access::Undefined, vex::Access::CopyWrite);
+    ctx.ClearTexture(lastFrameTexture);
+    ctx.Barrier(lastFrameTexture, vex::Access::CopyWrite, vex::Access::PixelRead);
+    graphics->Submit(ctx);
 }
 
 int main()

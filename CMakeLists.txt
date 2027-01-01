@@ -42,9 +42,6 @@ endif()
 # CMake Helpers
 include(VexHelpers)
 
-# Will correctly install our custom githook to run clang-format on staged files when committing
-include(GitHooks)
-
 set(VEX_ENABLE_SLANG_DEFAULT OFF)
 if(VEX_BUILD_EXAMPLES OR VEX_BUILD_TESTS)
     set(VEX_ENABLE_SLANG_DEFAULT ON)

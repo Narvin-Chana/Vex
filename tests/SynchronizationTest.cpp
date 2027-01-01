@@ -12,6 +12,24 @@ namespace vex
 
 struct SynchronizationTest : public VexTest
 {
+    // Outside of copies, resources always stay in CopyRead.
+    SyncToken InitializeTextures(const std::vector<Texture>& textures)
+    {
+        CommandContext ctx = graphics.CreateCommandContext(QueueType::Graphics);
+        for (const Texture& texture : textures)
+        {
+            ctx.Barrier(texture, Access::Undefined, Access::CopyRead);
+        }
+        return graphics.Submit(ctx);
+    }
+
+    template <class ResourceT>
+    static void CopyResource(CommandContext& ctx, const ResourceT& source, const ResourceT& destination)
+    {
+        ctx.Barrier(destination, Access::CopyRead, Access::CopyWrite);
+        ctx.Copy(source, destination);
+        ctx.Barrier(destination, Access::CopyWrite, Access::CopyRead);
+    }
 };
 
 TEST_F(SynchronizationTest, GraphicsCreationFlush)
@@ -114,6 +132,8 @@ TEST_F(SynchronizationTest, HeavyResouceCreationAndUsage)
         VEX_LOG(Verbose, "Created texture {} and buffer {}", i, i);
     }
 
+    InitializeTextures(textures);
+
     // Perform random operations on different queues
     std::mt19937 gen(1234567);
     std::uniform_int_distribution<> queueDis(0, 2);
@@ -139,13 +159,13 @@ TEST_F(SynchronizationTest, HeavyResouceCreationAndUsage)
         if (queueType == QueueType::Graphics && srcIdx != dstIdx)
         {
             // Graphics operations
-            ctx.Copy(textures[srcIdx], textures[dstIdx]);
+            CopyResource(ctx, textures[srcIdx], textures[dstIdx]);
             VEX_LOG(Verbose, "Graphics: Copied texture {} to {}", srcIdx, dstIdx);
         }
         else if (queueType == QueueType::Copy && srcIdx != dstIdx)
         {
             // Copy operations
-            ctx.Copy(buffers[srcIdx], buffers[dstIdx]);
+            CopyResource(ctx, buffers[srcIdx], buffers[dstIdx]);
             VEX_LOG(Verbose, "Copy: Copied buffer {} to {}", srcIdx, dstIdx);
         }
 
@@ -261,11 +281,13 @@ TEST_F(SynchronizationTest, ResourceUploadTorture)
                                         ? std::span<SyncToken>(uploadTokens.end() - 2, uploadTokens.end())
                                         : std::span<SyncToken>();
 
-        CommandContext ctx = graphics.CreateCommandContext(QueueType::Copy);
+        // Textures cannot be transitioned on a copy queue.
+        CommandContext ctx = graphics.CreateCommandContext(QueueType::Graphics);
 
         // Generate dummy data and upload a 1024 section of the buffer.
         std::vector<byte> dummyData(1024, static_cast<byte>(i));
         ctx.EnqueueDataUpload(uploadBuffer, dummyData, BufferRegion{ .byteOffset = 1024ull * i, .byteSize = 1024 });
+        ctx.Barrier(targetTexture, Access::Undefined, Access::CopyWrite);
         ctx.Copy(uploadBuffer, targetTexture);
 
         uploadTokens.push_back(graphics.Submit(ctx, deps));
@@ -309,17 +331,20 @@ TEST_F(SynchronizationTest, FinalStressTest)
         buffers.push_back(graphics.CreateBuffer(bufDesc));
     }
 
+    allTokens.push_back(InitializeTextures(textures));
+
     // Chaotic submission pattern
     std::mt19937 gen(123498351);
 
     for (int i = 0; i < 30; ++i)
     {
+        // All queues use the same resources, so each submission has to wait on the previous one.
+        std::vector<SyncToken> deps{ allTokens.back() };
         // Random dependencies
-        std::span<SyncToken> deps;
         if (allTokens.size() > 5)
         {
             int startIdx = std::uniform_int_distribution<>(0, allTokens.size() - 3)(gen);
-            deps = std::span<SyncToken>(allTokens.begin() + startIdx, allTokens.begin() + startIdx + 2);
+            deps.insert(deps.end(), allTokens.begin() + startIdx, allTokens.begin() + startIdx + 2);
         }
 
         {
@@ -335,7 +360,7 @@ TEST_F(SynchronizationTest, FinalStressTest)
                 int dst = (i + 1) % textures.size();
                 if (src != dst)
                 {
-                    ctx.Copy(textures[src], textures[dst]);
+                    CopyResource(ctx, textures[src], textures[dst]);
                 }
             }
             else if (opType == 1)
@@ -345,7 +370,7 @@ TEST_F(SynchronizationTest, FinalStressTest)
                 int dst = (i + 1) % buffers.size();
                 if (src != dst)
                 {
-                    ctx.Copy(buffers[src], buffers[dst]);
+                    CopyResource(ctx, buffers[src], buffers[dst]);
                 }
             }
 

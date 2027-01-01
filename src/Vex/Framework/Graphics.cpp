@@ -2,24 +2,20 @@
 
 #include <algorithm>
 #include <array>
-#include <functional>
 #include <ranges>
 #include <utility>
 
 #include <Vex/Core/Logger.h>
 #include <Vex/Core/Utility/ByteUtils.h>
-#include <Vex/Core/Utility/Visitor.h>
 #include <Vex/Framework/CommandContext.h>
 #include <Vex/Framework/CommandListPool.h>
 #include <Vex/Framework/PipelineStateCache.h>
-#include <Vex/Framework/ResourceBindingUtils.h>
 #include <Vex/Framework/TimestampQueryPool.h>
-#include <Vex/Framework/Validation.h>
+#include <Vex/Framework/Utility/Validation.h>
 #include <VexMacros.h>
 
 #include <Vex/RHI/RHI.h>
 #include <Vex/RHI/RHIAccelerationStructure.h>
-#include <Vex/RHI/RHIAllocator.h>
 #include <Vex/RHI/RHIBarrier.h>
 #include <Vex/RHI/RHIBuffer.h>
 #include <Vex/RHI/RHIBufferView.h>
@@ -27,7 +23,6 @@
 #include <Vex/RHI/RHIDescriptorPool.h>
 #include <Vex/RHI/RHIObject.h>
 #include <Vex/RHI/RHIPhysicalDevice.h>
-#include <Vex/RHI/RHIResourceLayout.h>
 #include <Vex/RHI/RHISwapChain.h>
 #include <Vex/RHI/RHITexture.h>
 #include <Vex/RHI/RHITextureView.h>
@@ -176,8 +171,7 @@ void Graphics::Present(Span<const SyncToken> dependencies)
     if (std::unique_ptr<RHITexture> backBuffer = swapChain->AcquireBackBuffer(currentFrameIndex))
     {
         // Open a new command list that will be used to copy the presentTexture to the backbuffer, and presenting.
-        // TODO(https://trello.com/c/zXLl65C9): a present texture that no submission has initialized yet is still in the
-        // Undefined layout.
+        // The user must have left the present texture in the Present access.
         RHITexture& presentTexture = GetRHITexture(GetCurrentPresentTexture().handle);
 
         // Validate backbuffer/present texture dimensions, a copy won't work if the textures don't have the same size.
@@ -191,75 +185,40 @@ void Graphics::Present(Span<const SyncToken> dependencies)
                    presentTexture.GetDesc().height);
 
         // Copy the present texture to the backbuffer.
-        // Must be a graphics queue in order to be able to move the backbuffer to the present state.
+        // Must be a graphics queue in order to be able to move the backbuffer to the present layout.
         NonNullPtr<RHICommandList> cmdList = commandPool->GetOrCreateCommandList(QueueType::Graphics);
         cmdList->Open();
 
-        BarrierSync srcSync = BarrierSync::None;
-        BarrierAccess srcAccess = BarrierAccess::NoAccess;
-        TextureLayout srcLayout = TextureLayout::Common;
-        const auto [bbSrcSync, bbSrcAccess, bbSrcLayout] =
-            backBufferState.Get(backBuffer->GetDesc(), TextureSubresource{});
-
-        std::array barriers = {
-            RHITextureBarrier{
-                .texture = presentTexture,
-                .subresource = TextureSubresource{},
-                .barrier = { .srcSync = srcSync,
-                             .dstSync = BarrierSync::Copy,
-                             .srcAccess = srcAccess,
-                             .dstAccess = BarrierAccess::CopySource },
-                .srcLayout = srcLayout,
-                .dstLayout = TextureLayout::CopySource,
-            },
-            RHITextureBarrier{
-                .texture = *backBuffer,
-                .subresource = TextureSubresource{},
-                .barrier = { .srcSync = bbSrcSync,
-                             .dstSync = BarrierSync::Copy,
-                             .srcAccess = bbSrcAccess,
-                             .dstAccess = BarrierAccess::CopyDest },
-                .srcLayout = bbSrcLayout,
-                .dstLayout = TextureLayout::CopyDest,
-            },
-        };
-        cmdList->EmitBarriers({}, barriers, {});
-        cmdList->Copy(presentTexture, *backBuffer);
+        // We can ignore the swapchain's previous contents since we overwrite its entire content with the present
+        // texture.
         RHITextureBarrier backBufferBarrier{
             .texture = *backBuffer,
             .subresource = {},
+            .barrier = { .srcSync = BarrierSync::None,
+                         .dstSync = BarrierSync::Copy,
+                         .srcAccess = BarrierAccess::NoAccess,
+                         .dstAccess = BarrierAccess::CopyDest },
+            .srcLayout = TextureLayout::Undefined,
+            .dstLayout = TextureLayout::CopyDest,
+        };
+        cmdList->EmitBarriers({}, { backBufferBarrier }, {});
+        cmdList->Copy(presentTexture, *backBuffer);
+
+        backBufferBarrier = {
+            .texture = *backBuffer,
+            .subresource = {},
             .barrier = { .srcSync = BarrierSync::Copy,
-                         .dstSync = BarrierSync::AllGraphics,
+                         .dstSync = BarrierSync::None,
                          .srcAccess = BarrierAccess::CopyDest,
                          .dstAccess = BarrierAccess::NoAccess },
             .srcLayout = TextureLayout::CopyDest,
             .dstLayout = TextureLayout::Present,
         };
-        RHITextureBarrier presentTextureBarrier{
-            .texture = presentTexture,
-            .subresource = {},
-            .barrier = { .srcSync = BarrierSync::Copy,
-                         .dstSync = BarrierSync::None,
-                         .srcAccess = BarrierAccess::CopySource,
-                         .dstAccess = BarrierAccess::NoAccess },
-            .srcLayout = TextureLayout::CopySource,
-            .dstLayout = TextureLayout::Common,
-        };
-        cmdList->EmitBarriers({}, { backBufferBarrier, presentTextureBarrier }, {});
+        cmdList->EmitBarriers({}, { backBufferBarrier }, {});
         cmdList->Close();
 
         presentTokens[currentFrameIndex] = swapChain->Present(currentFrameIndex, *rhi, cmdList, dependencies);
         commandPool->OnCommandListsSubmitted({ &cmdList, 1 }, presentTokens[currentFrameIndex]);
-
-        // Certain swapchains reset the state of the backbuffer to Undefined after presenting.
-        if (rhi->GetPhysicalDevice().HasCapability(Capability::PresentResetsBackBufferToUndefined))
-        {
-            backBufferState.SetUniform({ BarrierSync::None, BarrierAccess::NoAccess, TextureLayout::Undefined });
-        }
-        else
-        {
-            backBufferState.SetUniform({ BarrierSync::AllGraphics, BarrierAccess::NoAccess, TextureLayout::Present });
-        }
     }
 
     currentFrameIndex = (currentFrameIndex + 1) % std::to_underlying(desc.swapChainDesc.frameBuffering);
@@ -324,9 +283,7 @@ Texture Graphics::CreateTexture(TextureDesc textureDesc)
                 .GetBindlessHandle();
     }
 
-    Texture texture{ .handle = handle };
-    pendingInitializations.push_back(texture);
-    return texture;
+    return Texture{ .handle = handle };
 }
 
 void Graphics::DestroyTexture(const Texture& texture)
@@ -419,12 +376,13 @@ BindlessHandle Graphics::GetBindlessSampler(const BindlessTextureSampler& sample
 
 SyncToken Graphics::Submit(CommandContext& ctx, Span<const SyncToken> dependencies)
 {
-    std::vector<SyncToken> tokens = Submit(std::span(&ctx, 1), dependencies);
+    InlineVector tokens = Submit(std::span(&ctx, 1), dependencies);
     VEX_ASSERT(tokens.size() == 1);
     return tokens[0];
 }
 
-std::vector<SyncToken> Graphics::Submit(Span<CommandContext> commandContexts, Span<const SyncToken> dependencies)
+InlineVector<SyncToken, QueueTypes::Count> Graphics::Submit(Span<CommandContext> commandContexts,
+                                                            Span<const SyncToken> dependencies)
 {
     using namespace Graphics_Internal;
 
@@ -432,10 +390,6 @@ std::vector<SyncToken> Graphics::Submit(Span<CommandContext> commandContexts, Sp
     {
         VEX_CHECK(dependency.IsValid(), "Submit dependencies must be valid sync tokens.");
     }
-
-    // Process any pending textures.
-    std::optional<SyncToken> pendingInitializationToken =
-        FlushPendingInitializations(std::span<const CommandContext>(commandContexts));
 
     // Collect and prepare all command contexts for submission.
     std::array<std::vector<NonNullPtr<RHICommandList>>, QueueTypes::Count> cmdListsPerQueue;
@@ -445,14 +399,7 @@ std::vector<SyncToken> Graphics::Submit(Span<CommandContext> commandContexts, Sp
         cmdListsPerQueue[ctx.GetQueue()].push_back(*ctx.cmdList);
     }
 
-    std::vector<SyncToken> finalDependencies{ dependencies.begin(), dependencies.end() };
-    if (pendingInitializationToken)
-    {
-        finalDependencies.push_back(*pendingInitializationToken);
-    }
-
-    std::vector<SyncToken> tokens;
-    tokens.reserve(QueueTypes::Count);
+    InlineVector<SyncToken, QueueTypes::Count> tokens;
     for (u8 i = 0; i < QueueTypes::Count; ++i)
     {
         const std::vector<NonNullPtr<RHICommandList>>& cmdLists = cmdListsPerQueue[i];
@@ -460,7 +407,7 @@ std::vector<SyncToken> Graphics::Submit(Span<CommandContext> commandContexts, Sp
         {
             continue;
         }
-        const SyncToken token = rhi->Submit(static_cast<QueueType>(i), cmdLists, finalDependencies);
+        const SyncToken token = rhi->Submit(static_cast<QueueType>(i), cmdLists, dependencies);
         commandPool->OnCommandListsSubmitted(cmdLists, token);
         tokens.push_back(token);
     }
@@ -659,116 +606,11 @@ void Graphics::ExecuteCPUWork()
                   });
 }
 
-std::optional<SyncToken> Graphics::FlushPendingInitializations(Span<const CommandContext> commandContexts)
-{
-    // Remove all stale textures, eg: if a texture is created then deleted without having been used.
-    std::erase_if(pendingInitializations, [this](const Texture& tex) { return !textureRegistry.IsValid(tex.handle); });
-
-    // Textures are initialized on the graphics queue, which makes the submission wait on all previous graphics work.
-    // Submissions without any graphics work only initialize the textures they touched, this avoids stalling other
-    // queues (eg: async compute) for nothing.
-    const bool hasAnyGraphicsWork =
-        std::ranges::any_of(commandContexts,
-                            [](const CommandContext& ctx) { return ctx.GetQueue() == QueueType::Graphics; });
-    const auto texturesToInitialize = std::ranges::partition(
-        pendingInitializations,
-        [&](const Texture& texture)
-        {
-            return !hasAnyGraphicsWork && std::ranges::none_of(commandContexts,
-                                                               [&](const CommandContext& ctx)
-                                                               { return ctx.touchedTextures.contains(texture); });
-        });
-    if (texturesToInitialize.empty())
-    {
-        return std::nullopt;
-    }
-
-    // Transition the newly created textures to the default layout.
-    CommandContext ctx = CreateCommandContext(QueueType::Graphics);
-    for (auto& texture : texturesToInitialize)
-    {
-        RHITextureBarrier barrier{
-            .texture = GetRHITexture(texture.handle),
-            .subresource = TextureSubresource{},
-            .barrier = { .srcSync = BarrierSync::None,
-                         .dstSync = BarrierSync::None,
-                         .srcAccess = BarrierAccess::NoAccess,
-                         .dstAccess = BarrierAccess::NoAccess },
-            .srcLayout = TextureLayout::Undefined,
-            .dstLayout = TextureLayout::Common,
-        };
-
-        // A clear is needed for RT/DS-compatible textures before first use, as per DX12/Vulkan API requirements.
-        if (texture.GetDesc().usage & (TextureUsage::RenderTarget | TextureUsage::DepthStencil))
-        {
-            // Force the copy to consider the texture as initially in an undefined layout.
-            // This only occurs the first time we initialize the texture, it will then be supposed that it is in the
-            // default global state.
-            ctx.textureStates[texture.handle].Set(texture.GetDesc(),
-                                                  {},
-                                                  TextureState{
-                                                      .layout = TextureLayout::Undefined,
-                                                  });
-
-            ctx.ClearTexture(texture);
-
-            // We still need to transition the texture to the default global state, just have to modify the src* values
-            // since we just called ClearTexture.
-            const auto& textureStatesMap = ctx.textureStates[texture.handle];
-            const auto& states = textureStatesMap.Get(texture.GetDesc(), {});
-            barrier.barrier.srcSync = states.sync;
-            barrier.barrier.srcAccess = states.access;
-            barrier.srcLayout = states.layout;
-        }
-
-        ctx.pendingTextureBarriers.push_back(std::move(barrier));
-    }
-
-    ctx.FlushBarriers();
-    ctx.cmdList->Close();
-#if VEX_TRACK_COMMAND_CONTEXT_COUNTS
-    --openCommandContextCount;
-#endif
-
-    pendingInitializations.erase(texturesToInitialize.begin(), texturesToInitialize.end());
-
-    const SyncToken token = rhi->Submit(QueueType::Graphics, { *ctx.cmdList });
-    commandPool->OnCommandListsSubmitted({ *ctx.cmdList }, token);
-
-    return token;
-}
-
 void Graphics::PrepareCommandContextForSubmission(CommandContext& ctx)
 {
     VEX_ASSERT(ctx.cmdList->IsOpen(), "Error on submit: attempting to submit an already closed command context...");
     VEX_CHECK(!ctx.currentRenderTargetState,
               "Error on submit: BeginRendering was called without calling EndRendering afterwards.");
-
-    // Reset all touched textures to the universal default texture layout.
-    for (auto& touchedTex : ctx.touchedTextures)
-    {
-        if (!textureRegistry.IsValid(touchedTex.handle))
-        {
-            continue;
-        }
-
-        ctx.EnqueueTextureBarrier(touchedTex,
-                                  TextureSubresource{},
-                                  BarrierSync::None,
-                                  BarrierAccess::NoAccess,
-                                  TextureLayout::Common);
-    }
-
-    // Flush all resource writes using global barriers, for the reads and writes of the next contexts.
-    for (const BarrierAccess dstAccess : { BarrierAccess::MemoryRead, BarrierAccess::MemoryWrite })
-    {
-        ctx.EnqueueGlobalBarrier({
-            .srcSync = BarrierSync::AllCommands,
-            .dstSync = BarrierSync::AllCommands,
-            .srcAccess = BarrierAccess::MemoryWrite,
-            .dstAccess = dstAccess,
-        });
-    }
 
     // Flush barriers before submitting.
     ctx.FlushBarriers();
@@ -870,7 +712,6 @@ void Graphics::RecreatePresentTextures()
         presentTextureDesc.usage =
             TextureUsage::ShaderRead | TextureUsage::ShaderReadWrite | TextureUsage::RenderTarget;
         presentTextures[presentTextureIndex] = CreateTexture(presentTextureDesc);
-        // Present texture will be initialized when pendingInitializations are flushed on next submit.
     }
 }
 

@@ -394,17 +394,11 @@ void RHICommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
     self.scratchBufferBarriers.reserve(bufferBarriers.size());
     for (const auto& bb : bufferBarriers)
     {
-        const bool bufferAllowsUnorderedAccess =
-            bb.buffer->GetDesc().usage &
-            (BufferUsage::ShaderReadWrite | BufferUsage::AccelerationStructure | BufferUsage::Scratch);
-
         D3D12_BUFFER_BARRIER dx12Barrier = {};
         dx12Barrier.SyncBefore = dx12::BarrierSyncToDX12(bb.barrier.srcSync);
         dx12Barrier.SyncAfter = dx12::BarrierSyncToDX12(bb.barrier.dstSync);
-        dx12Barrier.AccessBefore =
-            dx12::BarrierAccessToDX12(bb.barrier.srcAccess, type, false, bufferAllowsUnorderedAccess);
-        dx12Barrier.AccessAfter =
-            dx12::BarrierAccessToDX12(bb.barrier.dstAccess, type, false, bufferAllowsUnorderedAccess);
+        dx12Barrier.AccessBefore = dx12::BarrierAccessToDX12(bb.barrier.srcAccess, type);
+        dx12Barrier.AccessAfter = dx12::BarrierAccessToDX12(bb.barrier.dstAccess, type);
         dx12Barrier.pResource = bb.buffer->Impl().GetNativeBuffer();
         // Buffer range - for now, barrier entire buffer.
         dx12Barrier.Offset = 0;
@@ -416,53 +410,18 @@ void RHICommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
     self.scratchTextureBarriers.reserve(textureBarriers.size());
     for (const auto& tb : textureBarriers)
     {
-        const bool textureAllowsUnorderedAccess = tb.texture->GetDesc().usage & TextureUsage::ShaderReadWrite;
-
-        // Check if we can use the fast-path.
         D3D12_TEXTURE_BARRIER dx12Barrier = {};
         dx12Barrier.SyncBefore = dx12::BarrierSyncToDX12(tb.barrier.srcSync);
         dx12Barrier.SyncAfter = dx12::BarrierSyncToDX12(tb.barrier.dstSync);
-        dx12Barrier.AccessBefore =
-            dx12::BarrierAccessToDX12(tb.barrier.srcAccess, type, true, textureAllowsUnorderedAccess);
-        dx12Barrier.AccessAfter =
-            dx12::BarrierAccessToDX12(tb.barrier.dstAccess, type, true, textureAllowsUnorderedAccess);
+        dx12Barrier.AccessBefore = dx12::BarrierAccessToDX12(tb.barrier.srcAccess, type);
+        dx12Barrier.AccessAfter = dx12::BarrierAccessToDX12(tb.barrier.dstAccess, type);
         dx12Barrier.LayoutBefore = dx12::TextureLayoutToDX12(tb.srcLayout);
         dx12Barrier.LayoutAfter = dx12::TextureLayoutToDX12(tb.dstLayout);
         dx12Barrier.pResource = tb.texture->Impl().GetNativeTexture();
 
-        // DEPTH_STENCIL_READ does not allow for shader reads, unlike DIRECT_QUEUE_GENERIC_READ.
-        if (tb.texture->GetDesc().usage & TextureUsage::ShaderRead)
-        {
-            static constexpr auto AllowShaderReads = [](D3D12_BARRIER_ACCESS& access, D3D12_BARRIER_LAYOUT& layout)
-            {
-                if (layout == D3D12_BARRIER_LAYOUT_DEPTH_STENCIL_READ)
-                {
-                    access |= D3D12_BARRIER_ACCESS_SHADER_RESOURCE;
-                    layout = D3D12_BARRIER_LAYOUT_DIRECT_QUEUE_GENERIC_READ;
-                }
-            };
-
-            AllowShaderReads(dx12Barrier.AccessBefore, dx12Barrier.LayoutBefore);
-            AllowShaderReads(dx12Barrier.AccessAfter, dx12Barrier.LayoutAfter);
-        }
-
-        // Copy queues only support UNDEFINED and COMMON layouts.
-        if (type == QueueType::Copy)
-        {
-            static constexpr auto SanitizeForCopy = [](D3D12_BARRIER_LAYOUT& layout)
-            {
-                if (layout != D3D12_BARRIER_LAYOUT_UNDEFINED && layout != D3D12_BARRIER_LAYOUT_COMMON)
-                {
-                    layout = D3D12_BARRIER_LAYOUT_COMMON;
-                }
-            };
-
-            SanitizeForCopy(dx12Barrier.LayoutBefore);
-            SanitizeForCopy(dx12Barrier.LayoutAfter);
-        }
-
-        // DX12 requirements for NO_ACCESS.
-        if (dx12Barrier.AccessBefore == D3D12_BARRIER_ACCESS_NO_ACCESS)
+        // DX12 requires NO_ACCESS to have no sync, except when discarding a texture which was used previously.
+        if (dx12Barrier.AccessBefore == D3D12_BARRIER_ACCESS_NO_ACCESS &&
+            dx12Barrier.LayoutBefore != D3D12_BARRIER_LAYOUT_UNDEFINED)
         {
             dx12Barrier.SyncBefore = D3D12_BARRIER_SYNC_NONE;
         }
@@ -494,38 +453,12 @@ void RHICommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
         .AccessAfter = D3D12_BARRIER_ACCESS_COMMON,
     };
 
-    bool allowsAnyAccessAfter = false;
     for (const auto& gb : globalBarriers)
     {
-        const D3D12_BARRIER_ACCESS accessAfter = dx12::BarrierAccessToDX12(gb.dstAccess, type, false, true);
         dx12GlobalBarrier.SyncBefore |= dx12::BarrierSyncToDX12(gb.srcSync);
         dx12GlobalBarrier.SyncAfter |= dx12::BarrierSyncToDX12(gb.dstSync);
-        dx12GlobalBarrier.AccessBefore |= dx12::BarrierAccessToDX12(gb.srcAccess, type, false, true);
-        dx12GlobalBarrier.AccessAfter |= accessAfter;
-        allowsAnyAccessAfter |= accessAfter == D3D12_BARRIER_ACCESS_COMMON;
-    }
-
-    // D3D12_BARRIER_ACCESS_COMMON is 0, so merging it with other accesses loses it.
-    if (allowsAnyAccessAfter)
-    {
-        static constexpr D3D12_BARRIER_ACCESS AccelerationStructureAccess =
-            D3D12_BARRIER_ACCESS_RAYTRACING_ACCELERATION_STRUCTURE_READ |
-            D3D12_BARRIER_ACCESS_RAYTRACING_ACCELERATION_STRUCTURE_WRITE;
-        if (!!(dx12GlobalBarrier.AccessAfter & AccelerationStructureAccess))
-        {
-            // The common access does not include acceleration structures, so the shader reads have to be explicit.
-            dx12GlobalBarrier.AccessAfter |= D3D12_BARRIER_ACCESS_SHADER_RESOURCE;
-        }
-        else
-        {
-            dx12GlobalBarrier.AccessAfter = D3D12_BARRIER_ACCESS_COMMON;
-        }
-    }
-
-    // DX12 limitation with global barriers.
-    if (!dx12GlobalBarrier.AccessBefore)
-    {
-        dx12GlobalBarrier.AccessAfter = D3D12_BARRIER_ACCESS_COMMON;
+        dx12GlobalBarrier.AccessBefore |= dx12::BarrierAccessToDX12(gb.srcAccess, type);
+        dx12GlobalBarrier.AccessAfter |= dx12::BarrierAccessToDX12(gb.dstAccess, type);
     }
 
     // Take our barriers and now insert them into groups to be sent to the command list.
@@ -545,8 +478,7 @@ void RHICommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
                                                                    self.scratchBufferBarriers.data() });
     }
 
-    if (!!dx12GlobalBarrier.SyncBefore || !!dx12GlobalBarrier.SyncAfter || !!dx12GlobalBarrier.AccessBefore ||
-        !!dx12GlobalBarrier.AccessAfter)
+    if (!globalBarriers.empty())
     {
         self.scratchBarrierGroups.push_back(CD3DX12_BARRIER_GROUP{ 1, &dx12GlobalBarrier });
     }
@@ -660,27 +592,6 @@ void RHICommandList::DrawIndexed(
     self.commandList->DrawIndexedInstanced(indexCount, instanceCount, indexOffset, vertexOffset, instanceOffset);
 }
 
-void RHICommandList::SetVertexBuffers(u32 startSlot, Span<const RHIBufferRange> vertexBuffers)
-{
-    auto& self = Impl();
-    if (type != QueueType::Graphics)
-    {
-        VEX_LOG(Fatal, "Cannot use draw calls with a non-graphics command queue.");
-    }
-
-    std::vector<D3D12_VERTEX_BUFFER_VIEW> views;
-    views.reserve(vertexBuffers.size());
-    for (const RHIBufferRange& vertexBuffer : vertexBuffers)
-    {
-        views.push_back({
-            .BufferLocation = vertexBuffer.buffer->Impl().GetGPUVirtualAddress() + vertexBuffer.byteOffset,
-            .SizeInBytes = static_cast<u32>(vertexBuffer.byteSize),
-            .StrideInBytes = vertexBuffer.strideByteSize,
-        });
-    }
-    self.commandList->IASetVertexBuffers(startSlot, views.size(), views.data());
-}
-
 void RHICommandList::SetIndexBuffer(const RHIBufferRange& indexBuffer, IndexFormat format)
 {
     auto& self = Impl();
@@ -751,11 +662,6 @@ void RHICommandList::TraceRays(const TraceRaysDesc& rayTracingArgs,
     default:
         break;
     }
-}
-
-void RHICommandList::GenerateMips(RHITexture& texture, const TextureSubresource& subresource)
-{
-    VEX_CHECK(false, "DX12 does not support built-in mip generation.");
 }
 
 void RHICommandList::Copy(RHITexture& src, RHITexture& dst)
@@ -834,7 +740,7 @@ void RHICommandList::Copy(RHIBuffer& src, RHITexture& dst, Span<const BufferText
                                             copyDesc.textureRegion.offset.y,
                                             copyDesc.textureRegion.offset.z,
                                             &locations.bufferLoc,
-                                            &locations.box);
+                                            nullptr);
     }
 }
 

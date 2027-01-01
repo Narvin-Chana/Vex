@@ -22,20 +22,18 @@ enum class BufferUsage : u16
     ShaderReadUniform           = 1 << 1,
     // Buffers with read and write operations in shaders via RWStructured or RWByteAddress read/writes.
     ShaderReadWrite             = 1 << 2,
-    // Buffers used for vertex buffers.
-    VertexBuffer                = 1 << 3,
     // Buffers used for index buffers.
-    IndexBuffer                 = 1 << 4,
+    IndexBuffer                 = 1 << 3,
     // Buffers used as parameters for an indirect dispatch.
-    IndirectArgs                = 1 << 5,
+    IndirectArgs                = 1 << 4,
     // Buffers used as a HWRT Acceleration Structure.
-    AccelerationStructure       = 1 << 6,
+    AccelerationStructure       = 1 << 5,
     // Buffers used as a scratch buffer for building HWRT Acceleration Structures.
-    Scratch                     = 1 << 7,
+    Scratch                     = 1 << 6,
     // Buffers used as inputs to acceleration structure builds (i.e. vertex, index buffers)
-    BuildAccelerationStructure  = 1 << 8,
+    BuildAccelerationStructure  = 1 << 7,
     // Buffers used as a ShaderTable for HWRT shaders.
-    ShaderTable                 = 1 << 9,
+    ShaderTable                 = 1 << 8,
 };
 VEX_ENUM_FLAG_BITS(BufferUsage);
 // clang-format on
@@ -63,7 +61,7 @@ struct BufferDesc
 
     // Creates a CPUWrite buffer usable as a Uniform (/constant) Buffer.
     static BufferDesc CreateUniformBufferDesc(std::string name, u64 byteSize);
-    // Creates a GPUOnly buffer usable as an Vertex Buffer.
+    // Creates a GPUOnly buffer for vertices, which are read by shaders (vertex pulling).
     static BufferDesc CreateVertexBufferDesc(std::string name,
                                              u64 byteSize,
                                              bool canBeAccelerationStructureSource = false);

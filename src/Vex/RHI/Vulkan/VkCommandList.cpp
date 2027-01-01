@@ -382,6 +382,11 @@ void RHICommandList::EmitBarriers(Span<const RHIBufferBarrier> bufferBarriers,
             ib.dstStageMask = vk::BarrierSyncToVulkan(tb.barrier.dstSync);
             ib.srcAccessMask = vk::BarrierAccessToVulkan(tb.barrier.srcAccess);
             ib.dstAccessMask = vk::BarrierAccessToVulkan(tb.barrier.dstAccess);
+            // The content is discarded, but the transition still has to wait on the previous writes.
+            if (oldLayout == ::vk::ImageLayout::eUndefined)
+            {
+                ib.srcAccessMask |= ::vk::AccessFlagBits2::eMemoryWrite;
+            }
             ib.oldLayout = oldLayout;
             ib.newLayout = newLayout;
             ib.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
@@ -559,25 +564,6 @@ void RHICommandList::DrawIndexed(
     self.commandBuffer->drawIndexed(indexCount, instanceCount, indexOffset, vertexOffset, instanceOffset);
 }
 
-void RHICommandList::SetVertexBuffers(u32 startSlot, Span<const RHIBufferRange> vertexBuffers)
-{
-    auto& self = Impl();
-    std::vector<::vk::Buffer> vkBuffers;
-    vkBuffers.reserve(vertexBuffers.size());
-    std::vector<::vk::DeviceSize> vkOffsets;
-    vkOffsets.reserve(vkBuffers.size());
-    for (const RHIBufferRange& vertexBuffer : vertexBuffers)
-    {
-        vkBuffers.emplace_back(vertexBuffer.buffer->Impl().GetNativeBuffer());
-        vkOffsets.push_back(vertexBuffer.byteOffset);
-    }
-
-    self.commandBuffer->bindVertexBuffers(startSlot,
-                                          static_cast<u32>(vkBuffers.size()),
-                                          vkBuffers.data(),
-                                          vkOffsets.data());
-}
-
 void RHICommandList::SetIndexBuffer(const RHIBufferRange& indexBuffer, IndexFormat format)
 {
     auto& self = Impl();
@@ -631,68 +617,6 @@ void RHICommandList::TraceRays(const TraceRaysDesc& rayTracingArgs,
                                      rayTracingArgs.width,
                                      rayTracingArgs.height,
                                      rayTracingArgs.depth);
-}
-
-void RHICommandList::GenerateMips(RHITexture& texture, const TextureSubresource& subresource)
-{
-    auto& self = Impl();
-    bool isDepthStencilFormat = FormatUtil::IsDepthOrDepthStencilFormat(texture.GetDesc().format);
-    ::vk::ImageAspectFlags aspectMask =
-        isDepthStencilFormat ? ::vk::ImageAspectFlagBits::eDepth : ::vk::ImageAspectFlagBits::eColor;
-
-    u16 sourceMip = subresource.startMip;
-
-    i32 mipWidth = std::max<i32>(1, texture.GetDesc().width >> sourceMip);
-    i32 mipHeight = std::max<i32>(1, texture.GetDesc().height >> sourceMip);
-    i32 mipDepth = std::max<i32>(1, texture.GetDesc().GetDepth() >> sourceMip);
-
-    for (u16 i = sourceMip + 1; i < subresource.startMip + subresource.GetMipCount(texture.GetDesc()); ++i)
-    {
-        // Wait for the previous mip to be done writing to.
-        EmitBarriers({},
-                     {},
-                     { GlobalBarrier{ .srcSync = BarrierSync::AllCommands,
-                                      .dstSync = BarrierSync::Blit,
-                                      .srcAccess = BarrierAccess::MemoryWrite,
-                                      .dstAccess = BarrierAccess::CopySource } });
-
-        ::vk::ImageBlit blit{};
-        blit.srcSubresource.aspectMask = aspectMask;
-        blit.srcSubresource.mipLevel = i - 1;
-        blit.srcSubresource.baseArrayLayer = subresource.startSlice;
-        blit.srcSubresource.layerCount = subresource.GetSliceCount(texture.GetDesc());
-        blit.srcOffsets[0] = ::vk::Offset3D{ 0, 0, 0 };
-        blit.srcOffsets[1] = ::vk::Offset3D{ mipWidth, mipHeight, mipDepth };
-
-        blit.dstSubresource.aspectMask = aspectMask;
-        blit.dstSubresource.mipLevel = i;
-        blit.dstSubresource.baseArrayLayer = subresource.startSlice;
-        blit.dstSubresource.layerCount = subresource.GetSliceCount(texture.GetDesc());
-        blit.dstOffsets[0] = ::vk::Offset3D{ 0, 0, 0 };
-        blit.dstOffsets[1] = ::vk::Offset3D{ mipWidth > 1 ? mipWidth / 2 : 1,
-                                             mipHeight > 1 ? mipHeight / 2 : 1,
-                                             mipDepth > 1 ? mipDepth / 2 : 1 };
-
-        self.commandBuffer->blitImage(texture.Impl().GetNativeTexture(),
-                                      ::vk::ImageLayout::eGeneral,
-                                      texture.Impl().GetNativeTexture(),
-                                      ::vk::ImageLayout::eGeneral,
-                                      blit,
-                                      ::vk::Filter::eLinear);
-
-        mipWidth = std::max(1u, mipWidth / 2u);
-        mipHeight = std::max(1u, mipHeight / 2u);
-        mipDepth = std::max(1u, mipDepth / 2u);
-    }
-
-    EmitBarriers({},
-                 {},
-                 { GlobalBarrier{
-                     .srcSync = BarrierSync::Blit,
-                     .dstSync = BarrierSync::AllCommands,
-                     .srcAccess = BarrierAccess::MemoryWrite,
-                     .dstAccess = BarrierAccess::MemoryRead,
-                 } });
 }
 
 void RHICommandList::BeginTimestampQuery(RHITimestampQueryPool& queryPool, u32 queryIndex)

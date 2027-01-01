@@ -138,14 +138,13 @@ inline void ImGui_ImplVex_NewFrame()
 #endif
 }
 
-inline ImTextureID ImGui_ImplVex_ResolveTextureId(const vex::TextureBinding& binding)
+inline ImTextureID ImGui_ImplVex_ResolveTextureId(const vex::Texture& texture, const vex::TextureViewDesc& viewDesc)
 {
     VEX_CHECK(GImGuiVexContext.graphics, "ImGui_ImplVex_Init must be called prior to this");
-    VEX_CHECK(binding.texture.handle != vex::GInvalidTextureHandle,
-              "Vex Imgui: Texture handle need to be valid to draw");
+    VEX_CHECK(texture.handle != vex::GInvalidTextureHandle, "Vex Imgui: Texture handle need to be valid to draw");
 
 #if VEX_VULKAN
-    ::vk::ImageView img = vex::GetNativeImageView(*GImGuiVexContext.graphics, binding);
+    ::vk::ImageView img = vex::GetNativeImageView(*GImGuiVexContext.graphics, texture, viewDesc);
     if (!GImGuiVexContext.imageCache.contains(img))
     {
         GImGuiVexContext.imageCache.insert({ img,
@@ -155,12 +154,7 @@ inline ImTextureID ImGui_ImplVex_ResolveTextureId(const vex::TextureBinding& bin
     }
     return GImGuiVexContext.imageCache[img];
 #elif VEX_DX12
-    vex::BindlessHandle handle =
-        binding.texture.GetBindlessView(vex::TextureViewDesc::Create(binding.texture.GetDesc(),
-                                                                     binding.subresource,
-                                                                     static_cast<vex::TextureUsage>(binding.usage),
-                                                                     binding.isSRGB,
-                                                                     binding.viewTypeOverride));
+    vex::BindlessHandle handle = texture.GetBindlessView(viewDesc);
     return static_cast<ImTextureID>(vex::GetNativeGPUDescriptor(*GImGuiVexContext.graphics, handle).ptr);
 #endif
 }
@@ -168,12 +162,13 @@ inline ImTextureID ImGui_ImplVex_ResolveTextureId(const vex::TextureBinding& bin
 namespace ImGui
 {
 
-inline void Image(const vex::TextureBinding& binding,
+inline void Image(const vex::Texture& texture,
+                  const vex::TextureViewDesc& viewDesc,
                   const ImVec2& image_size,
                   const ImVec2& uv0 = ImVec2(0, 0),
                   const ImVec2& uv1 = ImVec2(1, 1))
 {
-    ImTextureID registeredTexture = ImGui_ImplVex_ResolveTextureId(binding);
+    ImTextureID registeredTexture = ImGui_ImplVex_ResolveTextureId(texture, viewDesc);
     Image(registeredTexture, image_size, uv0, uv1);
 }
 
@@ -182,7 +177,8 @@ inline void Image(const vex::Texture& texture,
                   const ImVec2& uv0 = ImVec2(0, 0),
                   const ImVec2& uv1 = ImVec2(1, 1))
 {
-    Image(vex::TextureBinding{ .texture = texture, .usage = vex::TextureBindingUsage::ShaderRead },
+    Image(texture,
+          vex::TextureViewDesc::Create(texture.GetDesc(), {}, vex::TextureUsage::ShaderRead),
           image_size,
           uv0,
           uv1);

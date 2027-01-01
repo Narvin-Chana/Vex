@@ -9,119 +9,80 @@
 namespace vex::dx12
 {
 
-D3D12_BARRIER_SYNC BarrierSyncToDX12(BarrierSync barrierSync)
+D3D12_BARRIER_SYNC BarrierSyncToDX12(Flags<BarrierSync> barrierSync)
 {
     using enum BarrierSync;
 
-    switch (barrierSync)
-    {
-    case None:
-        return D3D12_BARRIER_SYNC_NONE;
-    case VertexInput:
-        return D3D12_BARRIER_SYNC_INDEX_INPUT;
-    case VertexShader:
-    case TessellationControl:
-    case TessellationEvaluation:
-        // D3D12 doesn't have separate tessellation stages
-    case GeometryShader:
-        // Geometry shader is part of vertex shading in DX12
-        return D3D12_BARRIER_SYNC_VERTEX_SHADING;
-    case PixelShader:
-        return D3D12_BARRIER_SYNC_PIXEL_SHADING;
-    case EarlyFragment:
-    case LateFragment:
-        // Early/Late Z is part of pixel shading and/or depth/stencil in DX12
-        // Since we don't know which is used/unused, we just apply both.
-        return D3D12_BARRIER_SYNC_PIXEL_SHADING | D3D12_BARRIER_SYNC_DEPTH_STENCIL;
-    case DepthStencil:
-        return D3D12_BARRIER_SYNC_DEPTH_STENCIL;
-    case ComputeShader:
-        return D3D12_BARRIER_SYNC_COMPUTE_SHADING;
-    case Copy:
-    case Blit:
-        return D3D12_BARRIER_SYNC_COPY;
-    case RenderTarget:
-        return D3D12_BARRIER_SYNC_RENDER_TARGET;
-    case DrawIndirect:
-        return D3D12_BARRIER_SYNC_EXECUTE_INDIRECT;
-    case RayTracing:
-        return D3D12_BARRIER_SYNC_RAYTRACING;
-    case BuildAccelerationStructure:
-        return D3D12_BARRIER_SYNC_BUILD_RAYTRACING_ACCELERATION_STRUCTURE;
-    case AllGraphics:
-        return D3D12_BARRIER_SYNC_DRAW;
-    case AllCommands:
-        return D3D12_BARRIER_SYNC_ALL;
-    default:
-        VEX_LOG(Fatal, "Unsupported BarrierSync!");
-        std::unreachable();
-    }
+    D3D12_BARRIER_SYNC sync = D3D12_BARRIER_SYNC_NONE;
+    if (barrierSync & IndexInput)
+        sync |= D3D12_BARRIER_SYNC_INDEX_INPUT;
+    if (barrierSync & VertexShader)
+        sync |= D3D12_BARRIER_SYNC_VERTEX_SHADING;
+    if (barrierSync & PixelShader)
+        sync |= D3D12_BARRIER_SYNC_PIXEL_SHADING;
+    if (barrierSync & DepthStencil)
+        sync |= D3D12_BARRIER_SYNC_DEPTH_STENCIL;
+    if (barrierSync & ComputeShader)
+        sync |= D3D12_BARRIER_SYNC_COMPUTE_SHADING;
+    if (barrierSync & Copy)
+        sync |= D3D12_BARRIER_SYNC_COPY;
+    if (barrierSync & RenderTarget)
+        sync |= D3D12_BARRIER_SYNC_RENDER_TARGET;
+    if (barrierSync & DrawIndirect)
+        sync |= D3D12_BARRIER_SYNC_EXECUTE_INDIRECT;
+    if (barrierSync & RayTracing)
+        sync |= D3D12_BARRIER_SYNC_RAYTRACING;
+    if (barrierSync & BuildAccelerationStructure)
+        sync |= D3D12_BARRIER_SYNC_BUILD_RAYTRACING_ACCELERATION_STRUCTURE;
+    if (barrierSync & AllCommands)
+        sync |= D3D12_BARRIER_SYNC_ALL;
+    return sync;
 }
 
-D3D12_BARRIER_ACCESS BarrierAccessToDX12(BarrierAccess barrierAccess,
-                                         QueueType queueType,
-                                         bool isTexture,
-                                         bool allowsShaderReadWriteUsage)
+D3D12_BARRIER_ACCESS BarrierAccessToDX12(Flags<BarrierAccess> barrierAccess, QueueType queueType)
 {
     using enum BarrierAccess;
 
-    switch (barrierAccess)
-    {
-    case NoAccess:
+    if (barrierAccess == NoAccess)
         return D3D12_BARRIER_ACCESS_NO_ACCESS;
-    case IndirectCommandRead:
-        return D3D12_BARRIER_ACCESS_INDIRECT_ARGUMENT;
-    case VertexInputRead:
-        return D3D12_BARRIER_ACCESS_VERTEX_BUFFER | D3D12_BARRIER_ACCESS_INDEX_BUFFER;
-    case UniformRead:
-        return D3D12_BARRIER_ACCESS_CONSTANT_BUFFER;
-    case ShaderRead:
-        return D3D12_BARRIER_ACCESS_SHADER_RESOURCE;
-    case ShaderReadWrite:
-        return D3D12_BARRIER_ACCESS_UNORDERED_ACCESS;
-    case RenderTarget:
-        return D3D12_BARRIER_ACCESS_RENDER_TARGET;
-    case DepthStencilRead:
-        return D3D12_BARRIER_ACCESS_DEPTH_STENCIL_READ;
-    case DepthStencilWrite:
-        return D3D12_BARRIER_ACCESS_DEPTH_STENCIL_WRITE;
-    case DepthStencilReadWrite:
-        // DEPTH_STENCIL_READ is incompatible with the DEPTH_STENCIL_WRITE layout; write access already allows reads.
-        return D3D12_BARRIER_ACCESS_DEPTH_STENCIL_WRITE;
-    case CopySource:
-        return D3D12_BARRIER_ACCESS_COPY_SOURCE;
-    case CopyDest:
-        return D3D12_BARRIER_ACCESS_COPY_DEST;
-    case AccelerationStructureRead:
-        return D3D12_BARRIER_ACCESS_RAYTRACING_ACCELERATION_STRUCTURE_READ;
-    case AccelerationStructureWrite:
-        return D3D12_BARRIER_ACCESS_RAYTRACING_ACCELERATION_STRUCTURE_WRITE;
-    case MemoryRead:
-        return D3D12_BARRIER_ACCESS_COMMON;
-    case MemoryWrite:
+
+    D3D12_BARRIER_ACCESS access = D3D12_BARRIER_ACCESS_COMMON;
+    if (barrierAccess & IndirectCommandRead)
+        access |= D3D12_BARRIER_ACCESS_INDIRECT_ARGUMENT;
+    if (barrierAccess & IndexRead)
+        access |= D3D12_BARRIER_ACCESS_INDEX_BUFFER;
+    if (barrierAccess & UniformRead)
+        access |= D3D12_BARRIER_ACCESS_CONSTANT_BUFFER;
+    if (barrierAccess & ShaderRead)
+        access |= D3D12_BARRIER_ACCESS_SHADER_RESOURCE;
+    if (barrierAccess & ShaderReadWrite)
+        access |= D3D12_BARRIER_ACCESS_UNORDERED_ACCESS;
+    if (barrierAccess & RenderTarget)
+        access |= D3D12_BARRIER_ACCESS_RENDER_TARGET;
+    // DEPTH_STENCIL_READ is incompatible with the DEPTH_STENCIL_WRITE layout; write access already allows reads.
+    if (barrierAccess & DepthStencilWrite)
+        access |= D3D12_BARRIER_ACCESS_DEPTH_STENCIL_WRITE;
+    else if (barrierAccess & DepthStencilRead)
+        access |= D3D12_BARRIER_ACCESS_DEPTH_STENCIL_READ;
+    if (barrierAccess & CopySource)
+        access |= D3D12_BARRIER_ACCESS_COPY_SOURCE;
+    if (barrierAccess & CopyDest)
+        access |= D3D12_BARRIER_ACCESS_COPY_DEST;
+    if (barrierAccess & AccelerationStructureRead)
+        access |= D3D12_BARRIER_ACCESS_RAYTRACING_ACCELERATION_STRUCTURE_READ;
+    if (barrierAccess & AccelerationStructureWrite)
+        access |= D3D12_BARRIER_ACCESS_RAYTRACING_ACCELERATION_STRUCTURE_WRITE;
+    if (barrierAccess & MemoryWrite)
     {
-        // OR of all the possible states which could cause writes (only the ones which do not require layout transfer).
-        auto validAccess = D3D12_BARRIER_ACCESS_COPY_DEST;
-        // Certain states are only valid when not using a copy queue.
+        // OR of all the accesses which could cause buffer writes.
+        access |= D3D12_BARRIER_ACCESS_COPY_DEST;
         if (queueType != QueueType::Copy)
         {
-            // Cannot use D3D12_BARRIER_ACCESS_UNORDERED_ACCESS if the resource does not have UNORDERED_ACCESS usage.
-            if (allowsShaderReadWriteUsage && !isTexture)
-            {
-                validAccess |= D3D12_BARRIER_ACCESS_UNORDERED_ACCESS;
-            }
-            // Cannot use D3D12_BARRIER_ACCESS_RAYTRACING_ACCELERATION_STRUCTURE_WRITE with textures.
-            if (!isTexture)
-            {
-                validAccess |= D3D12_BARRIER_ACCESS_RAYTRACING_ACCELERATION_STRUCTURE_WRITE;
-            }
+            access |=
+                D3D12_BARRIER_ACCESS_RAYTRACING_ACCELERATION_STRUCTURE_WRITE | D3D12_BARRIER_ACCESS_UNORDERED_ACCESS;
         }
-        return validAccess;
     }
-    default:
-        VEX_LOG(Fatal, "Unsupported BarrierAccess type.");
-        std::unreachable();
-    }
+    return access;
 }
 
 D3D12_BARRIER_LAYOUT TextureLayoutToDX12(TextureLayout textureLayout)
@@ -132,12 +93,14 @@ D3D12_BARRIER_LAYOUT TextureLayoutToDX12(TextureLayout textureLayout)
     {
     case Undefined:
         return D3D12_BARRIER_LAYOUT_UNDEFINED;
-    case Common:
-        return D3D12_BARRIER_LAYOUT_COMMON;
+    case GenericRead:
+        return D3D12_BARRIER_LAYOUT_GENERIC_READ;
     case RenderTarget:
         return D3D12_BARRIER_LAYOUT_RENDER_TARGET;
     case DepthStencilRead:
         return D3D12_BARRIER_LAYOUT_DEPTH_STENCIL_READ;
+    case DepthStencilGenericRead:
+        return D3D12_BARRIER_LAYOUT_DIRECT_QUEUE_GENERIC_READ;
     case DepthStencilWrite:
         return D3D12_BARRIER_LAYOUT_DEPTH_STENCIL_WRITE;
     case ShaderRead:

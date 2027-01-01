@@ -34,6 +34,8 @@ struct AccelerationStructureTest : RTVexTest
 
         ctx.EnqueueDataUpload(triangleVertexBuffer, std::as_bytes(std::span(TriangleVerts)));
         ctx.EnqueueDataUpload(triangleIndexBuffer, std::as_bytes(std::span(TriangleIndices)));
+        ctx.Barrier(triangleVertexBuffer, Access::CopyWrite, Access::BuildRead);
+        ctx.Barrier(triangleIndexBuffer, Access::CopyWrite, Access::BuildRead);
 
         graphics.Submit(ctx);
     }
@@ -255,6 +257,7 @@ struct TLASAccelerationStructureTest : public AccelerationStructureTest
                         .transform = std::nullopt,
                         .flags = ASGeometry::Opaque,
                     } } });
+        ctx.Barrier(triangleBLAS, Access::BuildWrite, Access::BuildRead);
         graphics.Submit(ctx);
     }
 
@@ -514,6 +517,7 @@ TEST_F(AccelerationStructureTest, CreateMultiAABBAndTLAS)
                             .flags = ASGeometry::Opaque,
                         },
                     } });
+    ctx.Barrier(blas, Access::BuildWrite, Access::BuildRead);
     TLASInstanceDesc instanceDesc{
         .blas = blas,
     };
@@ -560,16 +564,12 @@ TEST_P(ASAABBTest, CreateAABBTraceShader)
                             .flags = ASGeometry::Opaque,
                         },
                     } });
+    ctx.Barrier(blas, Access::BuildWrite, Access::BuildRead | Access::RayTracingRead);
     TLASInstanceDesc instanceDesc{ .blas = blas };
     ctx.BuildTLAS(tlas, { .instances = { instanceDesc } });
+    ctx.Barrier(tlas, Access::BuildWrite, Access::RayTracingRead);
 
     Buffer out = graphics.CreateBuffer(BufferDesc::CreateGenericBufferDesc("DataOut", 4, true));
-
-    auto binding = BufferBinding{
-        .buffer = out,
-        .usage = BufferBindingUsage::RWStructuredBuffer,
-        .strideByteSize = 4,
-    };
 
     struct Data
     {
@@ -633,12 +633,12 @@ TEST_P(ASAABBTest, CreateAABBTraceShader)
              },
         }),
         ConstantBinding(data),
-        {binding},
         {
             100, 100, 1
         }
     );
 
+    ctx.Barrier(out, Access::RayTracingWrite, Access::CopyRead);
     BufferReadbackContext readback = ctx.EnqueueDataReadback(out);
 
     graphics.WaitForTokenOnCPU(graphics.Submit(ctx));

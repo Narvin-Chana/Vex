@@ -223,22 +223,6 @@ void ValidationUtil::ValidateTextureDesc(const TextureDesc& desc)
     }
 }
 
-bool ValidationUtil::IsBindingUsageCompatibleWithTextureUsage(Flags<TextureUsage> usages,
-                                                              TextureBindingUsage bindingUsage)
-{
-    if (bindingUsage == TextureBindingUsage::ShaderRead)
-    {
-        return usages & TextureUsage::ShaderRead;
-    }
-
-    if (bindingUsage == TextureBindingUsage::ShaderReadWrite)
-    {
-        return usages & TextureUsage::ShaderReadWrite;
-    }
-
-    return true;
-}
-
 void ValidationUtil::ValidateTextureSubresource(const TextureDesc& desc, const TextureSubresource& subresource)
 {
     VEX_CHECK(subresource.startMip < desc.mips,

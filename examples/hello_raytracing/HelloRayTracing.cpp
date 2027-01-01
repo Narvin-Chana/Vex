@@ -64,14 +64,18 @@ HelloRayTracing::HelloRayTracing()
 
     ctx.EnqueueDataUpload(vertexBuffer, std::as_bytes(std::span(TriangleVerts)));
     ctx.EnqueueDataUpload(indexBuffer, std::as_bytes(std::span(TriangleIndices)));
+    ctx.Barrier(vertexBuffer, vex::Access::CopyWrite, vex::Access::BuildRead);
+    ctx.Barrier(indexBuffer, vex::Access::CopyWrite, vex::Access::BuildRead);
 
     ctx.BuildBLAS(triangleBLAS,
                   { .geometry = { vex::BLASGeometryDesc{
-                        .vertexBufferBinding = vex::BufferBinding::CreateStructured(vertexBuffer, sizeof(Vertex)),
+                        .vertexBufferBinding = { .buffer = vertexBuffer, .strideByteSize = sizeof(Vertex) },
                         .indexBufferBinding = vex::IndexBufferBinding::Create<vex::u32>(indexBuffer),
                         .transform = std::nullopt,
                         .flags = vex::ASGeometry::Opaque,
                     } } });
+    // The BLAS is read when building the TLAS, and then by the rays which traverse it.
+    ctx.Barrier(triangleBLAS, vex::Access::BuildWrite, vex::Access::BuildRead | vex::Access::RayTracingRead);
 
     std::array<vex::TLASInstanceDesc, 2> instances{
         // Left triangle (in front)
@@ -100,6 +104,7 @@ HelloRayTracing::HelloRayTracing()
         },
     };
     ctx.BuildTLAS(tlas, { .instances = instances });
+    ctx.Barrier(tlas, vex::Access::BuildWrite, vex::Access::RayTracingRead);
 
     graphics->Submit(ctx);
 
@@ -158,11 +163,6 @@ void HelloRayTracing::Run()
         {
             vex::CommandContext ctx = graphics->CreateCommandContext(vex::QueueType::Graphics);
 
-            const vex::TextureBinding outputTextureBinding{
-                .texture = workingTexture,
-                .usage = vex::TextureBindingUsage::ShaderReadWrite,
-            };
-
             struct Data
             {
                 vex::BindlessHandle outputHandle;
@@ -171,6 +171,9 @@ void HelloRayTracing::Run()
                 .outputHandle = workingTexture.GetBindlessReadWrite(),
                 .accelerationStructureHandle = tlas.GetBindlessRead(),
             };
+
+            // The rays overwrite the whole texture, so its previous content can be discarded.
+            ctx.Barrier(workingTexture, vex::Access::Undefined, vex::Access::RayTracingWrite);
 
             // Two ray generation invocations, one for the HLSL shader, and one for the Slang shader.
             // The HLSL shader will write to the left side and the Slang shader to the right side.
@@ -182,7 +185,6 @@ void HelloRayTracing::Run()
                 CreateRTCollection(shaderCompiler, HLSLShaderPath.string());
             ctx.TraceRays(HLSLRayTracingPassDesc,
                           vex::ConstantBinding(data),
-                          { outputTextureBinding },
                           { static_cast<vex::u32>(width), static_cast<vex::u32>(height), 1 } // One ray per pixel.
             );
 
@@ -192,12 +194,15 @@ void HelloRayTracing::Run()
                 CreateRTCollection(shaderCompiler, SlangShaderPath.string());
             ctx.TraceRays(SlangRayTracingPassDesc,
                           vex::ConstantBinding(data),
-                          { outputTextureBinding },
                           { static_cast<vex::u32>(width), static_cast<vex::u32>(height), 1 } // One ray per pixel.
             );
 
-            // Copy output to the backbuffer.
-            ctx.Copy(workingTexture, graphics->GetCurrentPresentTexture());
+            // Copy output to the present texture.
+            const vex::Texture presentTexture = graphics->GetCurrentPresentTexture();
+            ctx.Barrier(workingTexture, vex::Access::RayTracingWrite, vex::Access::CopyRead);
+            ctx.Barrier(presentTexture, vex::Access::Undefined, vex::Access::CopyWrite);
+            ctx.Copy(workingTexture, presentTexture);
+            ctx.Barrier(presentTexture, vex::Access::CopyWrite, vex::Access::Present);
 
             graphics->Submit(ctx);
         }
